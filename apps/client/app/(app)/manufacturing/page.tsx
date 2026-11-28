@@ -12,41 +12,26 @@ import {
   PartView,
 } from "@ims/api-client";
 import {
-  Alert,
-  AlertDescription,
   Button,
   Checkbox,
   Combobox,
   DataTable,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
   ErrorState,
+  FormField,
+  FormModal,
   Input,
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatTile,
-  StatusBadge,
+  StatGrid,
   toast,
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
-import { X } from "lucide-react";
-
-const STATUS_TONE: Record<string, "neutral" | "primary" | "warning" | "success" | "danger"> = {
-  PENDING: "neutral",
-  PRODUCTION: "warning",
-  COMPLETE: "success",
-  CANCELLED: "danger",
-};
+import { OrderStatusBadge } from "@/components/order-status-badge";
 
 export default function ManufacturingPage() {
   const router = useRouter();
@@ -160,9 +145,7 @@ export default function ManufacturingPage() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => (
-          <StatusBadge label={row.original.status} tone={STATUS_TONE[row.original.status] ?? "neutral"} />
-        ),
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
         id: "progress",
@@ -198,13 +181,16 @@ export default function ManufacturingPage() {
   const inProdCount = items.filter((b) => b.status === "PRODUCTION").length;
 
   return (
-    <FeatureGate feature="MANUFACTURING">
+    <FeatureGate feature="MANUFACTURING" fallback="not-in-plan">
       <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <StatTile label="Total Build Orders" value={buildPage?.totalElements ?? 0} />
-          <StatTile label="Pending (Page)" value={pendingCount} />
-          <StatTile label="In Production (Page)" value={inProdCount} />
-        </div>
+        <StatGrid
+          columns={3}
+          items={[
+            { label: "Total Build Orders", value: buildPage?.totalElements ?? 0 },
+            { label: "Pending (Page)", value: pendingCount },
+            { label: "In Production (Page)", value: inProdCount },
+          ]}
+        />
 
         <ListToolbar
           searchQuery={searchQuery}
@@ -213,6 +199,7 @@ export default function ManufacturingPage() {
             setPageIndex(0);
           }}
           searchPlaceholder="Search BO reference, title, or assembly..."
+          hideActionsOnMobile
           filters={
             <Select
               value={statusFilter || "__all__"}
@@ -245,16 +232,20 @@ export default function ManufacturingPage() {
 
         {error ? (
           <ErrorState message={error} onRetry={loadData} />
-        ) : !loading && items.length === 0 ? (
-          <EmptyState
-            title="No build orders found"
-            description="Create a build order for any assembly part with a Bill of Materials."
-          />
         ) : (
           <DataTable
             columns={columns}
             data={items}
             isLoading={loading}
+            emptyTitle="No build orders found"
+            emptyDescription="Create a build order for any assembly part with a Bill of Materials."
+            emptyAction={
+              hasPermission("BUILD:CREATE") ? (
+                <Button type="button" onClick={() => setShowCreate(true)}>
+                  Create Build Order
+                </Button>
+              ) : undefined
+            }
             pageIndex={pageIndex}
             pageSize={25}
             totalCount={buildPage?.totalElements ?? items.length}
@@ -272,7 +263,7 @@ export default function ManufacturingPage() {
                       {b.partName}
                     </div>
                   </div>
-                  <StatusBadge label={b.status} tone={STATUS_TONE[b.status] ?? "neutral"} />
+                  <OrderStatusBadge status={b.status} />
                 </div>
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span className="truncate">{b.destinationLocationPath ?? "No destination"}</span>
@@ -285,107 +276,89 @@ export default function ManufacturingPage() {
           />
         )}
 
-        <Dialog open={showCreate} onOpenChange={setShowCreate}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Create Build Order</DialogTitle>
-            </DialogHeader>
-            {formError && (
-              <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
-            <form onSubmit={handleCreateBuild} className="space-y-4">
-              <div className="space-y-1">
-                <Label>Assembly Part *</Label>
-                <Combobox
-                  value={form.partId}
-                  onValueChange={(val) => setForm({ ...form, partId: val })}
-                  placeholder="Select assembly part…"
-                  searchPlaceholder="Search assemblies…"
-                  options={assemblyParts.map((p) => ({
-                    value: p.id,
-                    label: `${p.ipn ? `${p.ipn} — ` : ""}${p.name}`,
-                  }))}
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label>Quantity *</Label>
-                  <Input
-                    type="number"
-                    step="any"
-                    min="0.0001"
-                    required
-                    value={form.quantity}
-                    onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Target Date</Label>
-                  <Input
-                    type="date"
-                    value={form.targetDate}
-                    onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label>Title</Label>
-                <Input
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="Optional build batch title"
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label>Source Location</Label>
-                  <Combobox
-                    value={form.sourceLocationId}
-                    onValueChange={(val) => setForm({ ...form, sourceLocationId: val })}
-                    placeholder="Any location"
-                    searchPlaceholder="Search locations…"
-                    options={[
-                      { value: "", label: "Any location" },
-                      ...locations.map((l) => ({ value: l.id, label: l.path })),
-                    ]}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Destination Location</Label>
-                  <Combobox
-                    value={form.destinationLocationId}
-                    onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
-                    placeholder="Select destination…"
-                    searchPlaceholder="Search locations…"
-                    options={[
-                      { value: "", label: "Unassigned" },
-                      ...locations.map((l) => ({ value: l.id, label: l.path })),
-                    ]}
-                  />
-                </div>
-              </div>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px]">
-                <Checkbox
-                  checked={form.createChildBuilds}
-                  onCheckedChange={(v) =>
-                    setForm({ ...form, createChildBuilds: Boolean(v) })
-                  }
-                />
-                <span>Automatically create child build orders for sub-assemblies</span>
-              </label>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={!form.partId}>
-                  Create Build Order
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <FormModal
+          open={showCreate}
+          onOpenChange={setShowCreate}
+          title="Create Build Order"
+          error={formError}
+          submitDisabled={!form.partId}
+          submitLabel="Create Build Order"
+          onSubmit={handleCreateBuild}
+        >
+          <FormField label="Assembly Part" required>
+            <Combobox
+              value={form.partId}
+              onValueChange={(val) => setForm({ ...form, partId: val })}
+              placeholder="Select assembly part…"
+              searchPlaceholder="Search assemblies…"
+              options={assemblyParts.map((p) => ({
+                value: p.id,
+                label: `${p.ipn ? `${p.ipn} — ` : ""}${p.name}`,
+              }))}
+            />
+          </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Quantity" required>
+              <Input
+                type="number"
+                step="any"
+                min="0.0001"
+                required
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Target Date">
+              <Input
+                type="date"
+                value={form.targetDate}
+                onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
+              />
+            </FormField>
+          </div>
+          <FormField label="Title">
+            <Input
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              placeholder="Optional build batch title"
+            />
+          </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Source Location">
+              <Combobox
+                value={form.sourceLocationId}
+                onValueChange={(val) => setForm({ ...form, sourceLocationId: val })}
+                placeholder="Any location"
+                searchPlaceholder="Search locations…"
+                options={[
+                  { value: "", label: "Any location" },
+                  ...locations.map((l) => ({ value: l.id, label: l.path })),
+                ]}
+              />
+            </FormField>
+            <FormField label="Destination Location">
+              <Combobox
+                value={form.destinationLocationId}
+                onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
+                placeholder="Select destination…"
+                searchPlaceholder="Search locations…"
+                options={[
+                  { value: "", label: "Unassigned" },
+                  ...locations.map((l) => ({ value: l.id, label: l.path })),
+                ]}
+              />
+            </FormField>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+            <Checkbox
+              checked={form.createChildBuilds}
+              onCheckedChange={(v) =>
+                setForm({ ...form, createChildBuilds: Boolean(v) })
+              }
+            />
+            <span>Automatically create child build orders for sub-assemblies</span>
+          </label>
+        </FormModal>
       </div>
     </FeatureGate>
   );

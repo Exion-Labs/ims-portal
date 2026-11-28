@@ -15,11 +15,11 @@ export default function PlanAndFeaturesPage() {
   return (
     <div className="space-y-6">
       {/* Plan Header Card */}
-      <div className="ims-card p-4 sm:p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[18px] font-semibold text-foreground">
                 {me?.planName ?? "Starter"} Plan
               </h2>
               <StatusBadge
@@ -27,24 +27,24 @@ export default function PlanAndFeaturesPage() {
                 tone="success"
               />
             </div>
-            <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-[13px] text-muted-foreground">
               Read-only view of your tenant&apos;s active feature entitlements and resource quotas.
             </p>
           </div>
           {me?.subscriptionEndsAt && (
-            <div className="text-right text-[12px] text-[var(--text-muted)]">
+            <div className="text-right text-[12px] text-muted-foreground">
               Trial / Term Ends:{" "}
-              <span className="font-mono font-medium text-[var(--text-primary)]">
+              <span className="font-mono font-medium text-foreground">
                 {new Date(me.subscriptionEndsAt).toLocaleDateString()}
               </span>
             </div>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Quotas & Usage Bars */}
-      <div className="ims-card p-4 sm:p-6">
-        <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-[15px] font-semibold text-foreground">
           Quotas & Resource Usage
         </h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -81,16 +81,16 @@ export default function PlanAndFeaturesPage() {
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {/* Feature Entitlements Table */}
-      <div className="rounded-[12px] border border-[var(--border-subtle)] bg-white">
-        <div className="border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-6 sm:py-4">
-          <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+      <Card className="overflow-hidden p-0">
+        <div className="border-b border-border px-4 py-3.5 sm:px-6 sm:py-4">
+          <h3 className="text-[15px] font-semibold text-foreground">
             Module Entitlements
           </h3>
         </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="divide-y divide-border">
           {booleanFeatures.map((bf) => (
             <div
               key={bf.featureKey}
@@ -98,7 +98,7 @@ export default function PlanAndFeaturesPage() {
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-medium text-[var(--text-primary)]">
+                  <span className="font-mono font-medium text-foreground">
                     {bf.featureKey}
                   </span>
                   <StatusBadge
@@ -109,7 +109,7 @@ export default function PlanAndFeaturesPage() {
                     showDot={false}
                   />
                 </div>
-                <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
                   {bf.description}
                 </p>
               </div>
@@ -120,7 +120,7 @@ export default function PlanAndFeaturesPage() {
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -1,16 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   AlertDescription,
+  AuthCardLayout,
   Button,
   Card,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  type ColumnDef,
+  CurrencySelect,
+  DataTable,
+  EmptyState,
+  FormField,
+  FormModal,
   Input,
   Label,
   Select,
@@ -18,19 +20,14 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  StatusBadge,
   Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
-  TabsContent,
   TabsList,
   TabsTrigger,
   toast,
 } from "@ims/ui";
+import { Shield } from "lucide-react";
 
 const PLATFORM_API_BASE = "/platform/api/platform/v1";
 
@@ -195,61 +192,215 @@ export default function PlatformConsolePage() {
     }
   }
 
+  const tenantColumns = useMemo<ColumnDef<TenantSummary, unknown>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "Tenant",
+        cell: ({ row }) => (
+          <div>
+            <div className="font-medium text-foreground">{row.original.name}</div>
+            <div className="font-mono text-xs text-muted-foreground">{row.original.slug}</div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => (
+          <StatusBadge
+            label={row.original.status}
+            tone={row.original.status === "ACTIVE" ? "success" : "danger"}
+          />
+        ),
+      },
+      {
+        accessorKey: "planCode",
+        header: "Plan",
+        cell: ({ row }) => {
+          const t = row.original;
+          return (
+            <Select
+              value={t.planCode}
+              onValueChange={async (planCode) => {
+                try {
+                  const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/plan`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ planCode }),
+                  });
+                  if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    toast.error("Failed to update plan", { description: err.message });
+                    return;
+                  }
+                  setMessage(`Updated ${t.slug} plan to ${planCode}`);
+                  toast.success(`Updated ${t.slug} plan to ${planCode}`);
+                  await loadAll();
+                } catch {
+                  toast.error("Failed to update plan");
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 w-[120px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {plans.map((p) => (
+                  <SelectItem key={p.id} value={p.code}>
+                    {p.code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          );
+        },
+      },
+      {
+        accessorKey: "userCount",
+        header: () => <div className="text-right">Users</div>,
+        cell: ({ row }) => <div className="text-right font-mono">{row.original.userCount}</div>,
+      },
+      {
+        id: "actions",
+        header: () => <div className="text-right">Actions</div>,
+        cell: ({ row }) => {
+          const t = row.original;
+          return (
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={async () => {
+                  const next = t.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+                  try {
+                    const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/status`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ status: next }),
+                    });
+                    if (!res.ok) {
+                      toast.error("Failed to update tenant status");
+                      return;
+                    }
+                    toast.success(`Tenant ${t.slug} is now ${next}`);
+                    await loadAll();
+                  } catch {
+                    toast.error("Failed to update tenant status");
+                  }
+                }}
+              >
+                {t.status === "ACTIVE" ? "Suspend" : "Activate"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/usage-snapshots`, {
+                      method: "POST",
+                    });
+                    if (!res.ok) {
+                      toast.error("Failed to capture usage snapshot");
+                      return;
+                    }
+                    const snap = await res.json();
+                    const msg = `${snap.partsCount} parts, ${snap.locationsCount} locations`;
+                    setMessage(`Snapshot for ${t.slug}: ${msg}`);
+                    toast.success(`Snapshot for ${t.slug}`, { description: msg });
+                  } catch {
+                    toast.error("Failed to capture usage snapshot");
+                  }
+                }}
+              >
+                Snapshot
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="border-[var(--border-warning)] bg-[var(--status-warning-bg)]/50 text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-bg)]"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/support-sessions`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ reason: "Platform Console support check" }),
+                    });
+                    if (!res.ok) {
+                      toast.error("Failed to start support session");
+                      return;
+                    }
+                    const sess = await res.json();
+                    setMessage(`Started support session ${sess.sessionId} for ${t.slug}`);
+                    toast.warning("Support session started", {
+                      description: `Session ${sess.sessionId} for ${t.slug} (audited)`,
+                    });
+                    await loadAll();
+                  } catch {
+                    toast.error("Failed to start support session");
+                  }
+                }}
+              >
+                Support Session
+              </Button>
+            </div>
+          );
+        },
+      },
+    ],
+    [plans, loadAll]
+  );
+
   if (!authed) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4">
-        <Card className="w-full max-w-sm p-6">
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <h1 className="text-xl font-bold">IMS Platform Admin Console</h1>
-              <p className="text-xs text-muted-foreground">
-                Sign in with your operator account (platform@ims.dev).
-              </p>
-            </div>
-            {loginError && (
-              <Alert variant="destructive">
-                <AlertDescription>{loginError}</AlertDescription>
-              </Alert>
-            )}
-            <div className="space-y-1">
-              <Label>Email</Label>
-              <Input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Password</Label>
-              <Input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <Button type="submit" className="w-full">
-              Sign In
-            </Button>
-          </form>
-        </Card>
-      </div>
+      <AuthCardLayout
+        icon={<Shield className="h-5 w-5" />}
+        title="IMS Platform Admin Console"
+        subtitle="Sign in with your operator account (platform@ims.dev)."
+        error={loginError}
+      >
+        <form onSubmit={handleLogin} className="space-y-4">
+          <FormField label="Email" required>
+            <Input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </FormField>
+          <FormField label="Password" required>
+            <Input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </FormField>
+          <Button type="submit" className="w-full">
+            Sign In
+          </Button>
+        </form>
+      </AuthCardLayout>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-slate-950 p-3 text-slate-100 sm:p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <div className="min-h-dvh bg-background p-3 text-foreground sm:p-6">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
             <h1 className="text-2xl font-bold">IMS Platform Control Plane</h1>
-            <p className="text-xs text-slate-400">Tenants, Plan Entitlements, Support Impersonation &amp; Outbox</p>
+            <p className="text-xs text-muted-foreground">
+              Tenants, Plan Entitlements, Support Impersonation &amp; Outbox
+            </p>
           </div>
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
             <TabsList>
               {(["tenants", "plans", "outbox", "audit"] as const).map((t) => (
-                <TabsTrigger key={t} value={t} className="uppercase text-xs">
+                <TabsTrigger key={t} value={t} className="text-xs uppercase">
                   {t}
                 </TabsTrigger>
               ))}
@@ -258,184 +409,84 @@ export default function PlatformConsolePage() {
         </div>
 
         {message && (
-          <div className="p-3 rounded-lg bg-blue-950/60 border border-blue-800 text-blue-200 text-xs flex justify-between">
-            <span>{message}</span>
-            <button onClick={() => setMessage(null)}>Dismiss</button>
-          </div>
+          <Alert className="flex items-center justify-between">
+            <AlertDescription>{message}</AlertDescription>
+            <Button type="button" variant="ghost" size="xs" onClick={() => setMessage(null)}>
+              Dismiss
+            </Button>
+          </Alert>
         )}
 
         {tab === "tenants" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="text-xs text-slate-400">
-                {tenants.length} registered {tenants.length === 1 ? "tenant" : "tenants"}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setRegisterError(null);
-                  setShowRegisterModal(true);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white"
-              >
-                + Register Tenant
-              </button>
-            </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-950/60 text-xs uppercase text-slate-400">
-                <tr>
-                  <th className="px-4 py-3 text-left">Tenant</th>
-                  <th className="px-4 py-3 text-left">Status</th>
-                  <th className="px-4 py-3 text-left">Plan</th>
-                  <th className="px-4 py-3 text-right">Users</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {tenants.map((t) => (
-                  <tr key={t.id}>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{t.name}</div>
-                      <div className="text-xs text-slate-400 font-mono">{t.slug}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">{t.status}</td>
-                    <td className="px-4 py-3">
-                      <Select
-                        value={t.planCode}
-                        onValueChange={async (planCode) => {
-                          try {
-                            const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/plan`, {
-                              method: "PUT",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ planCode }),
-                            });
-                            if (!res.ok) {
-                              const err = await res.json().catch(() => ({}));
-                              toast.error("Failed to update plan", { description: err.message });
-                              return;
-                            }
-                            setMessage(`Updated ${t.slug} plan to ${planCode}`);
-                            toast.success(`Updated ${t.slug} plan to ${planCode}`);
-                            await loadAll();
-                          } catch {
-                            toast.error("Failed to update plan");
-                          }
-                        }}
-                      >
-                        <SelectTrigger className="h-8 w-[120px] text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {plans.map((p) => (
-                            <SelectItem key={p.id} value={p.code}>
-                              {p.code}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono">{t.userCount}</td>
-                    <td className="px-4 py-3 text-right space-x-2">
-                      <button
-                        onClick={async () => {
-                          const next = t.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
-                          try {
-                            const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/status`, {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ status: next }),
-                            });
-                            if (!res.ok) {
-                              toast.error("Failed to update tenant status");
-                              return;
-                            }
-                            toast.success(`Tenant ${t.slug} is now ${next}`);
-                            await loadAll();
-                          } catch {
-                            toast.error("Failed to update tenant status");
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded border border-slate-700 text-xs hover:bg-slate-800"
-                      >
-                        {t.status === "ACTIVE" ? "Suspend" : "Activate"}
-                      </button>
-                      <button
-                        onClick={async () => {
-                          try {
-                            const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/usage-snapshots`, { method: "POST" });
-                            if (!res.ok) {
-                              toast.error("Failed to capture usage snapshot");
-                              return;
-                            }
-                            const snap = await res.json();
-                            const msg = `${snap.partsCount} parts, ${snap.locationsCount} locations`;
-                            setMessage(`Snapshot for ${t.slug}: ${msg}`);
-                            toast.success(`Snapshot for ${t.slug}`, { description: msg });
-                          } catch {
-                            toast.error("Failed to capture usage snapshot");
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded border border-slate-700 text-xs hover:bg-slate-800"
-                      >
-                        Snapshot
-                      </button>
-                      <button
-                        onClick={async () => {
-                          try {
-                            const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/support-sessions`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ reason: "Platform Console support check" }),
-                            });
-                            if (!res.ok) {
-                              toast.error("Failed to start support session");
-                              return;
-                            }
-                            const sess = await res.json();
-                            setMessage(`Started support session ${sess.sessionId} for ${t.slug}`);
-                            toast.warning("Support session started", {
-                              description: `Session ${sess.sessionId} for ${t.slug} (audited)`,
-                            });
-                            await loadAll();
-                          } catch {
-                            toast.error("Failed to start support session");
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded bg-amber-600/20 text-amber-300 border border-amber-700/40 text-xs"
-                      >
-                        Support Session
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+            <DataTable
+              columns={tenantColumns}
+              data={tenants}
+              emptyTitle="No registered tenants"
+              emptyDescription="Provision your first tenant organization to get started."
+              rightActions={
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setRegisterError(null);
+                    setShowRegisterModal(true);
+                  }}
+                >
+                  + Register Tenant
+                </Button>
+              }
+              renderMobileCard={(t) => (
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-foreground">{t.name}</div>
+                      <div className="font-mono text-xs text-muted-foreground">{t.slug}</div>
+                    </div>
+                    <StatusBadge
+                      label={t.status}
+                      tone={t.status === "ACTIVE" ? "success" : "danger"}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Plan: {t.planCode}</span>
+                    <span className="font-mono">{t.userCount} users</span>
+                  </div>
+                </div>
+              )}
+            />
           </div>
         )}
 
         {tab === "plans" && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {plans.map((p) => (
-              <div key={p.id} className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+              <Card key={p.id} className="space-y-3 p-4">
                 <div>
-                  <div className="font-bold">{p.name} ({p.code})</div>
-                  <div className="text-xs text-slate-400">{p.description}</div>
+                  <div className="font-bold">
+                    {p.name} ({p.code})
+                  </div>
+                  <div className="text-xs text-muted-foreground">{p.description}</div>
                 </div>
-                <div className="space-y-1.5 max-h-96 overflow-y-auto">
+                <div className="max-h-96 space-y-1.5 overflow-y-auto">
                   {p.features.map((f) => (
-                    <label key={f.featureKey} className="flex items-center justify-between text-xs py-1 border-b border-slate-800/60">
+                    <label
+                      key={f.featureKey}
+                      className="flex items-center justify-between border-b border-border/60 py-1 text-xs"
+                    >
                       <span className="font-mono">{f.featureKey}</span>
                       <Switch
                         checked={f.enabled}
                         onCheckedChange={async (checked) => {
                           try {
-                            const res = await fetch(`${PLATFORM_API_BASE}/plans/${p.id}/features/${f.featureKey}`, {
-                              method: "PUT",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ enabled: checked, limitValue: f.limitValue }),
-                            });
+                            const res = await fetch(
+                              `${PLATFORM_API_BASE}/plans/${p.id}/features/${f.featureKey}`,
+                              {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ enabled: checked, limitValue: f.limitValue }),
+                              }
+                            );
                             if (!res.ok) {
                               const err = await res.json().catch(() => ({}));
                               const msg = err.message ?? "Feature dependency conflict";
@@ -453,26 +504,39 @@ export default function PlatformConsolePage() {
                     </label>
                   ))}
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         )}
 
         {tab === "outbox" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
+          <Card className="divide-y divide-border overflow-hidden p-0">
             {outbox.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">No pending or failed outbox events.</div>
+              <div className="p-4">
+                <EmptyState
+                  title="No outbox events"
+                  description="No pending or failed outbox events."
+                />
+              </div>
             ) : (
               outbox.map((ev) => (
-                <div key={ev.id} className="p-4 flex items-center justify-between text-xs">
+                <div key={ev.id} className="flex items-center justify-between p-4 text-xs">
                   <div>
-                    <div className="font-mono font-semibold">{ev.eventType} ({ev.status})</div>
-                    <div className="text-slate-400">Attempts: {ev.attempts} {ev.lastError ? `· ${ev.lastError}` : ""}</div>
+                    <div className="font-mono font-semibold">
+                      {ev.eventType} ({ev.status})
+                    </div>
+                    <div className="text-muted-foreground">
+                      Attempts: {ev.attempts} {ev.lastError ? `· ${ev.lastError}` : ""}
+                    </div>
                   </div>
-                  <button
+                  <Button
+                    type="button"
+                    size="xs"
                     onClick={async () => {
                       try {
-                        const res = await fetch(`${PLATFORM_API_BASE}/outbox/${ev.id}/retry`, { method: "POST" });
+                        const res = await fetch(`${PLATFORM_API_BASE}/outbox/${ev.id}/retry`, {
+                          method: "POST",
+                        });
                         if (!res.ok) {
                           toast.error("Failed to retry outbox event");
                           return;
@@ -483,168 +547,145 @@ export default function PlatformConsolePage() {
                         toast.error("Failed to retry outbox event");
                       }
                     }}
-                    className="px-3 py-1 rounded bg-blue-600 text-white"
                   >
                     Retry
-                  </button>
+                  </Button>
                 </div>
               ))
             )}
-          </div>
+          </Card>
         )}
 
         {tab === "audit" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
-            {auditLogs.map((log) => (
-              <div key={log.id} className="p-3 flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-mono font-semibold text-blue-300">{log.action}</span>{" "}
-                  <span className="text-slate-400">by {log.actorEmail}</span>
-                </div>
-                <span className="text-slate-500 font-mono">{new Date(log.occurredAt).toLocaleString()}</span>
+          <Card className="divide-y divide-border overflow-hidden p-0">
+            {auditLogs.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  title="No platform audit logs"
+                  description="Operator actions will appear here."
+                />
               </div>
-            ))}
-          </div>
+            ) : (
+              auditLogs.map((log) => (
+                <div key={log.id} className="flex items-center justify-between p-3 text-xs">
+                  <div>
+                    <span className="font-mono font-semibold text-primary">{log.action}</span>{" "}
+                    <span className="text-muted-foreground">by {log.actorEmail}</span>
+                  </div>
+                  <span className="font-mono text-muted-foreground">
+                    {new Date(log.occurredAt).toLocaleString()}
+                  </span>
+                </div>
+              ))
+            )}
+          </Card>
         )}
       </div>
 
-        <Dialog open={showRegisterModal} onOpenChange={setShowRegisterModal}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Register New Tenant</DialogTitle>
-            </DialogHeader>
+      <FormModal
+        open={showRegisterModal}
+        onOpenChange={setShowRegisterModal}
+        title="Register New Tenant"
+        maxWidthClass="sm:max-w-md"
+        error={registerError}
+        busy={registering}
+        submitLabel={registering ? "Provisioning…" : "Register Tenant"}
+        onSubmit={handleRegisterTenant}
+      >
+        <FormField label="Organization Name" required>
+          <Input
+            type="text"
+            required
+            value={tenantForm.tenantName}
+            onChange={(e) => {
+              const name = e.target.value;
+              setTenantForm((prev) => ({
+                ...prev,
+                tenantName: name,
+                tenantSlug: prev.tenantSlug
+                  ? prev.tenantSlug
+                  : name
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-|-$/g, ""),
+              }));
+            }}
+            placeholder="Apex Precision Systems"
+          />
+        </FormField>
 
-            {registerError && (
-              <Alert variant="destructive">
-                <AlertDescription>{registerError}</AlertDescription>
-              </Alert>
-            )}
+        <div className="grid grid-cols-3 gap-2">
+          <FormField label="Tenant Slug" required className="col-span-2">
+            <Input
+              type="text"
+              required
+              value={tenantForm.tenantSlug}
+              onChange={(e) => setTenantForm({ ...tenantForm, tenantSlug: e.target.value })}
+              placeholder="apex-precision"
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Currency">
+            <CurrencySelect
+              compact
+              value={tenantForm.baseCurrency}
+              onValueChange={(val) => setTenantForm({ ...tenantForm, baseCurrency: val })}
+            />
+          </FormField>
+        </div>
 
-            <form onSubmit={handleRegisterTenant} className="space-y-3">
-              <div className="space-y-1">
-                <Label>Organization Name *</Label>
-                <Input
-                  type="text"
-                  required
-                  value={tenantForm.tenantName}
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    setTenantForm((prev) => ({
-                      ...prev,
-                      tenantName: name,
-                      tenantSlug: prev.tenantSlug
-                        ? prev.tenantSlug
-                        : name
-                            .toLowerCase()
-                            .replace(/[^a-z0-9]+/g, "-")
-                            .replace(/^-|-$/g, ""),
-                    }));
-                  }}
-                  placeholder="Apex Precision Systems"
-                />
-              </div>
+        <FormField label="Plan">
+          <Select
+            value={tenantForm.planCode}
+            onValueChange={(val) => setTenantForm({ ...tenantForm, planCode: val })}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {plans.length === 0 ? (
+                <SelectItem value="TRIAL">TRIAL</SelectItem>
+              ) : (
+                plans.map((p) => (
+                  <SelectItem key={p.id} value={p.code}>
+                    {p.name} ({p.code})
+                  </SelectItem>
+                ))
+              )}
+            </SelectContent>
+          </Select>
+        </FormField>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="col-span-2 space-y-1">
-                  <Label>Tenant Slug *</Label>
-                  <Input
-                    type="text"
-                    required
-                    value={tenantForm.tenantSlug}
-                    onChange={(e) => setTenantForm({ ...tenantForm, tenantSlug: e.target.value })}
-                    placeholder="apex-precision"
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Currency</Label>
-                  <Select
-                    value={tenantForm.baseCurrency}
-                    onValueChange={(val) => setTenantForm({ ...tenantForm, baseCurrency: val })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD</SelectItem>
-                      <SelectItem value="EUR">EUR</SelectItem>
-                      <SelectItem value="GBP">GBP</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+        <FormField label="Administrator Name" required>
+          <Input
+            type="text"
+            required
+            value={tenantForm.adminFullName}
+            onChange={(e) => setTenantForm({ ...tenantForm, adminFullName: e.target.value })}
+            placeholder="Jordan Chen"
+          />
+        </FormField>
 
-              <div className="space-y-1">
-                <Label>Plan</Label>
-                <Select
-                  value={tenantForm.planCode}
-                  onValueChange={(val) => setTenantForm({ ...tenantForm, planCode: val })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {plans.length === 0 ? (
-                      <SelectItem value="TRIAL">TRIAL</SelectItem>
-                    ) : (
-                      plans.map((p) => (
-                        <SelectItem key={p.id} value={p.code}>
-                          {p.name} ({p.code})
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
+        <FormField label="Administrator Email" required>
+          <Input
+            type="email"
+            required
+            value={tenantForm.adminEmail}
+            onChange={(e) => setTenantForm({ ...tenantForm, adminEmail: e.target.value })}
+            placeholder="jordan@apex-precision.com"
+          />
+        </FormField>
 
-              <div className="space-y-1">
-                <Label>Administrator Name *</Label>
-                <Input
-                  type="text"
-                  required
-                  value={tenantForm.adminFullName}
-                  onChange={(e) => setTenantForm({ ...tenantForm, adminFullName: e.target.value })}
-                  placeholder="Jordan Chen"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label>Administrator Email *</Label>
-                <Input
-                  type="email"
-                  required
-                  value={tenantForm.adminEmail}
-                  onChange={(e) => setTenantForm({ ...tenantForm, adminEmail: e.target.value })}
-                  placeholder="jordan@apex-precision.com"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label>Password (min 8 chars) *</Label>
-                <Input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={tenantForm.adminPassword}
-                  onChange={(e) => setTenantForm({ ...tenantForm, adminPassword: e.target.value })}
-                />
-              </div>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowRegisterModal(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={registering}>
-                  {registering ? "Provisioning…" : "Register Tenant"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <FormField label="Password (min 8 chars)" required>
+          <Input
+            type="password"
+            required
+            minLength={8}
+            value={tenantForm.adminPassword}
+            onChange={(e) => setTenantForm({ ...tenantForm, adminPassword: e.target.value })}
+          />
+        </FormField>
+      </FormModal>
     </div>
   );
 }

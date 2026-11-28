@@ -33,8 +33,12 @@ Conventions for API calls, TanStack Query state, plan/permission gating, Edit Mo
 
 ---
 
-## 4. Shared `@ims/ui` Components
+## 4. Shared `@ims/ui` & Domain Components
 
-- **`DataTable`**: Built on `@tanstack/react-table` v8 for sortable, filterable, paginated tabular views.
+- **`DataTable`** & **`ListToolbar`**: Built on `@tanstack/react-table` v8 for sortable, filterable, paginated tabular views with column visibility toggles, `emptyAction`, and automatic `MobileFab` creation buttons.
+- **`ResponsiveSubTable`**: Lightweight non-paginated desktop `<Table>` + mobile card list for detail-page child collections.
+- **`TreeExplorerPane`**: Shared split-pane hierarchical tree sidebar + mobile bottom-sheet picker for Categories and Warehouse Locations.
+- **`FormModal`**, **`FormField`**, **`ConfirmDialog`**, **`DetailPageHeader`**, **`AuthCardLayout`**, **`FilterChipGroup`**, **`CurrencySelect`**: Standardized form, confirmation, header, and filter primitives.
 - **`ImportWizard`**: Reusable two-step CSV/XLSX bulk import workflow (preview & column mapping -> validated commit) backed by `/api/v1/import/*`.
-- **`primitives`**: Shared buttons, badges, cards, dialogs, `NotInPlan` banner, and Tailwind `cn()` utilities.
+- **`primitives`**: Shared `StatusBadge`, `StatTile`, `StatGrid`, `PageSkeleton`, `EmptyState`, `ErrorState`, `NotInPlan`, `BulkActionBar`, and Tailwind `cn()` utilities.
+- **Tenant Domain Widgets (`apps/client/components/`)**: `OrderStatusBadge`, `OrderStatusStepper`, `SupplierPartsSection`, `StockAllocateDialog`, `CopySecretBanner`, `EditModeHint`, and `SalesInvoiceDialog`.

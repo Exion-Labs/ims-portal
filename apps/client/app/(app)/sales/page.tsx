@@ -6,42 +6,30 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import { apiFetch, CompanyView, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
 import {
-  Alert,
-  AlertDescription,
   Button,
   Combobox,
   DataTable,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
   ErrorState,
+  FormField,
+  FormModal,
   Input,
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatTile,
-  StatusBadge,
+  StatGrid,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   toast,
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
-import { Plus, RotateCcw } from "lucide-react";
-
-const STATUS_TONE: Record<string, "neutral" | "primary" | "warning" | "success" | "danger"> = {
-  PENDING: "neutral",
-  IN_PROGRESS: "warning",
-  SHIPPED: "success",
-  COMPLETE: "success",
-  CANCELLED: "danger",
-};
+import { OrderStatusBadge } from "@/components/order-status-badge";
+import { Package, Plus, RotateCcw } from "lucide-react";
 
 function SalesOrdersPageContent() {
   const router = useRouter();
@@ -190,9 +178,7 @@ function SalesOrdersPageContent() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => (
-          <StatusBadge label={row.original.status} tone={STATUS_TONE[row.original.status] ?? "neutral"} />
-        ),
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
         accessorKey: "currency",
@@ -232,9 +218,7 @@ function SalesOrdersPageContent() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => (
-          <StatusBadge label={row.original.status} tone={STATUS_TONE[row.original.status] ?? "neutral"} />
-        ),
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
         accessorKey: "targetDate",
@@ -249,58 +233,34 @@ function SalesOrdersPageContent() {
   const rmaItems = rmaPage?.content ?? [];
 
   return (
-    <FeatureGate feature="SALES">
+    <FeatureGate feature="SALES" fallback="not-in-plan">
       <div className="space-y-6">
         {hasFeature("RETURNS") && (
-          <div className="flex items-center gap-2 border-b pb-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab("orders")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                activeTab === "orders"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              Sales Orders ({soPage?.totalElements ?? items.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("returns")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
-                activeTab === "returns"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Returns / RMA ({rmaPage?.totalElements ?? rmaItems.length})</span>
-            </button>
-          </div>
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as "orders" | "returns")}
+          >
+            <TabsList>
+              <TabsTrigger value="orders">
+                <Package className="h-3.5 w-3.5" />
+                <span>Sales Orders ({soPage?.totalElements ?? items.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="returns">
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Returns / RMA ({rmaPage?.totalElements ?? rmaItems.length})</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         )}
-        {/* Mobile Compact Stats Row */}
-        <div className="grid grid-cols-3 gap-2 lg:hidden">
-          {[
-            { label: "Total", value: soPage?.totalElements ?? 0 },
-            { label: "Pending", value: items.filter((s) => s.status === "PENDING").length },
-            { label: "Shipped", value: items.filter((s) => s.status === "SHIPPED").length },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-[10px] border border-[var(--border-subtle)] bg-card px-2 py-2.5 text-center text-[12px] text-[var(--text-secondary)]"
-            >
-              <span>{stat.label}: </span>
-              <span className="font-semibold text-[var(--text-primary)]">{stat.value}</span>
-            </div>
-          ))}
-        </div>
 
-        {/* Desktop Stat Tiles */}
-        <div className="hidden gap-4 lg:grid lg:grid-cols-3">
-          <StatTile label="Total Sales Orders" value={soPage?.totalElements ?? 0} />
-          <StatTile label="Pending (Page)" value={items.filter((s) => s.status === "PENDING").length} />
-          <StatTile label="Shipped (Page)" value={items.filter((s) => s.status === "SHIPPED").length} />
-        </div>
+        <StatGrid
+          columns={3}
+          items={[
+            { label: "Total Sales Orders", value: soPage?.totalElements ?? 0 },
+            { label: "Pending (Page)", value: items.filter((s) => s.status === "PENDING").length },
+            { label: "Shipped (Page)", value: items.filter((s) => s.status === "SHIPPED").length },
+          ]}
+        />
 
         <ListToolbar
           searchQuery={searchQuery}
@@ -343,37 +303,56 @@ function SalesOrdersPageContent() {
         {error ? (
           <ErrorState message={error} onRetry={loadData} />
         ) : activeTab === "returns" ? (
-          !loading && rmaItems.length === 0 ? (
-            <EmptyState
-              title="No return orders (RMA)"
-              description="Create an RMA to receive and inspect returned items from a customer."
-              action={
-                hasPermission("ORDER:CREATE") && (
-                  <Button type="button" onClick={() => setShowCreateRma(true)}>
-                    <Plus className="h-4 w-4" />
-                    <span>New Return (RMA)</span>
-                  </Button>
-                )
-              }
-            />
-          ) : (
-            <DataTable
-              columns={rmaColumns}
-              data={rmaItems}
-              isLoading={loading}
-              pageIndex={pageIndex}
-              pageSize={25}
-              totalCount={rmaPage?.totalElements ?? rmaItems.length}
-              onPageChange={setPageIndex}
-            />
-          )
-        ) : !loading && items.length === 0 ? (
-          <EmptyState title="No sales orders found" description="Create a sales order for a customer company." />
+          <DataTable
+            columns={rmaColumns}
+            data={rmaItems}
+            isLoading={loading}
+            emptyTitle="No return orders (RMA)"
+            emptyDescription="Create an RMA to receive and inspect returned items from a customer."
+            emptyAction={
+              hasPermission("ORDER:CREATE") ? (
+                <Button type="button" onClick={() => setShowCreateRma(true)}>
+                  <Plus className="h-4 w-4" />
+                  <span>New Return (RMA)</span>
+                </Button>
+              ) : undefined
+            }
+            pageIndex={pageIndex}
+            pageSize={25}
+            totalCount={rmaPage?.totalElements ?? rmaItems.length}
+            onPageChange={setPageIndex}
+            renderMobileCard={(rma) => (
+              <Link href={`/sales/returns/${rma.id}`} className="block space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[12px] font-semibold text-primary">
+                      {rma.reference}
+                    </span>
+                    <div className="truncate text-[14px] font-semibold">{rma.customerName}</div>
+                  </div>
+                  <OrderStatusBadge status={rma.status} />
+                </div>
+                {rma.description && (
+                  <div className="truncate text-[12px] text-muted-foreground">{rma.description}</div>
+                )}
+              </Link>
+            )}
+          />
         ) : (
           <DataTable
             columns={columns}
             data={items}
             isLoading={loading}
+            emptyTitle="No sales orders found"
+            emptyDescription="Create a sales order for a customer company."
+            emptyAction={
+              hasPermission("ORDER:CREATE") ? (
+                <Button type="button" onClick={() => setShowCreate(true)}>
+                  <Plus className="h-4 w-4" />
+                  <span>New Sales Order</span>
+                </Button>
+              ) : undefined
+            }
             pageIndex={pageIndex}
             pageSize={25}
             totalCount={soPage?.totalElements ?? items.length}
@@ -387,7 +366,7 @@ function SalesOrdersPageContent() {
                     </span>
                     <div className="truncate text-[14px] font-semibold">{so.customerName}</div>
                   </div>
-                  <StatusBadge label={so.status} tone={STATUS_TONE[so.status] ?? "neutral"} />
+                  <OrderStatusBadge status={so.status} />
                 </div>
                 {so.description && (
                   <div className="truncate text-[12px] text-muted-foreground">{so.description}</div>
@@ -403,142 +382,97 @@ function SalesOrdersPageContent() {
           />
         )}
 
-        {/* Mobile Floating New Sales Order Button */}
-        {hasPermission("ORDER:CREATE") && (
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            aria-label="New Sales Order"
-            title="New Sales Order"
-            className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-primary)] text-white shadow-lg transition-transform hover:bg-[var(--brand-primary-hover)] active:scale-95 lg:hidden"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
-        )}
+        <FormModal
+          open={showCreate}
+          onOpenChange={setShowCreate}
+          title="Create Sales Order"
+          error={formError}
+          submitDisabled={!form.customerId}
+          submitLabel="Create Order"
+          onSubmit={handleCreate}
+        >
+          <FormField label="Customer" required>
+            <Combobox
+              value={form.customerId}
+              onValueChange={(val) => setForm({ ...form, customerId: val })}
+              placeholder="Select customer…"
+              searchPlaceholder="Search customers…"
+              options={customers.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Customer PO Ref">
+              <Input
+                value={form.customerReference}
+                onChange={(e) => setForm({ ...form, customerReference: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Currency">
+              <CurrencySelect
+                value={form.currency}
+                onValueChange={(val) => setForm({ ...form, currency: val })}
+              />
+            </FormField>
+          </div>
+          <FormField label="Description">
+            <Input
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Target Ship Date">
+            <Input
+              type="date"
+              value={form.targetDate}
+              onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
+            />
+          </FormField>
+        </FormModal>
 
-        <Dialog open={showCreate} onOpenChange={setShowCreate}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Create Sales Order</DialogTitle>
-            </DialogHeader>
-            {formError && (
-              <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div className="space-y-1">
-                <Label>Customer *</Label>
-                <Combobox
-                  value={form.customerId}
-                  onValueChange={(val) => setForm({ ...form, customerId: val })}
-                  placeholder="Select customer…"
-                  searchPlaceholder="Search customers…"
-                  options={customers.map((c) => ({ value: c.id, label: c.name }))}
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label>Customer PO Ref</Label>
-                  <Input
-                    value={form.customerReference}
-                    onChange={(e) => setForm({ ...form, customerReference: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Currency</Label>
-                  <CurrencySelect
-                    value={form.currency}
-                    onValueChange={(val) => setForm({ ...form, currency: val })}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label>Description</Label>
-                <Input
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Target Ship Date</Label>
-                <Input
-                  type="date"
-                  value={form.targetDate}
-                  onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
-                />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={!form.customerId}>
-                  Create Order
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-        <Dialog open={showCreateRma} onOpenChange={setShowCreateRma}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Create Return Order (RMA)</DialogTitle>
-            </DialogHeader>
-            {rmaError && (
-              <Alert variant="destructive">
-                <AlertDescription>{rmaError}</AlertDescription>
-              </Alert>
-            )}
-            <form onSubmit={handleCreateRma} className="space-y-4">
-              <div className="space-y-1">
-                <Label>Customer *</Label>
-                <Combobox
-                  value={rmaForm.customerId}
-                  onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
-                  placeholder="Select customer…"
-                  searchPlaceholder="Search customers…"
-                  options={customers.map((c) => ({ value: c.id, label: c.name }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Original Sales Order (Optional)</Label>
-                <Combobox
-                  value={rmaForm.salesOrderId}
-                  onValueChange={(val) => setRmaForm({ ...rmaForm, salesOrderId: val })}
-                  placeholder="Optional sales order…"
-                  searchPlaceholder="Search sales orders…"
-                  options={[
-                    { value: "", label: "None" },
-                    ...items.map((o) => ({ value: o.id, label: `${o.reference} — ${o.customerName}` })),
-                  ]}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Description</Label>
-                <Input
-                  value={rmaForm.description}
-                  onChange={(e) => setRmaForm({ ...rmaForm, description: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Target Return Date</Label>
-                <Input
-                  type="date"
-                  value={rmaForm.targetDate}
-                  onChange={(e) => setRmaForm({ ...rmaForm, targetDate: e.target.value })}
-                />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowCreateRma(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={!rmaForm.customerId}>
-                  Create RMA
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <FormModal
+          open={showCreateRma}
+          onOpenChange={setShowCreateRma}
+          title="Create Return Order (RMA)"
+          error={rmaError}
+          submitDisabled={!rmaForm.customerId}
+          submitLabel="Create RMA"
+          onSubmit={handleCreateRma}
+        >
+          <FormField label="Customer" required>
+            <Combobox
+              value={rmaForm.customerId}
+              onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
+              placeholder="Select customer…"
+              searchPlaceholder="Search customers…"
+              options={customers.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          </FormField>
+          <FormField label="Original Sales Order (Optional)">
+            <Combobox
+              value={rmaForm.salesOrderId}
+              onValueChange={(val) => setRmaForm({ ...rmaForm, salesOrderId: val })}
+              placeholder="Optional sales order…"
+              searchPlaceholder="Search sales orders…"
+              options={[
+                { value: "", label: "None" },
+                ...items.map((o) => ({ value: o.id, label: `${o.reference} — ${o.customerName}` })),
+              ]}
+            />
+          </FormField>
+          <FormField label="Description">
+            <Input
+              value={rmaForm.description}
+              onChange={(e) => setRmaForm({ ...rmaForm, description: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Target Return Date">
+            <Input
+              type="date"
+              value={rmaForm.targetDate}
+              onChange={(e) => setRmaForm({ ...rmaForm, targetDate: e.target.value })}
+            />
+          </FormField>
+        </FormModal>
       </div>
     </FeatureGate>
   );

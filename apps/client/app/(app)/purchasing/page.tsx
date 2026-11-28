@@ -12,47 +12,31 @@ import {
   PurchaseOrderView,
 } from "@ims/api-client";
 import {
-  Alert,
-  AlertDescription,
   Button,
   Combobox,
   DataTable,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  EmptyState,
   ErrorState,
+  FormField,
+  FormModal,
   Input,
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatTile,
-  StatusBadge,
+  StatGrid,
   toast,
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
-import { MoreVertical, Plus, RefreshCw, RotateCcw, ShoppingCart, X } from "lucide-react";
-
-const STATUS_TONE: Record<string, "neutral" | "primary" | "warning" | "success" | "danger"> = {
-  PENDING: "neutral",
-  PLACED: "primary",
-  IN_PROGRESS: "warning",
-  COMPLETE: "success",
-  ON_HOLD: "warning",
-  CANCELLED: "danger",
-};
+import { OrderStatusBadge } from "@/components/order-status-badge";
+import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
 export default function PurchaseOrdersPage() {
   const router = useRouter();
@@ -175,12 +159,7 @@ export default function PurchaseOrdersPage() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => (
-          <StatusBadge
-            label={row.original.status}
-            tone={STATUS_TONE[row.original.status] ?? "neutral"}
-          />
-        ),
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
         id: "lines",
@@ -227,33 +206,21 @@ export default function PurchaseOrdersPage() {
   return (
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
       <div className="space-y-6">
-        {/* Mobile Compact Stats Row */}
-        <div className="grid grid-cols-2 gap-2 lg:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-card px-3 py-2 text-[12px] text-[var(--text-secondary)]">
-            <span className="truncate">Total Purchase Orders</span>
-            <span className="font-semibold text-[var(--text-primary)]">
-              {poPage?.totalElements ?? 0}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-card px-3 py-2 text-[12px] text-[var(--text-secondary)]">
-            <span className="truncate">Open / Placed</span>
-            <span className="font-semibold text-[var(--text-primary)]">{openPlacedCount}</span>
-          </div>
-        </div>
-
-        {/* Desktop Stat Tiles */}
-        <div className="hidden gap-4 lg:grid lg:grid-cols-4">
-          <StatTile
-            label="Total Purchase Orders"
-            value={poPage?.totalElements ?? 0}
-            hint="All inbound orders"
-          />
-          <StatTile
-            label="Open / Placed"
-            value={openPlacedCount}
-            hint="Awaiting warehouse receiving"
-          />
-        </div>
+        <StatGrid
+          columns={4}
+          items={[
+            {
+              label: "Total Purchase Orders",
+              value: poPage?.totalElements ?? 0,
+              hint: "All inbound orders",
+            },
+            {
+              label: "Open / Placed",
+              value: openPlacedCount,
+              hint: "Awaiting warehouse receiving",
+            },
+          ]}
+        />
 
         <ListToolbar
           searchQuery={searchQuery}
@@ -266,17 +233,18 @@ export default function PurchaseOrdersPage() {
           mobileTopAction={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label="More actions"
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
                 >
                   <MoreVertical className="h-4 w-4" />
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem onSelect={() => loadData()}>
-                  <RefreshCw className="h-4 w-4 text-[var(--brand-primary)]" />
+                  <RefreshCw className="h-4 w-4 text-primary" />
                   <span>Refresh Orders</span>
                 </DropdownMenuItem>
                 {(searchQuery || statusFilter) && (
@@ -287,7 +255,7 @@ export default function PurchaseOrdersPage() {
                       setPageIndex(0);
                     }}
                   >
-                    <RotateCcw className="h-4 w-4 text-[var(--text-secondary)]" />
+                    <RotateCcw className="h-4 w-4 text-muted-foreground" />
                     <span>Clear Filters</span>
                   </DropdownMenuItem>
                 )}
@@ -328,28 +296,21 @@ export default function PurchaseOrdersPage() {
 
         {error ? (
           <ErrorState message={error} onRetry={loadData} />
-        ) : !loading && (poPage?.content.length ?? 0) === 0 ? (
-          <EmptyState
-            title="No purchase orders yet"
-            description="Create a purchase order for a supplier to track inbound stock and receiving."
-            action={
-              hasPermission("ORDER:CREATE") && (
-                <button
-                  type="button"
-                  onClick={openCreateModal}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--brand-primary)] px-4 text-[13px] font-medium text-white"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Create Purchase Order</span>
-                </button>
-              )
-            }
-          />
         ) : (
           <DataTable
             columns={columns}
             data={poPage?.content ?? []}
             isLoading={loading}
+            emptyTitle="No purchase orders yet"
+            emptyDescription="Create a purchase order for a supplier to track inbound stock and receiving."
+            emptyAction={
+              hasPermission("ORDER:CREATE") ? (
+                <Button type="button" onClick={openCreateModal}>
+                  <Plus className="h-4 w-4" />
+                  <span>Create Purchase Order</span>
+                </Button>
+              ) : undefined
+            }
             pageIndex={pageIndex}
             pageSize={25}
             totalCount={poPage?.totalElements}
@@ -358,21 +319,18 @@ export default function PurchaseOrdersPage() {
               <Link href={`/purchasing/${po.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="font-mono text-[12px] font-semibold text-[var(--brand-primary)]">
+                    <span className="font-mono text-[12px] font-semibold text-primary">
                       {po.reference}
                     </span>
-                    <div className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                    <div className="truncate text-[14px] font-semibold text-foreground">
                       {po.supplierName}
                     </div>
                   </div>
-                  <StatusBadge
-                    label={po.status}
-                    tone={STATUS_TONE[po.status] ?? "neutral"}
-                  />
+                  <OrderStatusBadge status={po.status} />
                 </div>
-                <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+                <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>{po.lines.length} line(s){po.targetDate ? ` · Due ${po.targetDate}` : ""}</span>
-                  <span className="font-mono font-semibold text-[var(--text-primary)]">
+                  <span className="font-mono font-semibold text-foreground">
                     {Number(po.totalAmount).toLocaleString()} {po.currency}
                   </span>
                 </div>
@@ -381,103 +339,67 @@ export default function PurchaseOrdersPage() {
           />
         )}
 
-        {/* Mobile Floating New Purchase Order Button */}
-        {hasPermission("ORDER:CREATE") && (
-          <button
-            type="button"
-            onClick={openCreateModal}
-            aria-label="New Purchase Order"
-            title="New Purchase Order"
-            className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-primary)] text-white shadow-lg transition-transform hover:bg-[var(--brand-primary-hover)] active:scale-95 lg:hidden"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
-        )}
+        <FormModal
+          open={showCreate}
+          onOpenChange={setShowCreate}
+          title="New Purchase Order"
+          error={formError}
+          submitDisabled={!form.supplierId}
+          submitLabel="Create PO"
+          onSubmit={handleCreatePo}
+        >
+          <FormField label="Supplier" required>
+            <Combobox
+              value={form.supplierId}
+              onValueChange={(val) => {
+                const sup = suppliers.find((s) => s.id === val);
+                setForm({
+                  ...form,
+                  supplierId: val,
+                  currency: sup?.defaultCurrency ?? form.currency,
+                });
+              }}
+              placeholder="Select supplier…"
+              searchPlaceholder="Search suppliers…"
+              options={suppliers.map((s) => ({
+                value: s.id,
+                label: `${s.name} (${s.defaultCurrency})`,
+              }))}
+            />
+          </FormField>
 
-        <Dialog open={showCreate} onOpenChange={setShowCreate}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>New Purchase Order</DialogTitle>
-            </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Currency">
+              <CurrencySelect
+                value={form.currency}
+                onValueChange={(val) => setForm({ ...form, currency: val })}
+              />
+            </FormField>
+            <FormField label="Default Receiving Bin">
+              <Combobox
+                value={form.destinationLocationId}
+                onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
+                placeholder="Select bin at receive time"
+                searchPlaceholder="Search bins…"
+                options={[
+                  { value: "", label: "Select bin at receive time" },
+                  ...locations
+                    .filter((l) => !l.structural)
+                    .map((l) => ({ value: l.id, label: l.pathString })),
+                ]}
+              />
+            </FormField>
+          </div>
 
-            <form onSubmit={handleCreatePo} className="space-y-3">
-              {formError && (
-                <Alert variant="destructive">
-                  <AlertDescription>{formError}</AlertDescription>
-                </Alert>
-              )}
-
-              <div className="space-y-1">
-                <Label>Supplier *</Label>
-                <Combobox
-                  value={form.supplierId}
-                  onValueChange={(val) => {
-                    const sup = suppliers.find((s) => s.id === val);
-                    setForm({
-                      ...form,
-                      supplierId: val,
-                      currency: sup?.defaultCurrency ?? form.currency,
-                    });
-                  }}
-                  placeholder="Select supplier…"
-                  searchPlaceholder="Search suppliers…"
-                  options={suppliers.map((s) => ({
-                    value: s.id,
-                    label: `${s.name} (${s.defaultCurrency})`,
-                  }))}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label>Currency</Label>
-                  <CurrencySelect
-                    value={form.currency}
-                    onValueChange={(val) => setForm({ ...form, currency: val })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Default Receiving Bin</Label>
-                  <Combobox
-                    value={form.destinationLocationId}
-                    onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
-                    placeholder="Select bin at receive time"
-                    searchPlaceholder="Search bins…"
-                    options={[
-                      { value: "", label: "Select bin at receive time" },
-                      ...locations
-                        .filter((l) => !l.structural)
-                        .map((l) => ({ value: l.id, label: l.pathString })),
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label>Description</Label>
-                <Input
-                  type="text"
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Monthly component replenishment"
-                />
-              </div>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreate(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={!form.supplierId}>
-                  Create PO
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+          <FormField label="Description">
+            <Input
+              type="text"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Monthly component replenishment"
+            />
+          </FormField>
+        </FormModal>
       </div>
     </FeatureGate>
   );

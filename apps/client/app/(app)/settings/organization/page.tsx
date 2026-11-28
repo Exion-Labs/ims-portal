@@ -121,33 +121,33 @@ export default function OrganizationSettingsPage() {
       </Card>
 
       {/* Typed Key-Value Store Viewer */}
-      <div className="ims-card p-4 sm:p-6">
-        <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-[15px] font-semibold text-foreground">
           Typed Tenant Preferences (`TenantSetting`)
         </h3>
-        <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
           Key-value preferences scoped to this tenant and audited automatically by Hibernate.
         </p>
 
-        <div className="mt-4 divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)]">
+        <div className="mt-4 divide-y divide-border rounded-[8px] border border-border">
           {(kvSettings ?? []).map((item) => (
             <div
               key={item.id}
               className="flex flex-col gap-1 px-4 py-2.5 text-[13px] sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="break-all font-mono font-medium text-[var(--text-primary)]">
+                <span className="break-all font-mono font-medium text-foreground">
                   {item.settingKey}
                 </span>
-                <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                   {item.valueType}
                 </span>
               </div>
-              <span className="break-all font-mono text-[var(--text-secondary)]">{item.settingValue}</span>
+              <span className="break-all font-mono text-muted-foreground">{item.settingValue}</span>
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

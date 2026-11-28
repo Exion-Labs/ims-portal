@@ -23,37 +23,20 @@ import {
 import {
   Alert,
   AlertDescription,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   Card,
   Checkbox,
   Combobox,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
+  ConfirmDialog,
+  DetailPageHeader,
   ErrorState,
+  FormField,
+  FormModal,
   Input,
-  Label,
-  Modal,
-  Skeleton,
-  StatTile,
+  PageSkeleton,
+  ResponsiveSubTable,
+  StatGrid,
   StatusBadge,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -65,6 +48,8 @@ import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { CurrencySelect } from "@/components/currency-select";
 import { EditModeHint } from "@/components/edit-mode-hint";
+import { OrderStatusBadge } from "@/components/order-status-badge";
+import { SupplierPartsSection } from "@/components/supplier-parts-section";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -84,7 +69,6 @@ import {
   QrCode,
   ShoppingCart,
   SlidersHorizontal,
-  X,
 } from "lucide-react";
 
 type DetailTab =
@@ -142,25 +126,6 @@ export default function PartDetailPage() {
   const [bomItems, setBomItems] = useState<BomItemView[]>([]);
   const [whereUsed, setWhereUsed] = useState<BomItemView[]>([]);
   const [allParts, setAllParts] = useState<PartView[]>([]);
-
-  // Add Supplier / Price Break modals
-  const [showAddSupplierModal, setShowAddSupplierModal] = useState(false);
-  const [supplierForm, setSupplierForm] = useState({
-    supplierId: "",
-    sku: "",
-    packQuantity: "1",
-    moq: "1",
-    leadTimeDays: "",
-    unitPrice: "",
-    currency: "USD",
-  });
-  const [supplierError, setSupplierError] = useState<string | null>(null);
-  const [savingSupplier, setSavingSupplier] = useState(false);
-
-  const [priceBreakTarget, setPriceBreakTarget] = useState<SupplierPartView | null>(null);
-  const [pbForm, setPbForm] = useState({ minQuantity: "1", unitPrice: "", currency: "USD" });
-  const [pbError, setPbError] = useState<string | null>(null);
-  const [savingPb, setSavingPb] = useState(false);
 
   const [bomSubPartId, setBomSubPartId] = useState("");
   const [bomQuantity, setBomQuantity] = useState("1");
@@ -581,90 +546,8 @@ export default function PartDetailPage() {
     }
   }
 
-  async function handleCreateSupplierPart(e: React.FormEvent) {
-    e.preventDefault();
-    if (!part || !supplierForm.supplierId || !supplierForm.sku.trim()) return;
-    setSupplierError(null);
-    setSavingSupplier(true);
-    try {
-      const created = await apiFetch<SupplierPartView>("/api/v1/supplier-parts", {
-        method: "POST",
-        body: JSON.stringify({
-          partId: part.id,
-          supplierId: supplierForm.supplierId,
-          sku: supplierForm.sku.trim(),
-          packQuantity: Number(supplierForm.packQuantity || 1),
-          moq: Number(supplierForm.moq || 1),
-          multiple: 1,
-          leadTimeDays: supplierForm.leadTimeDays.trim() ? Number(supplierForm.leadTimeDays) : null,
-          currency: supplierForm.currency.trim() || currency || "USD",
-        }),
-      });
-      if (supplierForm.unitPrice.trim() !== "") {
-        await apiFetch(`/api/v1/supplier-parts/${created.id}/price-breaks`, {
-          method: "POST",
-          body: JSON.stringify({
-            minQuantity: Number(supplierForm.moq || 1),
-            unitPrice: Number(supplierForm.unitPrice),
-            currency: supplierForm.currency.trim() || currency || "USD",
-          }),
-        });
-      }
-      setShowAddSupplierModal(false);
-      toast.success("Supplier linked", { description: created.sku });
-      await loadAll();
-    } catch (err) {
-      setSupplierError(err instanceof Error ? err.message : "Failed to link supplier");
-      toastApiError(err, "Failed to link supplier");
-    } finally {
-      setSavingSupplier(false);
-    }
-  }
-
-  async function handleAddPriceBreak(e: React.FormEvent) {
-    e.preventDefault();
-    if (!priceBreakTarget || pbForm.unitPrice.trim() === "") return;
-    setPbError(null);
-    setSavingPb(true);
-    try {
-      await apiFetch(`/api/v1/supplier-parts/${priceBreakTarget.id}/price-breaks`, {
-        method: "POST",
-        body: JSON.stringify({
-          minQuantity: Number(pbForm.minQuantity || 1),
-          unitPrice: Number(pbForm.unitPrice),
-          currency: pbForm.currency.trim() || priceBreakTarget.currency || "USD",
-        }),
-      });
-      setPriceBreakTarget(null);
-      toast.success("Price break saved");
-      await loadAll();
-    } catch (err) {
-      setPbError(err instanceof Error ? err.message : "Failed to save price break");
-      toastApiError(err, "Failed to save price break");
-    } finally {
-      setSavingPb(false);
-    }
-  }
-
-  async function handleDeletePriceBreak(supplierPartId: string, priceBreakId: string) {
-    try {
-      await apiFetch<void>(`/api/v1/supplier-parts/${supplierPartId}/price-breaks/${priceBreakId}`, {
-        method: "DELETE",
-      });
-      toast.success("Price break removed");
-      await loadAll();
-    } catch (err) {
-      toastApiError(err, "Failed to remove price break");
-    }
-  }
-
   if (loading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-40 rounded-[12px]" />
-      </div>
-    );
+    return <PageSkeleton variant="detail" />;
   }
 
   if (error || !part) {
@@ -693,32 +576,29 @@ export default function PartDetailPage() {
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb & Action Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+      <DetailPageHeader
+        backLink={
           <Link
             href="/parts"
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)]"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Items</span>
           </Link>
-
-          <div className="mt-2 flex flex-wrap items-center gap-2.5">
-            <span className="rounded-[8px] border border-[var(--border-brand)] bg-[var(--brand-tint)] px-2.5 py-1 font-mono text-[14px] font-semibold text-[var(--brand-primary)]">
-              {part.ipn}
-            </span>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
-              {part.name}
-            </h1>
+        }
+        code={part.ipn}
+        title={part.name}
+        badges={
+          <>
             <StatusBadge
               label={part.active ? "Active" : "Inactive"}
               tone={part.active ? "success" : "neutral"}
             />
-            <span className="rounded border border-[var(--border-subtle)] bg-white px-2 py-0.5 text-[12px] text-[var(--text-secondary)]">
+            <span className="rounded border border-border bg-card px-2 py-0.5 text-[12px] text-muted-foreground">
               {itemTypeLabel}
             </span>
             {part.categoryPathString && (
-              <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[12px] text-[var(--text-secondary)]">
+              <span className="rounded border border-border bg-background px-2 py-0.5 text-[12px] text-muted-foreground">
                 {part.categoryPathString}
               </span>
             )}
@@ -731,75 +611,72 @@ export default function PartDetailPage() {
                 <span>Variant of {parentPart.ipn}</span>
               </Link>
             )}
-          </div>
+          </>
+        }
+        subtitle={part.description}
+        actions={
+          <>
+            {hasPermission("STOCK:CREATE") && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/stock?addStock=true&partId=${part.id}`}>
+                  <Plus className="h-4 w-4 text-[var(--status-success-fg)]" />
+                  <span>Add Stock</span>
+                </Link>
+              </Button>
+            )}
 
-          {part.description && (
-            <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">{part.description}</p>
-          )}
-        </div>
+            {hasPermission("PART:CREATE") && editMode && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setVariantSku(`${part.ipn}-V${variants.length + 1}`);
+                  setVariantName(`${part.name} Variant ${variants.length + 1}`);
+                  setVariantError(null);
+                  setShowVariantModal(true);
+                }}
+              >
+                <Layers className="h-4 w-4 text-[var(--status-violet-fg)]" />
+                <span>+ Variant</span>
+              </Button>
+            )}
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          {hasPermission("STOCK:CREATE") && (
-            <Link
-              href={`/stock?addStock=true&partId=${part.id}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-white px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-            >
-              <Plus className="h-4 w-4 text-[var(--status-success-fg)]" />
-              <span>Add Stock</span>
-            </Link>
-          )}
-
-          {hasPermission("PART:CREATE") && editMode && (
-            <button
-              type="button"
-              onClick={() => {
-                setVariantSku(`${part.ipn}-V${variants.length + 1}`);
-                setVariantName(`${part.name} Variant ${variants.length + 1}`);
-                setVariantError(null);
-                setShowVariantModal(true);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-white px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-            >
-              <Layers className="h-4 w-4 text-[var(--status-violet-fg)]" />
-              <span>+ Variant</span>
-            </button>
-          )}
-
-          {hasPermission("PART:UPDATE") && editMode && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditForm({
-                  ipn: part.ipn,
-                  name: part.name,
-                  description: part.description ?? "",
-                  categoryId: part.categoryId ?? "",
-                  unit: part.unit,
-                  minimumStock: String(part.minimumStock),
-                  costPrice: costPrice !== null ? String(costPrice) : "",
-                  sellingPrice: sellingPrice !== null ? String(sellingPrice) : "",
-                  taxRate: taxRate !== null ? String(taxRate) : "",
-                  currency,
-                  barcode: readMetaString(part.metadata, "barcode", ""),
-                  active: part.active,
-                  assembly: part.assembly,
-                  trackable: part.trackable,
-                  purchaseable: part.purchaseable,
-                  salable: part.salable,
-                  virtual: part.virtual,
-                });
-                setEditError(null);
-                setShowEditModal(true);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--brand-primary)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--brand-primary-hover)]"
-            >
-              <Edit3 className="h-4 w-4" />
-              <span>Edit Item</span>
-            </button>
-          )}
-        </div>
-      </div>
+            {hasPermission("PART:UPDATE") && editMode && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditForm({
+                    ipn: part.ipn,
+                    name: part.name,
+                    description: part.description ?? "",
+                    categoryId: part.categoryId ?? "",
+                    unit: part.unit,
+                    minimumStock: String(part.minimumStock),
+                    costPrice: costPrice !== null ? String(costPrice) : "",
+                    sellingPrice: sellingPrice !== null ? String(sellingPrice) : "",
+                    taxRate: taxRate !== null ? String(taxRate) : "",
+                    currency,
+                    barcode: readMetaString(part.metadata, "barcode", ""),
+                    active: part.active,
+                    assembly: part.assembly,
+                    trackable: part.trackable,
+                    purchaseable: part.purchaseable,
+                    salable: part.salable,
+                    virtual: part.virtual,
+                  });
+                  setEditError(null);
+                  setShowEditModal(true);
+                }}
+              >
+                <Edit3 className="h-4 w-4" />
+                <span>Edit Item</span>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <EditModeHint actionDescription="edit item details, add variants, or remove specs/notes" />
 
@@ -824,32 +701,35 @@ export default function PartDetailPage() {
       )}
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label="In Stock"
-          value={`${Number(stockSummary?.inStock ?? 0).toLocaleString()} ${part.unit}`}
-          hint={`Reorder point: ${Number(part.minimumStock).toLocaleString()} ${part.unit}`}
-          mono
-        />
-        <StatTile
-          label="Available"
-          value={`${Number(stockSummary?.availableStock ?? 0).toLocaleString()} ${part.unit}`}
-          hint="Ready to sell or use"
-          mono
-        />
-        <StatTile
-          label="Reserved"
-          value={`${reservedStock.toLocaleString()} ${part.unit}`}
-          hint="Committed to customer orders"
-          mono
-        />
-        <StatTile
-          label="On Order"
-          value={`${Number(stockSummary?.onOrder ?? 0).toLocaleString()} ${part.unit}`}
-          hint="Incoming from suppliers"
-          mono
-        />
-      </div>
+      <StatGrid
+        columns={4}
+        items={[
+          {
+            label: "In Stock",
+            value: `${Number(stockSummary?.inStock ?? 0).toLocaleString()} ${part.unit}`,
+            hint: `Reorder point: ${Number(part.minimumStock).toLocaleString()} ${part.unit}`,
+            mono: true,
+          },
+          {
+            label: "Available",
+            value: `${Number(stockSummary?.availableStock ?? 0).toLocaleString()} ${part.unit}`,
+            hint: "Ready to sell or use",
+            mono: true,
+          },
+          {
+            label: "Reserved",
+            value: `${reservedStock.toLocaleString()} ${part.unit}`,
+            hint: "Committed to customer orders",
+            mono: true,
+          },
+          {
+            label: "On Order",
+            value: `${Number(stockSummary?.onOrder ?? 0).toLocaleString()} ${part.unit}`,
+            hint: "Incoming from suppliers",
+            mono: true,
+          },
+        ]}
+      />
 
       {/* Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as DetailTab)}>
@@ -910,35 +790,35 @@ export default function PartDetailPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="ims-subcard">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              <div className="rounded-[8px] border border-border bg-background p-3">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Cost Price
                 </div>
-                <div className="mt-1 font-mono text-[16px] font-semibold text-[var(--text-primary)]">
+                <div className="mt-1 font-mono text-[16px] font-semibold text-foreground">
                   {costPrice !== null ? `${currency} ${costPrice.toFixed(2)}` : "Not set"}
                 </div>
               </div>
-              <div className="ims-subcard">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              <div className="rounded-[8px] border border-border bg-background p-3">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Selling Price
                 </div>
-                <div className="mt-1 font-mono text-[16px] font-semibold text-[var(--brand-primary)]">
+                <div className="mt-1 font-mono text-[16px] font-semibold text-primary">
                   {sellingPrice !== null ? `${currency} ${sellingPrice.toFixed(2)}` : "Not set"}
                 </div>
               </div>
-              <div className="ims-subcard">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              <div className="rounded-[8px] border border-border bg-background p-3">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Gross Margin
                 </div>
                 <div className="mt-1 font-mono text-[15px] font-semibold text-[var(--status-success-fg)]">
                   {grossMarginPct !== null ? `${grossMarginPct.toFixed(1)}%` : "—"}
                 </div>
               </div>
-              <div className="ims-subcard">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              <div className="rounded-[8px] border border-border bg-background p-3">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Tax Rate
                 </div>
-                <div className="mt-1 font-mono text-[15px] font-semibold text-[var(--text-primary)]">
+                <div className="mt-1 font-mono text-[15px] font-semibold text-foreground">
                   {taxRate !== null ? `${taxRate}%` : "—"}
                 </div>
               </div>
@@ -949,19 +829,15 @@ export default function PartDetailPage() {
           <Card>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <QrCode className="h-4 w-4 text-[var(--brand-primary)]" />
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Barcode & Label</h2>
+                <QrCode className="h-4 w-4 text-primary" />
+                <h2 className="text-[15px] font-semibold text-foreground">Barcode & Label</h2>
               </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-              >
+              <Button type="button" variant="outline" size="xs" onClick={() => window.print()}>
                 <Printer className="h-3.5 w-3.5" />
                 <span>Print Label</span>
-              </button>
+              </Button>
             </div>
-            <div className="ims-subcard mt-4 flex flex-wrap items-center gap-4 p-4">
+            <div className="mt-4 flex flex-wrap items-center gap-4 rounded-[8px] border border-border bg-background p-4">
               {hasFeature("BARCODES") ? (
                 <img
                   src={`/api/v1/barcode/image?code=${encodeURIComponent(barcodeValue)}&format=CODE_128&width=220&height=70`}
@@ -1049,89 +925,110 @@ export default function PartDetailPage() {
 
       {/* TAB: Stock & Locations */}
       {activeTab === "locations" && (
-        <div className="space-y-4 rounded-[12px] border border-[var(--border-subtle)] bg-white p-5">
+        <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[15px] font-semibold text-foreground">
                 Stock by Location ({stockItems.length})
               </h2>
-              <p className="text-[12px] text-[var(--text-secondary)]">
+              <p className="text-[12px] text-muted-foreground">
                 View quantities across shelves/rooms and quickly adjust or transfer stock.
               </p>
             </div>
             {hasPermission("STOCK:CREATE") && (
-              <Link
-                href={`/stock?addStock=true&partId=${part.id}`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--brand-primary)] px-3 text-[12px] font-medium text-white hover:bg-[var(--brand-primary-hover)]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add Stock</span>
-              </Link>
+              <Button asChild size="sm">
+                <Link href={`/stock?addStock=true&partId=${part.id}`}>
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Stock</span>
+                </Link>
+              </Button>
             )}
           </div>
 
-          {/* Mobile Stock Cards */}
-          <div className="divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] md:hidden">
-            {stockItems.length === 0 ? (
-              <div className="px-4 py-6 text-center text-[13px] text-[var(--text-muted)]">
-                No stock lots found for this item.
-              </div>
-            ) : (
-              stockItems.map((item) => (
-                <div key={item.id} className="space-y-2.5 p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium text-[var(--text-primary)]">
-                        {item.locationPathString ?? item.locationName ?? "Unassigned"}
-                      </div>
-                      <div className="font-mono text-[12px] text-[var(--text-muted)]">
-                        {item.serialNumber
-                          ? `SN: ${item.serialNumber}`
-                          : item.batchCode
-                            ? `Lot: ${item.batchCode}`
-                            : "Standard lot"}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="font-mono text-[14px] font-semibold text-[var(--text-primary)]">
-                        {Number(item.quantity).toLocaleString()} {part.unit}
-                      </span>
-                      <StatusBadge
-                        label={item.status}
-                        tone={item.status === "OK" ? "success" : "warning"}
-                      />
-                    </div>
-                  </div>
-                  {hasPermission("STOCK:UPDATE") && (
-                    <div className="grid grid-cols-3 gap-2 pt-1">
-                      <button
+          <ResponsiveSubTable
+            data={stockItems}
+            getRowKey={(item) => item.id}
+            emptyTitle="No stock lots found for this item."
+            columns={[
+              {
+                key: "location",
+                header: "Location",
+                cell: (item) => (
+                  <span className="font-medium text-foreground">
+                    {item.locationPathString ?? item.locationName ?? "Unassigned"}
+                  </span>
+                ),
+              },
+              {
+                key: "batch",
+                header: "Batch / Serial",
+                cell: (item) => (
+                  <span className="font-mono text-[12px] text-muted-foreground">
+                    {item.serialNumber
+                      ? `SN: ${item.serialNumber}`
+                      : item.batchCode
+                        ? `Lot: ${item.batchCode}`
+                        : "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (item) => <OrderStatusBadge status={item.status} />,
+              },
+              {
+                key: "qty",
+                header: "Quantity",
+                align: "right",
+                cell: (item) => (
+                  <span className="font-mono font-semibold text-foreground">
+                    {Number(item.quantity).toLocaleString()} {part.unit}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "Quick Actions",
+                align: "right",
+                cell: (item) =>
+                  hasPermission("STOCK:UPDATE") ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="xs"
+                        title="Add stock"
                         onClick={() => {
                           setOpQty("1");
                           setOpNotes("");
                           setOpError(null);
                           setStockOp({ type: "add", item });
                         }}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-[8px] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-canvas)]"
                       >
-                        <Plus className="h-3.5 w-3.5 text-[var(--status-success-fg)]" />
+                        <Plus className="h-3 w-3 text-[var(--status-success-fg)]" />
                         <span>Add</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="xs"
+                        title="Remove stock"
                         onClick={() => {
                           setOpQty("1");
                           setOpNotes("");
                           setOpError(null);
                           setStockOp({ type: "remove", item });
                         }}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-[8px] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-canvas)]"
                       >
-                        <Minus className="h-3.5 w-3.5 text-[var(--status-danger-fg)]" />
+                        <Minus className="h-3 w-3 text-[var(--status-danger-fg)]" />
                         <span>Remove</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="xs"
+                        title="Transfer location"
                         onClick={() => {
                           setOpQty(String(item.quantity));
                           setOpLocationId(
@@ -1141,212 +1038,195 @@ export default function PartDetailPage() {
                           setOpError(null);
                           setStockOp({ type: "transfer", item });
                         }}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-[8px] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-canvas)]"
                       >
-                        <ArrowRightLeft className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
+                        <ArrowRightLeft className="h-3 w-3 text-primary" />
                         <span>Move</span>
-                      </button>
+                      </Button>
                     </div>
-                  )}
+                  ) : null,
+              },
+            ]}
+            renderMobileCard={(item) => (
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground">
+                      {item.locationPathString ?? item.locationName ?? "Unassigned"}
+                    </div>
+                    <div className="font-mono text-[12px] text-muted-foreground">
+                      {item.serialNumber
+                        ? `SN: ${item.serialNumber}`
+                        : item.batchCode
+                          ? `Lot: ${item.batchCode}`
+                          : "Standard lot"}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="font-mono text-[14px] font-semibold text-foreground">
+                      {Number(item.quantity).toLocaleString()} {part.unit}
+                    </span>
+                    <OrderStatusBadge status={item.status} />
+                  </div>
                 </div>
-              ))
-            )}
-          </div>
-
-          <div className="ims-table-wrap hidden md:block">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead className="ims-table-head">
-                <tr className="border-b border-[var(--border-subtle)]">
-                  <th className="px-4 py-2.5 font-semibold">Location</th>
-                  <th className="px-4 py-2.5 font-semibold">Batch / Serial</th>
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Quantity</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Quick Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {stockItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--text-muted)]">
-                      No stock lots found for this item.
-                    </td>
-                  </tr>
-                ) : (
-                  stockItems.map((item) => (
-                    <tr key={item.id}>
-                      <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                        {item.locationPathString ?? item.locationName ?? "Unassigned"}
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-secondary)]">
-                        {item.serialNumber
-                          ? `SN: ${item.serialNumber}`
-                          : item.batchCode
-                            ? `Lot: ${item.batchCode}`
-                            : "—"}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <StatusBadge
-                          label={item.status}
-                          tone={item.status === "OK" ? "success" : "warning"}
-                        />
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono font-semibold text-[var(--text-primary)]">
-                        {Number(item.quantity).toLocaleString()} {part.unit}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {hasPermission("STOCK:UPDATE") && (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              title="Add stock"
-                              onClick={() => {
-                                setOpQty("1");
-                                setOpNotes("");
-                                setOpError(null);
-                                setStockOp({ type: "add", item });
-                              }}
-                              className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] px-2 text-[12px] hover:bg-[var(--bg-canvas)]"
-                            >
-                              <Plus className="h-3 w-3 text-[var(--status-success-fg)]" />
-                              <span>Add</span>
-                            </button>
-                            <button
-                              type="button"
-                              title="Remove stock"
-                              onClick={() => {
-                                setOpQty("1");
-                                setOpNotes("");
-                                setOpError(null);
-                                setStockOp({ type: "remove", item });
-                              }}
-                              className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] px-2 text-[12px] hover:bg-[var(--bg-canvas)]"
-                            >
-                              <Minus className="h-3 w-3 text-[var(--status-danger-fg)]" />
-                              <span>Remove</span>
-                            </button>
-                            <button
-                              type="button"
-                              title="Transfer location"
-                              onClick={() => {
-                                setOpQty(String(item.quantity));
-                                setOpLocationId(
-                                  locations.find((l) => !l.structural && l.id !== item.locationId)?.id ?? ""
-                                );
-                                setOpNotes("");
-                                setOpError(null);
-                                setStockOp({ type: "transfer", item });
-                              }}
-                              className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] px-2 text-[12px] hover:bg-[var(--bg-canvas)]"
-                            >
-                              <ArrowRightLeft className="h-3 w-3 text-[var(--brand-primary)]" />
-                              <span>Move</span>
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                {hasPermission("STOCK:UPDATE") && (
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setOpQty("1");
+                        setOpNotes("");
+                        setOpError(null);
+                        setStockOp({ type: "add", item });
+                      }}
+                    >
+                      <Plus className="h-3.5 w-3.5 text-[var(--status-success-fg)]" />
+                      <span>Add</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setOpQty("1");
+                        setOpNotes("");
+                        setOpError(null);
+                        setStockOp({ type: "remove", item });
+                      }}
+                    >
+                      <Minus className="h-3.5 w-3.5 text-[var(--status-danger-fg)]" />
+                      <span>Remove</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setOpQty(String(item.quantity));
+                        setOpLocationId(
+                          locations.find((l) => !l.structural && l.id !== item.locationId)?.id ?? ""
+                        );
+                        setOpNotes("");
+                        setOpError(null);
+                        setStockOp({ type: "transfer", item });
+                      }}
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5 text-primary" />
+                      <span>Move</span>
+                    </Button>
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </div>
+            )}
+          />
+        </Card>
       )}
 
       {/* TAB: Stock History */}
       {activeTab === "activity" && (
-        <div className="space-y-4 rounded-[12px] border border-[var(--border-subtle)] bg-white p-5">
+        <Card className="space-y-4">
           <div>
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Stock Movement History</h2>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+            <h2 className="text-[15px] font-semibold text-foreground">Stock Movement History</h2>
+            <p className="text-[12px] text-muted-foreground">
               Recent additions, removals, stock counts, and location transfers for this item.
             </p>
           </div>
-          {trackingHistory.length === 0 ? (
-            <EmptyState
-              title="No stock movements yet"
-              description="Additions, sales, counts, and transfers will appear here automatically."
-            />
-          ) : (
-            <>
-              <div className="divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] md:hidden">
-                {trackingHistory.map((tr) => (
-                  <div key={tr.id} className="space-y-1 p-3.5 text-[13px]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[var(--text-primary)]">{tr.trackingType}</span>
-                      <span
-                        className={`font-mono font-semibold ${
-                          tr.quantityDelta >= 0 ? "text-[var(--status-success-fg)]" : "text-[var(--status-danger-fg)]"
-                        }`}
-                      >
-                        {tr.quantityDelta >= 0 ? `+${tr.quantityDelta}` : tr.quantityDelta} → {tr.quantityAfter} {part.unit}
-                      </span>
-                    </div>
-                    <div className="text-[12px] text-[var(--text-secondary)]">
-                      {tr.locationPathString ?? "—"} · {new Date(tr.createdAt).toLocaleString()}
-                    </div>
-                    {tr.notes && <div className="text-[12px] text-[var(--text-muted)]">{tr.notes}</div>}
-                  </div>
-                ))}
+          <ResponsiveSubTable
+            data={trackingHistory}
+            getRowKey={(tr) => tr.id}
+            emptyTitle="No stock movements yet"
+            emptyDescription="Additions, sales, counts, and transfers will appear here automatically."
+            columns={[
+              {
+                key: "date",
+                header: "Date",
+                cell: (tr) => (
+                  <span className="text-[12px] text-muted-foreground">
+                    {new Date(tr.createdAt).toLocaleString()}
+                  </span>
+                ),
+              },
+              {
+                key: "action",
+                header: "Action",
+                cell: (tr) => <span className="font-medium text-foreground">{tr.trackingType}</span>,
+              },
+              {
+                key: "location",
+                header: "Location",
+                cell: (tr) => (
+                  <span className="text-[12px] text-muted-foreground">
+                    {tr.locationPathString ?? "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "change",
+                header: "Change",
+                align: "right",
+                cell: (tr) => (
+                  <span
+                    className={`font-mono font-semibold ${
+                      tr.quantityDelta >= 0 ? "text-[var(--status-success-fg)]" : "text-[var(--status-danger-fg)]"
+                    }`}
+                  >
+                    {tr.quantityDelta >= 0 ? `+${tr.quantityDelta}` : tr.quantityDelta}
+                  </span>
+                ),
+              },
+              {
+                key: "balance",
+                header: "Balance",
+                align: "right",
+                cell: (tr) => (
+                  <span className="font-mono text-foreground">
+                    {tr.quantityAfter} {part.unit}
+                  </span>
+                ),
+              },
+              {
+                key: "notes",
+                header: "Notes",
+                cell: (tr) => <span className="text-[12px] text-muted-foreground">{tr.notes ?? "—"}</span>,
+              },
+            ]}
+            renderMobileCard={(tr) => (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">{tr.trackingType}</span>
+                  <span
+                    className={`font-mono font-semibold ${
+                      tr.quantityDelta >= 0 ? "text-[var(--status-success-fg)]" : "text-[var(--status-danger-fg)]"
+                    }`}
+                  >
+                    {tr.quantityDelta >= 0 ? `+${tr.quantityDelta}` : tr.quantityDelta} → {tr.quantityAfter} {part.unit}
+                  </span>
+                </div>
+                <div className="text-[12px] text-muted-foreground">
+                  {tr.locationPathString ?? "—"} · {new Date(tr.createdAt).toLocaleString()}
+                </div>
+                {tr.notes && <div className="text-[12px] text-muted-foreground">{tr.notes}</div>}
               </div>
-
-              <div className="ims-table-wrap hidden md:block">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead className="ims-table-head">
-                  <tr className="border-b border-[var(--border-subtle)]">
-                    <th className="px-4 py-2 font-semibold">Date</th>
-                    <th className="px-4 py-2 font-semibold">Action</th>
-                    <th className="px-4 py-2 font-semibold">Location</th>
-                    <th className="px-4 py-2 text-right font-semibold">Change</th>
-                    <th className="px-4 py-2 text-right font-semibold">Balance</th>
-                    <th className="px-4 py-2 font-semibold">Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {trackingHistory.map((tr) => (
-                    <tr key={tr.id}>
-                      <td className="px-4 py-2 text-[12px] text-[var(--text-secondary)]">
-                        {new Date(tr.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-2 font-medium text-[var(--text-primary)]">{tr.trackingType}</td>
-                      <td className="px-4 py-2 text-[12px] text-[var(--text-secondary)]">
-                        {tr.locationPathString ?? "—"}
-                      </td>
-                      <td
-                        className={`px-4 py-2 text-right font-mono font-semibold ${
-                          tr.quantityDelta >= 0 ? "text-[var(--status-success-fg)]" : "text-[var(--status-danger-fg)]"
-                        }`}
-                      >
-                        {tr.quantityDelta >= 0 ? `+${tr.quantityDelta}` : tr.quantityDelta}
-                      </td>
-                      <td className="px-4 py-2 text-right font-mono text-[var(--text-primary)]">
-                        {tr.quantityAfter} {part.unit}
-                      </td>
-                      <td className="px-4 py-2 text-[12px] text-[var(--text-secondary)]">{tr.notes ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
-        </div>
+            )}
+          />
+        </Card>
       )}
 
       {/* TAB: Specifications */}
       {activeTab === "specs" && (
-        <div className="space-y-4 rounded-[12px] border border-[var(--border-subtle)] bg-white p-5">
+        <Card className="space-y-4">
           <div>
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Item Specifications</h2>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+            <h2 className="text-[15px] font-semibold text-foreground">Item Specifications</h2>
+            <p className="text-[12px] text-muted-foreground">
               Store searchable attributes such as size, color, material, or electrical rating.
             </p>
           </div>
 
           {paramError && (
-            <div className="ims-alert-error">
-              {paramError}
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{paramError}</AlertDescription>
+            </Alert>
           )}
 
           {hasPermission("PART:UPDATE") && (
@@ -1381,450 +1261,117 @@ export default function PartDetailPage() {
             </form>
           )}
 
-          {/* Mobile Stock Cards */}
-          <div className="divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] md:hidden">
-            {stockItems.length === 0 ? (
-              <div className="px-4 py-6 text-center text-[13px] text-[var(--text-muted)]">
-                No stock lots found for this item.
-              </div>
-            ) : (
-              stockItems.map((item) => (
-                <div key={item.id} className="space-y-2.5 p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium text-[var(--text-primary)]">
-                        {item.locationPathString ?? item.locationName ?? "Unassigned"}
-                      </div>
-                      <div className="font-mono text-[12px] text-[var(--text-muted)]">
-                        {item.serialNumber
-                          ? `SN: ${item.serialNumber}`
-                          : item.batchCode
-                            ? `Lot: ${item.batchCode}`
-                            : "Standard lot"}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="font-mono text-[14px] font-semibold text-[var(--text-primary)]">
-                        {Number(item.quantity).toLocaleString()} {part.unit}
-                      </span>
-                      <StatusBadge
-                        label={item.status}
-                        tone={item.status === "OK" ? "success" : "warning"}
-                      />
-                    </div>
+          <ResponsiveSubTable
+            data={part.parameters}
+            getRowKey={(pp) => pp.id}
+            emptyTitle="No specifications recorded for this item yet."
+            columns={[
+              {
+                key: "name",
+                header: "Specification",
+                cell: (pp) => <span className="font-medium text-foreground">{pp.templateName}</span>,
+              },
+              {
+                key: "value",
+                header: "Value",
+                cell: (pp) => <span className="font-mono font-semibold text-primary">{pp.valueText}</span>,
+              },
+              {
+                key: "unit",
+                header: "Unit / Type",
+                cell: (pp) => (
+                  <span className="text-[12px] text-muted-foreground">
+                    {pp.checkbox ? "Yes/No" : pp.templateUnits || "Text"}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                align: "right",
+                cell: (pp) =>
+                  hasPermission("PART:UPDATE") && editMode ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="xs"
+                      onClick={() =>
+                        setConfirmDelete({
+                          type: "param",
+                          id: pp.id,
+                          label: pp.templateName,
+                        })
+                      }
+                      className="text-[var(--status-danger-fg)]"
+                    >
+                      Remove
+                    </Button>
+                  ) : null,
+              },
+            ]}
+            renderMobileCard={(pp) => (
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium text-foreground">{pp.templateName}</div>
+                  <div className="font-mono text-[13px] font-semibold text-primary">{pp.valueText}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {pp.checkbox ? "Yes/No" : pp.templateUnits || "Text"}
                   </div>
-                  {hasPermission("STOCK:UPDATE") && (
-                    <div className="grid grid-cols-3 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpQty("1");
-                          setOpNotes("");
-                          setOpError(null);
-                          setStockOp({ type: "add", item });
-                        }}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-[8px] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-canvas)]"
-                      >
-                        <Plus className="h-3.5 w-3.5 text-[var(--status-success-fg)]" />
-                        <span>Add</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpQty("1");
-                          setOpNotes("");
-                          setOpError(null);
-                          setStockOp({ type: "remove", item });
-                        }}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-[8px] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-canvas)]"
-                      >
-                        <Minus className="h-3.5 w-3.5 text-[var(--status-danger-fg)]" />
-                        <span>Remove</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpQty(String(item.quantity));
-                          setOpLocationId(
-                            locations.find((l) => !l.structural && l.id !== item.locationId)?.id ?? ""
-                          );
-                          setOpNotes("");
-                          setOpError(null);
-                          setStockOp({ type: "transfer", item });
-                        }}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-[8px] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-canvas)]"
-                      >
-                        <ArrowRightLeft className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-                        <span>Move</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
-              ))
-            )}
-          </div>
-
-          <div className="ims-table-wrap hidden md:block">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead className="ims-table-head">
-                <tr className="border-b border-[var(--border-subtle)]">
-                  <th className="px-4 py-2.5 font-semibold">Specification</th>
-                  <th className="px-4 py-2.5 font-semibold">Value</th>
-                  <th className="px-4 py-2.5 font-semibold">Unit / Type</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {part.parameters.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-[var(--text-muted)]">
-                      No specifications recorded for this item yet.
-                    </td>
-                  </tr>
-                ) : (
-                  part.parameters.map((pp) => (
-                    <tr key={pp.id}>
-                      <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                        {pp.templateName}
-                      </td>
-                      <td className="px-4 py-2.5 font-mono font-semibold text-[var(--brand-primary)]">
-                        {pp.valueText}
-                      </td>
-                      <td className="px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                        {pp.checkbox ? "Yes/No" : pp.templateUnits || "Text"}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {hasPermission("PART:UPDATE") && editMode && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmDelete({
-                                type: "param",
-                                id: pp.id,
-                                label: pp.templateName,
-                              })
-                            }
-                            className="text-[12px] text-[var(--status-danger-fg)] hover:underline"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                {hasPermission("PART:UPDATE") && editMode && (
+                  <Button
+                    type="button"
+                    variant="destructive-outline"
+                    size="xs"
+                    onClick={() =>
+                      setConfirmDelete({
+                        type: "param",
+                        id: pp.id,
+                        label: pp.templateName,
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </div>
+            )}
+          />
+        </Card>
       )}
 
       {/* TAB: Suppliers */}
       {activeTab === "suppliers" && (
         <div className="space-y-6">
-          <div className="ims-card">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  Suppliers & Purchase Pricing ({supplierParts.length})
-                </h2>
-                <p className="text-[12px] text-[var(--text-secondary)]">
-                  Vendor SKUs, minimum order quantities, and pack-to-unit conversions ({part.unit}).
-                </p>
-              </div>
-              {hasPermission("COMPANY:CREATE") && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setSupplierForm({
-                      supplierId: suppliers[0]?.id ?? "",
-                      sku: `${part.ipn}-SUP`,
-                      packQuantity: "1",
-                      moq: "1",
-                      leadTimeDays: "",
-                      unitPrice: "",
-                      currency: currency || "USD",
-                    });
-                    setSupplierError(null);
-                    setShowAddSupplierModal(true);
-                  }}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Supplier</span>
-                </Button>
-              )}
-            </div>
-            <div className="mt-3 overflow-x-auto rounded-[8px] border border-[var(--border-subtle)]">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead className="ims-table-head">
-                  <tr className="border-b border-[var(--border-subtle)]">
-                    <th className="px-4 py-2 font-semibold">Supplier</th>
-                    <th className="px-4 py-2 font-semibold">Vendor SKU</th>
-                    <th className="px-4 py-2 font-semibold">Pack Size & MOQ</th>
-                    <th className="px-4 py-2 font-semibold">Price Breaks</th>
-                    {hasPermission("COMPANY:UPDATE") && (
-                      <th className="px-4 py-2 text-right font-semibold">Actions</th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {supplierParts.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={hasPermission("COMPANY:UPDATE") ? 5 : 4}
-                        className="px-4 py-6 text-center text-[var(--text-muted)]"
-                      >
-                        No suppliers linked to this item yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    supplierParts.map((sp) => (
-                      <tr key={sp.id}>
-                        <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                          <Link
-                            href={`/companies/${sp.supplierId}`}
-                            className="text-[var(--brand-primary)] hover:underline"
-                          >
-                            {sp.supplierName}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[var(--text-primary)]">
-                          {sp.sku}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[12px]">
-                          1 pack = {sp.packQuantity} {part.unit} (MOQ {sp.moq})
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[12px]">
-                          {sp.priceBreaks.length === 0
-                            ? "—"
-                            : sp.priceBreaks.map((pb) => (
-                                <div key={pb.id} className="flex items-center gap-2">
-                                  <span>
-                                    ≥{pb.minQuantity}: {pb.unitPrice} {pb.currency}/pack →{" "}
-                                    <span className="font-semibold text-[var(--brand-primary)]">
-                                      {pb.convertedInternalUnitPriceInBase} {pb.tenantBaseCurrency}/
-                                      {part.unit}
-                                    </span>
-                                  </span>
-                                  {hasPermission("COMPANY:UPDATE") && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeletePriceBreak(sp.id, pb.id)}
-                                      title="Remove price break"
-                                      className="text-[var(--text-muted)] hover:text-[var(--status-danger-fg)]"
-                                    >
-                                      <X className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                        </td>
-                        {hasPermission("COMPANY:UPDATE") && (
-                          <td className="px-4 py-2.5 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setPbForm({
-                                  minQuantity: "1",
-                                  unitPrice: "",
-                                  currency: sp.currency || currency || "USD",
-                                });
-                                setPbError(null);
-                                setPriceBreakTarget(sp);
-                              }}
-                            >
-                              <Plus className="h-3 w-3" />
-                              <span>Price Break</span>
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Dialog: Add Supplier */}
-          <Dialog open={showAddSupplierModal} onOpenChange={setShowAddSupplierModal}>
-            <DialogContent className="sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Add Supplier for {part.ipn}</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleCreateSupplierPart} className="space-y-4">
-                {supplierError && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{supplierError}</AlertDescription>
-                  </Alert>
-                )}
-                <div className="space-y-1">
-                  <Label>Supplier *</Label>
-                  {suppliers.length === 0 ? (
-                    <div className="text-[12px] text-[var(--text-muted)]">
-                      No suppliers found.{" "}
-                      <Link href="/companies" className="text-[var(--brand-primary)] hover:underline">
-                        Create a supplier in Companies first →
-                      </Link>
-                    </div>
-                  ) : (
-                    <Combobox
-                      value={supplierForm.supplierId}
-                      onValueChange={(val) => setSupplierForm({ ...supplierForm, supplierId: val })}
-                      placeholder="Select supplier…"
-                      searchPlaceholder="Search suppliers…"
-                      options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
-                    />
-                  )}
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label>Vendor SKU *</Label>
-                    <Input
-                      type="text"
-                      required
-                      value={supplierForm.sku}
-                      onChange={(e) => setSupplierForm({ ...supplierForm, sku: e.target.value })}
-                      placeholder="SUP-SKU-001"
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Pack Size ({part.unit} per pack)</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="0.0001"
-                      required
-                      value={supplierForm.packQuantity}
-                      onChange={(e) => setSupplierForm({ ...supplierForm, packQuantity: e.target.value })}
-                      className="font-mono"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label>MOQ (packs)</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="1"
-                      value={supplierForm.moq}
-                      onChange={(e) => setSupplierForm({ ...supplierForm, moq: e.target.value })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Unit Price (optional)</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={supplierForm.unitPrice}
-                      onChange={(e) => setSupplierForm({ ...supplierForm, unitPrice: e.target.value })}
-                      placeholder="0.00"
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Currency</Label>
-                    <CurrencySelect
-                      value={supplierForm.currency}
-                      onValueChange={(val) => setSupplierForm({ ...supplierForm, currency: val })}
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setShowAddSupplierModal(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={savingSupplier || !supplierForm.supplierId}>
-                    {savingSupplier ? "Saving…" : "Save Supplier"}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-
-          {/* Dialog: Add Price Break */}
-          <Dialog
-            open={priceBreakTarget !== null}
-            onOpenChange={(open) => !open && setPriceBreakTarget(null)}
-          >
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Add Price Break · {priceBreakTarget?.sku}</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleAddPriceBreak} className="space-y-4">
-                {pbError && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{pbError}</AlertDescription>
-                  </Alert>
-                )}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label>Min Qty (packs) *</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="1"
-                      required
-                      value={pbForm.minQuantity}
-                      onChange={(e) => setPbForm({ ...pbForm, minQuantity: e.target.value })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Price / pack *</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="0"
-                      required
-                      value={pbForm.unitPrice}
-                      onChange={(e) => setPbForm({ ...pbForm, unitPrice: e.target.value })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Currency</Label>
-                    <CurrencySelect
-                      value={pbForm.currency}
-                      onValueChange={(val) => setPbForm({ ...pbForm, currency: val })}
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setPriceBreakTarget(null)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={savingPb}>
-                    {savingPb ? "Saving…" : "Save Price Break"}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+          <SupplierPartsSection
+            mode="by-part"
+            partId={part.id}
+            partIpn={part.ipn}
+            partUnit={part.unit}
+            defaultCurrency={currency || "USD"}
+            suppliers={suppliers}
+            supplierParts={supplierParts}
+            canCreate={hasPermission("COMPANY:CREATE")}
+            canUpdate={hasPermission("COMPANY:UPDATE")}
+            onChanged={loadAll}
+          />
 
           {manufacturerParts.length > 0 && (
-            <div className="ims-card">
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+            <Card>
+              <h2 className="text-[15px] font-semibold text-foreground">
                 Manufacturer Part Numbers ({manufacturerParts.length})
               </h2>
-              <div className="mt-3 divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] text-[13px]">
+              <div className="mt-3 divide-y divide-border rounded-[8px] border border-border text-[13px]">
                 {manufacturerParts.map((mp) => (
                   <div key={mp.id} className="flex items-center justify-between px-4 py-2.5">
                     <div>
-                      <span className="font-mono font-semibold text-[var(--brand-primary)]">{mp.mpn}</span>
-                      <span className="ml-2 text-[var(--text-secondary)]">by {mp.manufacturerName}</span>
+                      <span className="font-mono font-semibold text-primary">{mp.mpn}</span>
+                      <span className="ml-2 text-muted-foreground">by {mp.manufacturerName}</span>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -1832,169 +1379,208 @@ export default function PartDetailPage() {
       {/* TAB: Kit / Bundle */}
       {activeTab === "kit" && (
         <div className="space-y-6">
-          <div className="ims-card">
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Kit / Bundle Contents</h2>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+          <Card>
+            <h2 className="text-[15px] font-semibold text-foreground">Kit / Bundle Contents</h2>
+            <p className="text-[12px] text-muted-foreground">
               Items included in one unit of {part.name}.
             </p>
-          </div>
+          </Card>
 
           {hasPermission("PART:UPDATE") && part.assembly && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setBomError(null);
-                try {
-                  await apiFetch(`/api/v1/parts/${partId}/bom`, {
-                    method: "POST",
-                    body: JSON.stringify({
-                      subPartId: bomSubPartId,
-                      quantity: Number(bomQuantity),
-                      reference: null,
-                    }),
-                  });
-                  setBomSubPartId("");
-                  setBomQuantity("1");
-                  toast.success("Item added to kit");
-                  await loadAll();
-                } catch (err) {
-                  setBomError(err instanceof Error ? err.message : "Failed to add item");
-                  toastApiError(err, "Failed to add item to kit");
-                }
-              }}
-              className="space-y-3 rounded-[12px] border border-[var(--border-subtle)] bg-white p-4"
-            >
-              <div className="text-[13px] font-semibold text-[var(--text-primary)]">Add Item to Kit</div>
-              {bomError && <div className="text-[12px] text-red-600">{bomError}</div>}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-2">
-                  <Combobox
-                    value={bomSubPartId}
-                    onValueChange={setBomSubPartId}
-                    placeholder="Select item…"
-                    searchPlaceholder="Search parts by SKU or name…"
-                    options={allParts
-                      .filter((ap) => ap.id !== partId)
-                      .map((ap) => ({
-                        value: ap.id,
-                        label: `${ap.ipn ? `${ap.ipn} — ` : ""}${ap.name}`,
-                      }))}
-                  />
+            <Card className="p-4">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setBomError(null);
+                  try {
+                    await apiFetch(`/api/v1/parts/${partId}/bom`, {
+                      method: "POST",
+                      body: JSON.stringify({
+                        subPartId: bomSubPartId,
+                        quantity: Number(bomQuantity),
+                        reference: null,
+                      }),
+                    });
+                    setBomSubPartId("");
+                    setBomQuantity("1");
+                    toast.success("Item added to kit");
+                    await loadAll();
+                  } catch (err) {
+                    setBomError(err instanceof Error ? err.message : "Failed to add item");
+                    toastApiError(err, "Failed to add item to kit");
+                  }
+                }}
+                className="space-y-3"
+              >
+                <div className="text-[13px] font-semibold text-foreground">Add Item to Kit</div>
+                {bomError && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{bomError}</AlertDescription>
+                  </Alert>
+                )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <Combobox
+                      value={bomSubPartId}
+                      onValueChange={setBomSubPartId}
+                      placeholder="Select item…"
+                      searchPlaceholder="Search parts by SKU or name…"
+                      options={allParts
+                        .filter((ap) => ap.id !== partId)
+                        .map((ap) => ({
+                          value: ap.id,
+                          label: `${ap.ipn ? `${ap.ipn} — ` : ""}${ap.name}`,
+                        }))}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      step="any"
+                      min="0.0001"
+                      required
+                      value={bomQuantity}
+                      onChange={(e) => setBomQuantity(e.target.value)}
+                      placeholder="Qty"
+                      className="flex-1"
+                    />
+                    <Button type="submit" disabled={!bomSubPartId}>
+                      Add
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <Input
-                    type="number"
-                    step="any"
-                    min="0.0001"
-                    required
-                    value={bomQuantity}
-                    onChange={(e) => setBomQuantity(e.target.value)}
-                    placeholder="Qty"
-                    className="flex-1"
-                  />
-                  <Button type="submit" disabled={!bomSubPartId}>
-                    Add
-                  </Button>
-                </div>
-              </div>
-            </form>
+              </form>
+            </Card>
           )}
 
-          <div className="overflow-x-auto rounded-[12px] border border-[var(--border-subtle)] bg-white">
-            <table className="w-full text-[13px]">
-              <thead className="bg-[var(--bg-muted)] text-left text-[11px] uppercase text-[var(--text-muted)]">
-                <tr>
-                  <th className="px-4 py-2.5">Included Item</th>
-                  <th className="px-4 py-2.5 text-right">Quantity</th>
-                  <th className="px-4 py-2.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {bomItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="px-4 py-6 text-center text-[var(--text-muted)]">
-                      No items in this kit yet.
-                    </td>
-                  </tr>
-                ) : (
-                  bomItems.map((b) => (
-                    <tr key={b.id}>
-                      <td className="px-4 py-2.5">
-                        <Link
-                          href={`/parts/${b.subPartId}`}
-                          className="font-medium text-[var(--brand-primary)] hover:underline"
-                        >
-                          {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
-                          {b.subPartName}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono">
-                        {b.quantity} {b.subPartUnit ?? ""}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {hasPermission("PART:UPDATE") && editMode && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmDelete({
-                                type: "bom",
-                                id: b.id,
-                                label: b.subPartName,
-                              })
-                            }
-                            className="text-[12px] text-destructive hover:underline"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <Card className="p-0">
+            <ResponsiveSubTable
+              data={bomItems}
+              getRowKey={(b) => b.id}
+              emptyTitle="No items in this kit yet."
+              columns={[
+                {
+                  key: "item",
+                  header: "Included Item",
+                  cell: (b) => (
+                    <Link
+                      href={`/parts/${b.subPartId}`}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
+                      {b.subPartName}
+                    </Link>
+                  ),
+                },
+                {
+                  key: "qty",
+                  header: "Quantity",
+                  align: "right",
+                  cell: (b) => (
+                    <span className="font-mono">
+                      {b.quantity} {b.subPartUnit ?? ""}
+                    </span>
+                  ),
+                },
+                {
+                  key: "actions",
+                  header: "Actions",
+                  align: "right",
+                  cell: (b) =>
+                    hasPermission("PART:UPDATE") && editMode ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="xs"
+                        onClick={() =>
+                          setConfirmDelete({
+                            type: "bom",
+                            id: b.id,
+                            label: b.subPartName,
+                          })
+                        }
+                        className="text-destructive"
+                      >
+                        Remove
+                      </Button>
+                    ) : null,
+                },
+              ]}
+              renderMobileCard={(b) => (
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href={`/parts/${b.subPartId}`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
+                    {b.subPartName}
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[12px]">
+                      {b.quantity} {b.subPartUnit ?? ""}
+                    </span>
+                    {hasPermission("PART:UPDATE") && editMode && (
+                      <Button
+                        type="button"
+                        variant="destructive-outline"
+                        size="xs"
+                        onClick={() =>
+                          setConfirmDelete({
+                            type: "bom",
+                            id: b.id,
+                            label: b.subPartName,
+                          })
+                        }
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            />
+          </Card>
 
           {whereUsed.length > 0 && (
-            <div className="space-y-3 rounded-[12px] border border-[var(--border-subtle)] bg-white p-5">
-              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            <Card className="space-y-3">
+              <h3 className="text-[14px] font-semibold text-foreground">
                 Included in Kits ({whereUsed.length})
               </h3>
-              <div className="divide-y divide-[var(--border-subtle)]">
+              <div className="divide-y divide-border">
                 {whereUsed.map((wu) => (
                   <div key={wu.id} className="flex items-center justify-between py-2 text-[13px]">
                     <Link
                       href={`/parts/${wu.partId}`}
-                      className="font-medium text-[var(--brand-primary)] hover:underline"
+                      className="font-medium text-primary hover:underline"
                     >
                       Kit {wu.partId}
                     </Link>
-                    <span className="font-mono text-[var(--text-secondary)]">Qty: {wu.quantity}</span>
+                    <span className="font-mono text-muted-foreground">Qty: {wu.quantity}</span>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           )}
         </div>
       )}
 
       {/* TAB: Variants */}
       {activeTab === "variants" && (
-        <div className="ims-card">
+        <Card>
           {parentPart && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--border-brand)] bg-[var(--brand-tint)] px-3.5 py-2.5 text-[13px]">
               <div>
-                <span className="text-[var(--text-secondary)]">This item is a variant of </span>
+                <span className="text-muted-foreground">This item is a variant of </span>
                 <Link
                   href={`/parts/${parentPart.id}`}
-                  className="font-mono font-semibold text-[var(--brand-primary)] hover:underline"
+                  className="font-mono font-semibold text-primary hover:underline"
                 >
                   {parentPart.ipn} — {parentPart.name}
                 </Link>
               </div>
               <Link
                 href={`/parts/${parentPart.id}`}
-                className="text-[12px] font-medium text-[var(--brand-primary)] hover:underline"
+                className="text-[12px] font-medium text-primary hover:underline"
               >
                 View Parent →
               </Link>
@@ -2002,49 +1588,77 @@ export default function PartDetailPage() {
           )}
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[15px] font-semibold text-foreground">
                 Product Variants ({variants.length})
               </h2>
-              <p className="text-[12px] text-[var(--text-secondary)]">
+              <p className="text-[12px] text-muted-foreground">
                 Size, color, or model variations of this item.
               </p>
             </div>
             {hasPermission("PART:CREATE") && (
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   setVariantSku(`${part.ipn}-V${variants.length + 1}`);
                   setVariantName(`${part.name} Variant ${variants.length + 1}`);
                   setVariantError(null);
                   setShowVariantModal(true);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded-[8px] bg-[var(--brand-primary)] px-3 text-[12px] font-medium text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>New Variant</span>
-              </button>
+              </Button>
             )}
           </div>
 
-          {variants.length === 0 ? (
-            <div className="mt-4">
-              <EmptyState
-                title="No variants defined"
-                description="Create variants when you sell multiple sizes, colors, or models of this item."
-              />
-            </div>
-          ) : (
-            <div className="mt-4 divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)]">
-              {variants.map((v) => (
-                <div key={v.id} className="flex items-center justify-between px-3.5 py-2.5">
-                  <div>
+          <div className="mt-4">
+            <ResponsiveSubTable
+              data={variants}
+              getRowKey={(v) => v.id}
+              emptyTitle="No variants defined"
+              emptyDescription="Create variants when you sell multiple sizes, colors, or models of this item."
+              columns={[
+                {
+                  key: "ipn",
+                  header: "SKU / Code",
+                  cell: (v) => (
                     <Link
                       href={`/parts/${v.id}`}
-                      className="font-mono text-[13px] font-medium text-[var(--brand-primary)] hover:underline"
+                      className="font-mono text-[13px] font-medium text-primary hover:underline"
                     >
                       {v.ipn}
                     </Link>
-                    <div className="text-[12px] text-[var(--text-primary)]">{v.name}</div>
+                  ),
+                },
+                {
+                  key: "name",
+                  header: "Variant Name",
+                  cell: (v) => <span className="text-foreground">{v.name}</span>,
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  align: "right",
+                  cell: (v) => (
+                    <StatusBadge
+                      label={v.active ? "Active" : "Inactive"}
+                      tone={v.active ? "success" : "neutral"}
+                      showDot={false}
+                    />
+                  ),
+                },
+              ]}
+              renderMobileCard={(v) => (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Link
+                      href={`/parts/${v.id}`}
+                      className="font-mono text-[13px] font-medium text-primary hover:underline"
+                    >
+                      {v.ipn}
+                    </Link>
+                    <div className="text-[12px] text-foreground">{v.name}</div>
                   </div>
                   <StatusBadge
                     label={v.active ? "Active" : "Inactive"}
@@ -2052,38 +1666,32 @@ export default function PartDetailPage() {
                     showDot={false}
                   />
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              )}
+            />
+          </div>
+        </Card>
       )}
 
       {/* TAB: Notes & Files */}
       {activeTab === "notes" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="ims-card">
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+          <Card>
+            <h2 className="text-[15px] font-semibold text-foreground">
               Internal Notes ({notes.length})
             </h2>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+            <p className="text-[12px] text-muted-foreground">
               Keep supplier remarks, warranty details, or handling instructions for staff.
             </p>
 
             <form onSubmit={handleAddNote} className="mt-3 space-y-2">
-              <textarea
+              <Textarea
                 rows={3}
                 value={noteContent}
                 onChange={(e) => setNoteContent(e.target.value)}
                 placeholder="Add a note for this item…"
-                className="w-full rounded-[8px] border border-[var(--border-subtle)] p-2.5 text-[13px]"
               />
               <div className="flex justify-end">
-                <button
-                  type="submit"
-                  className="h-8 rounded-[8px] bg-[var(--brand-primary)] px-3 text-[12px] font-medium text-white hover:bg-[var(--brand-primary-hover)]"
-                >
-                  Save Note
-                </button>
+                <Button type="submit" size="sm">Save Note</Button>
               </div>
             </form>
 
@@ -2091,13 +1699,15 @@ export default function PartDetailPage() {
               {notes.map((n) => (
                 <div
                   key={n.id}
-                  className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[13px]"
+                  className="rounded-[8px] border border-border bg-background p-3 text-[13px]"
                 >
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>{new Date(n.createdAt).toLocaleString()}</span>
                     {editMode && (
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="xs"
                         onClick={() =>
                           setConfirmDelete({
                             type: "note",
@@ -2105,23 +1715,23 @@ export default function PartDetailPage() {
                             label: "this note",
                           })
                         }
-                        className="text-[var(--status-danger-fg)] hover:underline"
+                        className="h-auto p-0 text-[var(--status-danger-fg)]"
                       >
                         Delete
-                      </button>
+                      </Button>
                     )}
                   </div>
-                  <p className="mt-1 text-[var(--text-primary)]">{n.content}</p>
+                  <p className="mt-1 text-foreground">{n.content}</p>
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
 
-          <div className="ims-card">
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+          <Card>
+            <h2 className="text-[15px] font-semibold text-foreground">
               Files & Manuals ({attachments.length})
             </h2>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+            <p className="text-[12px] text-muted-foreground">
               Attach product manuals, warranty cards, or supplier quotes.
             </p>
 
@@ -2129,32 +1739,25 @@ export default function PartDetailPage() {
               onSubmit={handleCreateAttachment}
               className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"
             >
-              <input
+              <Input
                 type="text"
                 required
                 value={attachmentFileName}
                 onChange={(e) => setAttachmentFileName(e.target.value)}
                 placeholder="manual.pdf"
-                className="h-9 rounded-[8px] border border-[var(--border-subtle)] px-2.5 text-[12px]"
               />
-              <input
+              <Input
                 type="text"
                 value={attachmentComment}
                 onChange={(e) => setAttachmentComment(e.target.value)}
                 placeholder="Comment (optional)"
-                className="h-9 rounded-[8px] border border-[var(--border-subtle)] px-2.5 text-[12px]"
               />
-              <button
-                type="submit"
-                className="h-9 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--brand-primary)]"
-              >
-                + Attach File
-              </button>
+              <Button type="submit" variant="outline">+ Attach File</Button>
             </form>
 
-            <div className="mt-4 divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)]">
+            <div className="mt-4 divide-y divide-border rounded-[8px] border border-border">
               {attachments.length === 0 ? (
-                <div className="p-6 text-center text-[12px] text-[var(--text-muted)]">
+                <div className="p-6 text-center text-[12px] text-muted-foreground">
                   No files attached to this item yet.
                 </div>
               ) : (
@@ -2164,11 +1767,11 @@ export default function PartDetailPage() {
                     className="flex items-center justify-between px-3.5 py-2.5 text-[13px]"
                   >
                     <div className="flex items-center gap-2">
-                      <FileText className="h-4 w-4 text-[var(--brand-primary)]" />
+                      <FileText className="h-4 w-4 text-primary" />
                       <div>
-                        <div className="font-medium text-[var(--text-primary)]">{att.fileName}</div>
+                        <div className="font-medium text-foreground">{att.fileName}</div>
                         {att.comment && (
-                          <div className="text-[11px] text-[var(--text-muted)]">{att.comment}</div>
+                          <div className="text-[11px] text-muted-foreground">{att.comment}</div>
                         )}
                       </div>
                     </div>
@@ -2177,15 +1780,15 @@ export default function PartDetailPage() {
                 ))
               )}
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
       {/* Modal: Quick Stock Operation */}
-      <Modal
+      <FormModal
         open={Boolean(stockOp)}
-        onClose={() => setStockOp(null)}
-        maxWidthClass="max-w-md"
+        onOpenChange={(open) => !open && setStockOp(null)}
+        maxWidthClass="sm:max-w-md"
         title={
           stockOp?.type === "add"
             ? "Increase Stock"
@@ -2195,314 +1798,244 @@ export default function PartDetailPage() {
                 ? "Stock Count"
                 : "Move Stock"
         }
+        error={opError}
+        busy={opSaving}
+        submitLabel={opSaving ? "Saving…" : "Confirm"}
+        onSubmit={handleRunStockOp}
       >
-        <form onSubmit={handleRunStockOp} className="space-y-3">
-          {opError && <div className="ims-alert-error">{opError}</div>}
-
-          {stockOp?.type === "transfer" && (
-            <div>
-              <label className="ims-label">Destination Location *</label>
-              <select
-                required
-                value={opLocationId}
-                onChange={(e) => setOpLocationId(e.target.value)}
-                className="ims-select mt-1"
-              >
-                <option value="">Select location…</option>
-                {locations
-                  .filter((l) => !l.structural)
-                  .map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.pathString}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="ims-label">Quantity ({part.unit}) *</label>
-            <input
-              type="number"
-              step="any"
-              min="0.0001"
-              required
-              value={opQty}
-              onChange={(e) => setOpQty(e.target.value)}
-              className="ims-input mt-1 font-mono"
+        {stockOp?.type === "transfer" && (
+          <FormField label="Destination Location" required>
+            <Combobox
+              value={opLocationId}
+              onValueChange={setOpLocationId}
+              placeholder="Select location…"
+              searchPlaceholder="Search locations…"
+              options={locations
+                .filter((l) => !l.structural)
+                .map((l) => ({ value: l.id, label: l.pathString }))}
             />
-          </div>
+          </FormField>
+        )}
 
-          <div>
-            <label className="ims-label">Reason / Notes</label>
-            <input
-              type="text"
-              value={opNotes}
-              onChange={(e) => setOpNotes(e.target.value)}
-              placeholder="e.g. Walk-in sale, damaged, restock…"
-              className="ims-input mt-1"
-            />
-          </div>
+        <FormField label={`Quantity (${part.unit})`} required>
+          <Input
+            type="number"
+            step="any"
+            min="0.0001"
+            required
+            value={opQty}
+            onChange={(e) => setOpQty(e.target.value)}
+            className="font-mono"
+          />
+        </FormField>
 
-          <div className="ims-modal-footer">
-            <button type="button" onClick={() => setStockOp(null)} className="ims-btn-secondary">
-              Cancel
-            </button>
-            <button type="submit" disabled={opSaving} className="ims-btn-primary">
-              {opSaving ? "Saving…" : "Confirm"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        <FormField label="Reason / Notes">
+          <Input
+            type="text"
+            value={opNotes}
+            onChange={(e) => setOpNotes(e.target.value)}
+            placeholder="e.g. Walk-in sale, damaged, restock…"
+          />
+        </FormField>
+      </FormModal>
 
       {/* Modal: Create Variant */}
-      <Modal
+      <FormModal
         open={showVariantModal}
-        onClose={() => setShowVariantModal(false)}
-        maxWidthClass="max-w-md"
+        onOpenChange={setShowVariantModal}
+        maxWidthClass="sm:max-w-md"
         title="Create Product Variant"
+        error={variantError}
+        submitLabel="Create"
+        onSubmit={handleCreateVariant}
       >
-        <form onSubmit={handleCreateVariant} className="space-y-3">
-          {variantError && <div className="ims-alert-error">{variantError}</div>}
-          <div>
-            <label className="ims-label">Variant SKU *</label>
-            <input
-              type="text"
-              required
-              value={variantSku}
-              onChange={(e) => setVariantSku(e.target.value)}
-              className="ims-input mt-1 font-mono"
-            />
-          </div>
-          <div>
-            <label className="ims-label">Variant Name *</label>
-            <input
-              type="text"
-              required
-              value={variantName}
-              onChange={(e) => setVariantName(e.target.value)}
-              className="ims-input mt-1"
-            />
-          </div>
-
-          <div className="ims-modal-footer">
-            <button
-              type="button"
-              onClick={() => setShowVariantModal(false)}
-              className="ims-btn-secondary"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="ims-btn-primary">
-              Create
-            </button>
-          </div>
-        </form>
-      </Modal>
+        <FormField label="Variant SKU" required>
+          <Input
+            type="text"
+            required
+            value={variantSku}
+            onChange={(e) => setVariantSku(e.target.value)}
+            className="font-mono"
+          />
+        </FormField>
+        <FormField label="Variant Name" required>
+          <Input
+            type="text"
+            required
+            value={variantName}
+            onChange={(e) => setVariantName(e.target.value)}
+          />
+        </FormField>
+      </FormModal>
 
       {/* Modal: Edit Item */}
-      <Modal
+      <FormModal
         open={showEditModal}
-        onClose={() => setShowEditModal(false)}
+        onOpenChange={setShowEditModal}
         title={`Edit Item · ${part.ipn}`}
+        error={editError}
+        submitLabel="Save Changes"
+        onSubmit={handleSaveEdit}
       >
-        <form onSubmit={handleSaveEdit} className="space-y-3">
-          {editError && <div className="ims-alert-error">{editError}</div>}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="ims-label">SKU / Item Code *</label>
-              <input
-                type="text"
-                required
-                value={editForm.ipn}
-                onChange={(e) => setEditForm({ ...editForm, ipn: e.target.value })}
-                className="ims-input mt-1 font-mono"
-              />
-            </div>
-            <div>
-              <label className="ims-label">Barcode</label>
-              <input
-                type="text"
-                value={editForm.barcode}
-                onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
-                placeholder="Defaults to SKU"
-                className="ims-input mt-1 font-mono"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="ims-label">Item Name *</label>
-            <input
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="SKU / Item Code" required>
+            <Input
               type="text"
               required
-              value={editForm.name}
-              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-              className="ims-input mt-1"
+              value={editForm.ipn}
+              onChange={(e) => setEditForm({ ...editForm, ipn: e.target.value })}
+              className="font-mono"
             />
-          </div>
-          <div>
-            <label className="ims-label">Description</label>
-            <input
+          </FormField>
+          <FormField label="Barcode">
+            <Input
               type="text"
-              value={editForm.description}
-              onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-              className="ims-input mt-1"
+              value={editForm.barcode}
+              onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
+              placeholder="Defaults to SKU"
+              className="font-mono"
             />
-          </div>
-          <div>
-            <label className="ims-label">Category</label>
-            <select
-              value={editForm.categoryId}
-              onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}
-              className="ims-select mt-1"
-            >
-              <option value="">Uncategorized</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id} disabled={c.structural}>
-                  {c.pathString} {c.structural ? "(Folder)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="ims-label">Unit</label>
-              <input
-                type="text"
-                value={editForm.unit}
-                onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
-                className="ims-input mt-1 font-mono"
-              />
-            </div>
-            <div>
-              <label className="ims-label">Reorder Point</label>
-              <input
-                type="number"
-                step="any"
-                value={editForm.minimumStock}
-                onChange={(e) => setEditForm({ ...editForm, minimumStock: e.target.value })}
-                className="ims-input mt-1 font-mono"
-              />
-            </div>
-          </div>
+          </FormField>
+        </div>
+        <FormField label="Item Name" required>
+          <Input
+            type="text"
+            required
+            value={editForm.name}
+            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+          />
+        </FormField>
+        <FormField label="Description">
+          <Input
+            type="text"
+            value={editForm.description}
+            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+          />
+        </FormField>
+        <FormField label="Category">
+          <Combobox
+            value={editForm.categoryId}
+            onValueChange={(val) => setEditForm({ ...editForm, categoryId: val })}
+            placeholder="Uncategorized"
+            searchPlaceholder="Search categories…"
+            options={[
+              { value: "", label: "Uncategorized" },
+              ...categories.map((c) => ({
+                value: c.id,
+                label: `${c.pathString} ${c.structural ? "(Folder)" : ""}`,
+                disabled: c.structural,
+              })),
+            ]}
+          />
+        </FormField>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Unit">
+            <Input
+              type="text"
+              value={editForm.unit}
+              onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Reorder Point">
+            <Input
+              type="number"
+              step="any"
+              value={editForm.minimumStock}
+              onChange={(e) => setEditForm({ ...editForm, minimumStock: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+        </div>
 
-          <div className="grid grid-cols-4 gap-2">
-            <div>
-              <label className="ims-label">Currency</label>
-              <CurrencySelect
-                value={editForm.currency}
-                onValueChange={(val) => setEditForm({ ...editForm, currency: val })}
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <label className="ims-label">Cost Price</label>
-              <input
-                type="number"
-                step="0.01"
-                value={editForm.costPrice}
-                onChange={(e) => setEditForm({ ...editForm, costPrice: e.target.value })}
-                className="ims-input mt-1 px-2.5 font-mono"
-              />
-            </div>
-            <div>
-              <label className="ims-label">Selling Price</label>
-              <input
-                type="number"
-                step="0.01"
-                value={editForm.sellingPrice}
-                onChange={(e) => setEditForm({ ...editForm, sellingPrice: e.target.value })}
-                className="ims-input mt-1 px-2.5 font-mono"
-              />
-            </div>
-            <div>
-              <label className="ims-label">Tax %</label>
-              <input
-                type="number"
-                step="0.01"
-                value={editForm.taxRate}
-                onChange={(e) => setEditForm({ ...editForm, taxRate: e.target.value })}
-                className="ims-input mt-1 px-2.5 font-mono"
-              />
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <FormField label="Currency">
+            <CurrencySelect
+              value={editForm.currency}
+              onValueChange={(val) => setEditForm({ ...editForm, currency: val })}
+            />
+          </FormField>
+          <FormField label="Cost Price">
+            <Input
+              type="number"
+              step="0.01"
+              value={editForm.costPrice}
+              onChange={(e) => setEditForm({ ...editForm, costPrice: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Selling Price">
+            <Input
+              type="number"
+              step="0.01"
+              value={editForm.sellingPrice}
+              onChange={(e) => setEditForm({ ...editForm, sellingPrice: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Tax %">
+            <Input
+              type="number"
+              step="0.01"
+              value={editForm.taxRate}
+              onChange={(e) => setEditForm({ ...editForm, taxRate: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+        </div>
 
-          <div className="ims-subcard grid grid-cols-2 gap-2 text-[12px]">
-            {[
-              { key: "active", label: "Active" },
-              { key: "salable", label: "For Sale" },
-              { key: "purchaseable", label: "Purchased from Suppliers" },
-              { key: "trackable", label: "Track Serial Numbers" },
-              { key: "assembly", label: "Kit / Bundle" },
-              { key: "virtual", label: "Non-Physical Service" },
-            ].map((opt) => (
-              <label key={opt.key} className="flex items-center gap-2 text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={Boolean(editForm[opt.key as keyof typeof editForm])}
-                  onChange={(e) => setEditForm({ ...editForm, [opt.key]: e.target.checked })}
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-border bg-background p-3 text-[12px]">
+          {[
+            { key: "active", label: "Active" },
+            { key: "salable", label: "For Sale" },
+            { key: "purchaseable", label: "Purchased from Suppliers" },
+            { key: "trackable", label: "Track Serial Numbers" },
+            { key: "assembly", label: "Kit / Bundle" },
+            { key: "virtual", label: "Non-Physical Service" },
+          ].map((opt) => (
+            <label key={opt.key} className="flex cursor-pointer items-center gap-2 text-foreground">
+              <Checkbox
+                checked={Boolean(editForm[opt.key as keyof typeof editForm])}
+                onCheckedChange={(v) => setEditForm({ ...editForm, [opt.key]: Boolean(v) })}
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </FormModal>
 
-          <div className="ims-modal-footer">
-            <button
-              type="button"
-              onClick={() => setShowEditModal(false)}
-              className="ims-btn-secondary"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="ims-btn-primary">
-              Save Changes
-            </button>
-          </div>
-        </form>
-      </Modal>
       {/* Confirm Delete Spec / BOM Item / Note */}
-      <AlertDialog
+      <ConfirmDialog
         open={Boolean(confirmDelete)}
         onOpenChange={(open) => !open && setConfirmDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm removal</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to remove{" "}
-              <strong className="text-foreground">{confirmDelete?.label}</strong>? This action
-              cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                if (!confirmDelete) return;
-                const target = confirmDelete;
-                setConfirmDelete(null);
-                if (target.type === "param") {
-                  await handleDeleteParameter(target.id);
-                } else if (target.type === "note") {
-                  await handleDeleteNote(target.id);
-                } else if (target.type === "bom") {
-                  try {
-                    await apiFetch(`/api/v1/bom-items/${target.id}`, { method: "DELETE" });
-                    toast.success("Item removed from kit");
-                    await loadAll();
-                  } catch (err) {
-                    toastApiError(err, "Failed to remove item from kit");
-                  }
-                }
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Confirm removal"
+        description={
+          <>
+            Are you sure you want to remove{" "}
+            <strong className="text-foreground">{confirmDelete?.label}</strong>? This action
+            cannot be undone.
+          </>
+        }
+        confirmLabel="Remove"
+        onConfirm={async () => {
+          if (!confirmDelete) return;
+          const target = confirmDelete;
+          setConfirmDelete(null);
+          if (target.type === "param") {
+            await handleDeleteParameter(target.id);
+          } else if (target.type === "note") {
+            await handleDeleteNote(target.id);
+          } else if (target.type === "bom") {
+            try {
+              await apiFetch(`/api/v1/bom-items/${target.id}`, { method: "DELETE" });
+              toast.success("Item removed from kit");
+              await loadAll();
+            } catch (err) {
+              toastApiError(err, "Failed to remove item from kit");
+            }
+          }
+        }}
+      />
     </div>
   );
 }

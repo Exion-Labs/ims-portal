@@ -47,6 +47,8 @@ export interface DataTableProps<TData> {
   isLoading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  emptyAction?: React.ReactNode;
+  showColumnToggle?: boolean;
   searchPlaceholder?: string;
   searchValue?: string;
   onSearchChange?: (val: string) => void;
@@ -71,6 +73,8 @@ export function DataTable<TData>({
   isLoading = false,
   emptyTitle = "No records found",
   emptyDescription = "Adjust your search or filters to find what you're looking for.",
+  emptyAction,
+  showColumnToggle = true,
   searchPlaceholder = "Filter rows…",
   searchValue,
   onSearchChange,
@@ -145,9 +149,13 @@ export function DataTable<TData>({
     getSortedRowModel: getSortedRowModel(),
   });
 
+  const hasToolbar = Boolean(
+    onSearchChange || filterChips || onExportCsv || rightActions || showColumnToggle
+  );
+
   return (
     <div className="rounded-[12px] border border-border bg-card">
-      {(onSearchChange || filterChips || onExportCsv || rightActions) && (
+      {hasToolbar && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-3 py-3 sm:gap-3 sm:px-4">
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {onSearchChange && (
@@ -163,37 +171,40 @@ export function DataTable<TData>({
           </div>
 
           <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-label="Choose columns"
-                  className={renderMobileCard ? "hidden md:inline-flex" : undefined}
-                >
-                  <SlidersHorizontal className="size-4 text-muted-foreground" />
-                  <span>Columns</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel>Visible Columns</DropdownMenuLabel>
-                {table
-                  .getAllLeafColumns()
-                  .filter((col) => col.getCanHide())
-                  .map((col) => (
-                    <DropdownMenuCheckboxItem
-                      key={col.id}
-                      checked={col.getIsVisible()}
-                      onCheckedChange={(checked) => col.toggleVisibility(Boolean(checked))}
-                    >
-                      <span className="truncate">{col.id}</span>
-                    </DropdownMenuCheckboxItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {showColumnToggle && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Choose columns"
+                    className={renderMobileCard ? "hidden md:inline-flex" : undefined}
+                  >
+                    <SlidersHorizontal className="size-4 text-muted-foreground" />
+                    <span>Columns</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuLabel>Visible Columns</DropdownMenuLabel>
+                  {table
+                    .getAllLeafColumns()
+                    .filter((col) => col.getCanHide())
+                    .map((col) => (
+                      <DropdownMenuCheckboxItem
+                        key={col.id}
+                        checked={col.getIsVisible()}
+                        onCheckedChange={(checked) => col.toggleVisibility(Boolean(checked))}
+                      >
+                        <span className="truncate">{col.id}</span>
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
             {onExportCsv && (
-              <Button type="button" variant="outline" onClick={onExportCsv}>
+              <Button type="button" variant="outline" size="sm" onClick={onExportCsv}>
                 <Download className="size-4 text-muted-foreground" />
                 <span>Export</span>
               </Button>
@@ -215,7 +226,7 @@ export function DataTable<TData>({
             ))
           ) : table.getRowModel().rows.length === 0 ? (
             <div className="p-4">
-              <EmptyState title={emptyTitle} description={emptyDescription} />
+              <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
             </div>
           ) : (
             table.getRowModel().rows.map((row) => (
@@ -280,8 +291,8 @@ export function DataTable<TData>({
             ))
           ) : table.getRowModel().rows.length === 0 ? (
             <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={columns.length} className="p-6">
-                <EmptyState title={emptyTitle} description={emptyDescription} />
+              <TableCell colSpan={tableColumns.length} className="p-6">
+                <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
               </TableCell>
             </TableRow>
           ) : (

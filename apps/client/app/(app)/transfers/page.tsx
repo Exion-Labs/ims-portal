@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   CompanyView,
@@ -14,28 +15,23 @@ import {
   Alert,
   AlertDescription,
   Button,
-  Card,
   Combobox,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DataTable,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  EmptyState,
   ErrorState,
+  FormField,
+  FormModal,
   Input,
-  Label,
   NotInPlan,
+  PageSkeleton,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatusBadge,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -44,15 +40,8 @@ import {
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
-import { ArrowLeftRight, MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
-
-const STATUS_TONE: Record<string, "neutral" | "primary" | "warning" | "success" | "danger"> = {
-  PENDING: "neutral",
-  IN_TRANSIT: "warning",
-  IN_PROGRESS: "warning",
-  COMPLETE: "success",
-  CANCELLED: "danger",
-};
+import { OrderStatusBadge } from "@/components/order-status-badge";
+import { ArrowLeftRight, MoreVertical, RefreshCw, RotateCcw } from "lucide-react";
 
 export default function TransfersAndReturnsPage() {
   const { me, isLoading: entitlementsLoading, hasFeature, hasPermission } = useEntitlements();
@@ -208,6 +197,137 @@ export default function TransfersAndReturnsPage() {
     }, "Return order created");
   }
 
+  const transferColumns = useMemo<ColumnDef<TransferOrderView, unknown>[]>(
+    () => [
+      {
+        accessorKey: "reference",
+        header: "Reference",
+        cell: ({ row }) => <span className="font-mono font-semibold">{row.original.reference}</span>,
+      },
+      {
+        id: "route",
+        header: "Route",
+        cell: ({ row }) => (
+          <div>
+            <div className="text-[13px] font-medium text-foreground">
+              {row.original.sourceLocationPath} → {row.original.destinationLocationPath}
+            </div>
+            {row.original.description && (
+              <div className="text-[12px] text-muted-foreground">{row.original.description}</div>
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+      },
+      {
+        id: "actions",
+        header: () => <div className="text-right">Actions</div>,
+        cell: ({ row }) => {
+          const trf = row.original;
+          if (!hasPermission("ORDER:UPDATE")) return null;
+          return (
+            <div className="flex justify-end gap-2">
+              {trf.status === "PENDING" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    runAction(
+                      () => apiFetch(`/api/v1/transfer-orders/${trf.id}/dispatch`, { method: "POST" }),
+                      `Transfer ${trf.reference} dispatched`
+                    )
+                  }
+                >
+                  Dispatch
+                </Button>
+              )}
+              {(trf.status === "PENDING" || trf.status === "IN_TRANSIT") && (
+                <Button
+                  type="button"
+                  variant="success"
+                  size="xs"
+                  onClick={() =>
+                    runAction(
+                      () => apiFetch(`/api/v1/transfer-orders/${trf.id}/receive`, { method: "POST" }),
+                      `Transfer ${trf.reference} received`
+                    )
+                  }
+                >
+                  Receive at Destination
+                </Button>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    [hasPermission]
+  );
+
+  const returnColumns = useMemo<ColumnDef<ReturnOrderView, unknown>[]>(
+    () => [
+      {
+        accessorKey: "reference",
+        header: "RMA Ref",
+        cell: ({ row }) => <span className="font-mono font-semibold">{row.original.reference}</span>,
+      },
+      {
+        accessorKey: "customerName",
+        header: "Customer",
+        cell: ({ row }) => (
+          <div>
+            <div className="font-medium text-foreground">{row.original.customerName}</div>
+            {row.original.description && (
+              <div className="text-[12px] text-muted-foreground">{row.original.description}</div>
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+      },
+      {
+        id: "actions",
+        header: () => <div className="text-right">Actions</div>,
+        cell: ({ row }) => {
+          const rma = row.original;
+          if (!hasPermission("ORDER:UPDATE") || rma.status === "COMPLETE") return null;
+          return (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="xs"
+                onClick={async () => {
+                  try {
+                    const detail = await apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rma.id}`);
+                    const pendingLine = detail.lines.find((l) => l.outcome === "PENDING");
+                    if (pendingLine) {
+                      setReceivingRma({ rmaId: rma.id, lineId: pendingLine.id });
+                    } else {
+                      toast.warning("No pending return lines to receive");
+                    }
+                  } catch (err) {
+                    toastApiError(err, "Failed to load return order");
+                  }
+                }}
+              >
+                Receive &amp; Disposition
+              </Button>
+            </div>
+          );
+        },
+      },
+    ],
+    [hasPermission]
+  );
+
   if (!entitlementsLoading && !transfersEnabled && !returnsEnabled) {
     return <NotInPlan featureKey="TRANSFERS" planName={me?.planName} />;
   }
@@ -219,17 +339,18 @@ export default function TransfersAndReturnsPage() {
         mobileTopAction={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 aria-label="More actions"
-                className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
               >
                 <MoreVertical className="h-4 w-4" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem onSelect={() => loadData()}>
-                <RefreshCw className="h-4 w-4 text-[var(--brand-primary)]" />
+                <RefreshCw className="h-4 w-4 text-primary" />
                 <span>Refresh</span>
               </DropdownMenuItem>
               {hasPermission("ORDER:CREATE") && returnsEnabled && (
@@ -272,344 +393,281 @@ export default function TransfersAndReturnsPage() {
           ) : undefined
         }
         primaryAction={
-          hasPermission("ORDER:CREATE") && transfersEnabled
-            ? {
-                label: "New Transfer",
-                onClick: openCreateTransferModal,
-              }
+          hasPermission("ORDER:CREATE")
+            ? tab === "returns" && returnsEnabled
+              ? { label: "New RMA", onClick: openCreateReturnModal }
+              : transfersEnabled
+                ? { label: "New Transfer", onClick: openCreateTransferModal }
+                : undefined
             : undefined
         }
       />
 
-        {actionError && (
-          <Alert variant="destructive">
-            <AlertDescription>{actionError}</AlertDescription>
-          </Alert>
-        )}
+      {actionError && (
+        <Alert variant="destructive">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
-        {error ? (
-          <ErrorState message={error} onRetry={loadData} />
-        ) : loading ? (
-          <div className="p-8 text-sm text-muted-foreground">Loading...</div>
-        ) : tab === "transfers" ? (
-          transfers.length === 0 ? (
-            <EmptyState title="No transfer orders" description="Create a transfer order to move stock between bins." />
-          ) : (
-            <div className="bg-card border rounded-xl divide-y">
-              {transfers.map((trf) => (
-                <div key={trf.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-semibold">{trf.reference}</span>
-                      <StatusBadge label={trf.status} tone={STATUS_TONE[trf.status] ?? "neutral"} />
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {trf.sourceLocationPath} → {trf.destinationLocationPath}
-                      {trf.description ? ` · ${trf.description}` : ""}
-                    </div>
-                  </div>
-                  {hasPermission("ORDER:UPDATE") && (
-                    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                      {trf.status === "PENDING" && (
-                        <button
-                          onClick={() =>
-                            runAction(
-                              () => apiFetch(`/api/v1/transfer-orders/${trf.id}/dispatch`, { method: "POST" }),
-                              `Transfer ${trf.reference} dispatched`
-                            )
-                          }
-                          className="flex-1 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-muted sm:flex-none sm:py-1.5"
-                        >
-                          Dispatch
-                        </button>
-                      )}
-                      {(trf.status === "PENDING" || trf.status === "IN_TRANSIT") && (
-                        <button
-                          onClick={() =>
-                            runAction(
-                              () => apiFetch(`/api/v1/transfer-orders/${trf.id}/receive`, { method: "POST" }),
-                              `Transfer ${trf.reference} received`
-                            )
-                          }
-                          className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white sm:flex-none sm:py-1.5"
-                        >
-                          Receive at Destination
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        ) : returns.length === 0 ? (
-          <EmptyState title="No return orders" description="Create an RMA to process customer returns." />
-        ) : (
-          <div className="bg-card border rounded-xl divide-y">
-            {returns.map((rma) => (
-              <div key={rma.id} className="p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-semibold">{rma.reference}</span>
-                      <StatusBadge label={rma.status} tone={STATUS_TONE[rma.status] ?? "neutral"} />
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      Customer: {rma.customerName}
-                      {rma.description ? ` · ${rma.description}` : ""}
-                    </div>
-                  </div>
-                  {hasPermission("ORDER:UPDATE") && rma.status !== "COMPLETE" && (
-                    <button
-                      onClick={async () => {
-                        try {
-                          const detail = await apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rma.id}`);
-                          const pendingLine = detail.lines.find((l) => l.outcome === "PENDING");
-                          if (pendingLine) {
-                            setReceivingRma({ rmaId: rma.id, lineId: pendingLine.id });
-                          } else {
-                            toast.warning("No pending return lines to receive");
-                          }
-                        } catch (err) {
-                          toastApiError(err, "Failed to load return order");
-                        }
-                      }}
-                      className="w-full rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground sm:w-auto sm:py-1.5"
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : loading ? (
+        <PageSkeleton variant="table" />
+      ) : tab === "transfers" ? (
+        <DataTable
+          columns={transferColumns}
+          data={transfers}
+          emptyTitle="No transfer orders"
+          emptyDescription="Create a transfer order to move stock between bins."
+          renderMobileCard={(trf) => (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-semibold">{trf.reference}</span>
+                <OrderStatusBadge status={trf.status} />
+              </div>
+              <div className="text-[12px] text-muted-foreground">
+                {trf.sourceLocationPath} → {trf.destinationLocationPath}
+                {trf.description ? ` · ${trf.description}` : ""}
+              </div>
+              {hasPermission("ORDER:UPDATE") && (
+                <div className="flex flex-wrap gap-2">
+                  {trf.status === "PENDING" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() =>
+                        runAction(
+                          () => apiFetch(`/api/v1/transfer-orders/${trf.id}/dispatch`, { method: "POST" }),
+                          `Transfer ${trf.reference} dispatched`
+                        )
+                      }
                     >
-                      Receive &amp; Disposition
-                    </button>
+                      Dispatch
+                    </Button>
+                  )}
+                  {(trf.status === "PENDING" || trf.status === "IN_TRANSIT") && (
+                    <Button
+                      type="button"
+                      variant="success"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() =>
+                        runAction(
+                          () => apiFetch(`/api/v1/transfer-orders/${trf.id}/receive`, { method: "POST" }),
+                          `Transfer ${trf.reference} received`
+                        )
+                      }
+                    >
+                      Receive at Destination
+                    </Button>
                   )}
                 </div>
+              )}
+            </div>
+          )}
+        />
+      ) : (
+        <DataTable
+          columns={returnColumns}
+          data={returns}
+          emptyTitle="No return orders"
+          emptyDescription="Create an RMA to process customer returns."
+          renderMobileCard={(rma) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-semibold">{rma.reference}</span>
+                <OrderStatusBadge status={rma.status} />
               </div>
-            ))}
-          </div>
-        )}
-
-        <Dialog open={showCreateTransfer} onOpenChange={setShowCreateTransfer}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create Transfer Order</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleCreateTransfer} className="space-y-4">
-              <div className="space-y-1">
-                <Label>Source Location *</Label>
-                <Combobox
-                  value={trfForm.sourceLocationId}
-                  onValueChange={(val) => setTrfForm({ ...trfForm, sourceLocationId: val })}
-                  placeholder="Select source…"
-                  searchPlaceholder="Search locations…"
-                  options={locations.map((l) => ({ value: l.id, label: l.path }))}
-                />
+              <div className="text-[12px] text-muted-foreground">
+                Customer: {rma.customerName}
+                {rma.description ? ` · ${rma.description}` : ""}
               </div>
-              <div className="space-y-1">
-                <Label>Destination Location *</Label>
-                <Combobox
-                  value={trfForm.destinationLocationId}
-                  onValueChange={(val) =>
-                    setTrfForm({ ...trfForm, destinationLocationId: val })
-                  }
-                  placeholder="Select destination…"
-                  searchPlaceholder="Search locations…"
-                  options={locations.map((l) => ({ value: l.id, label: l.path }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Stock Item *</Label>
-                <Combobox
-                  value={trfForm.stockItemId}
-                  onValueChange={(val) => setTrfForm({ ...trfForm, stockItemId: val })}
-                  placeholder="Select stock item…"
-                  searchPlaceholder="Search stock items…"
-                  options={stockItems
-                    .filter((s) => !s.building && Number(s.quantity) > 0)
-                    .map((s) => ({
-                      value: s.id,
-                      label: `${s.partName} (${s.locationPathString ?? "Unassigned"}) · Qty: ${s.quantity}`,
-                    }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Quantity *</Label>
-                <Input
-                  type="number"
-                  step="any"
-                  min="0.0001"
-                  required
-                  value={trfForm.quantity}
-                  onChange={(e) => setTrfForm({ ...trfForm, quantity: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Description</Label>
-                <Input
-                  type="text"
-                  value={trfForm.description}
-                  onChange={(e) => setTrfForm({ ...trfForm, description: e.target.value })}
-                  placeholder="Optional transfer notes…"
-                />
-              </div>
-              <DialogFooter>
+              {hasPermission("ORDER:UPDATE") && rma.status !== "COMPLETE" && (
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={() => setShowCreateTransfer(false)}
+                  size="sm"
+                  className="w-full"
+                  onClick={async () => {
+                    try {
+                      const detail = await apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rma.id}`);
+                      const pendingLine = detail.lines.find((l) => l.outcome === "PENDING");
+                      if (pendingLine) {
+                        setReceivingRma({ rmaId: rma.id, lineId: pendingLine.id });
+                      } else {
+                        toast.warning("No pending return lines to receive");
+                      }
+                    } catch (err) {
+                      toastApiError(err, "Failed to load return order");
+                    }
+                  }}
                 >
-                  Cancel
+                  Receive &amp; Disposition
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={
-                    !trfForm.sourceLocationId ||
-                    !trfForm.destinationLocationId ||
-                    !trfForm.stockItemId
-                  }
-                >
-                  Create Transfer
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+              )}
+            </div>
+          )}
+        />
+      )}
 
-        <Dialog open={showCreateReturn} onOpenChange={setShowCreateReturn}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create Return Order (RMA)</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleCreateReturn} className="space-y-4">
-              <div className="space-y-1">
-                <Label>Customer *</Label>
-                <Combobox
-                  value={rmaForm.customerId}
-                  onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
-                  placeholder="Select customer…"
-                  searchPlaceholder="Search customers…"
-                  options={customers.map((c) => ({ value: c.id, label: c.name }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Shipped Stock Item *</Label>
-                <Combobox
-                  value={rmaForm.stockItemId}
-                  onValueChange={(val) => setRmaForm({ ...rmaForm, stockItemId: val })}
-                  placeholder="Select shipped stock item…"
-                  searchPlaceholder="Search stock items…"
-                  options={stockItems
-                    .filter((s) => s.customerId != null)
-                    .map((s) => ({
-                      value: s.id,
-                      label: `${s.partName} ${s.serialNumber ? `SN:${s.serialNumber}` : `Qty:${s.quantity}`}`,
-                    }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Description</Label>
-                <Input
-                  type="text"
-                  value={rmaForm.description}
-                  onChange={(e) => setRmaForm({ ...rmaForm, description: e.target.value })}
-                  placeholder="Optional RMA reason…"
-                />
-              </div>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreateReturn(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={!rmaForm.customerId || !rmaForm.stockItemId}
-                >
-                  Create RMA
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+      <FormModal
+        open={showCreateTransfer}
+        onOpenChange={setShowCreateTransfer}
+        title="Create Transfer Order"
+        maxWidthClass="sm:max-w-md"
+        submitDisabled={
+          !trfForm.sourceLocationId ||
+          !trfForm.destinationLocationId ||
+          !trfForm.stockItemId
+        }
+        submitLabel="Create Transfer"
+        onSubmit={handleCreateTransfer}
+      >
+        <FormField label="Source Location" required>
+          <Combobox
+            value={trfForm.sourceLocationId}
+            onValueChange={(val) => setTrfForm({ ...trfForm, sourceLocationId: val })}
+            placeholder="Select source…"
+            searchPlaceholder="Search locations…"
+            options={locations.map((l) => ({ value: l.id, label: l.path }))}
+          />
+        </FormField>
+        <FormField label="Destination Location" required>
+          <Combobox
+            value={trfForm.destinationLocationId}
+            onValueChange={(val) =>
+              setTrfForm({ ...trfForm, destinationLocationId: val })
+            }
+            placeholder="Select destination…"
+            searchPlaceholder="Search locations…"
+            options={locations.map((l) => ({ value: l.id, label: l.path }))}
+          />
+        </FormField>
+        <FormField label="Stock Item" required>
+          <Combobox
+            value={trfForm.stockItemId}
+            onValueChange={(val) => setTrfForm({ ...trfForm, stockItemId: val })}
+            placeholder="Select stock item…"
+            searchPlaceholder="Search stock items…"
+            options={stockItems
+              .filter((s) => !s.building && Number(s.quantity) > 0)
+              .map((s) => ({
+                value: s.id,
+                label: `${s.partName} (${s.locationPathString ?? "Unassigned"}) · Qty: ${s.quantity}`,
+              }))}
+          />
+        </FormField>
+        <FormField label="Quantity" required>
+          <Input
+            type="number"
+            step="any"
+            min="0.0001"
+            required
+            value={trfForm.quantity}
+            onChange={(e) => setTrfForm({ ...trfForm, quantity: e.target.value })}
+          />
+        </FormField>
+        <FormField label="Description">
+          <Input
+            type="text"
+            value={trfForm.description}
+            onChange={(e) => setTrfForm({ ...trfForm, description: e.target.value })}
+            placeholder="Optional transfer notes…"
+          />
+        </FormField>
+      </FormModal>
 
-        <Dialog
-          open={Boolean(receivingRma)}
-          onOpenChange={(open) => !open && setReceivingRma(null)}
-        >
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Receive &amp; Disposition Return</DialogTitle>
-            </DialogHeader>
-            {receivingRma && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  runAction(async () => {
-                    await apiFetch(`/api/v1/return-orders/${receivingRma.rmaId}/lines/${receivingRma.lineId}/receive`, {
-                      method: "POST",
-                      body: JSON.stringify({
-                        quarantineLocationId: receiveLocId || null,
-                        outcome: receiveOutcome,
-                      }),
-                    });
-                    setReceivingRma(null);
-                  }, `Return received (${receiveOutcome})`);
-                }}
-                className="space-y-4"
-              >
-                <div className="space-y-1">
-                  <Label>Outcome *</Label>
-                  <Select value={receiveOutcome} onValueChange={setReceiveOutcome}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="RESTOCK">RESTOCK (Status: OK)</SelectItem>
-                      <SelectItem value="REPAIR">QUARANTINE / REPAIR</SelectItem>
-                      <SelectItem value="SCRAP">SCRAP (Status: DAMAGED)</SelectItem>
-                      <SelectItem value="REJECTED">REJECTED</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label>Receiving / Quarantine Location</Label>
-                  <Combobox
-                    value={receiveLocId}
-                    onValueChange={setReceiveLocId}
-                    placeholder="Select location…"
-                    searchPlaceholder="Search locations…"
-                    options={[
-                      { value: "", label: "Default location" },
-                      ...locations.map((l) => ({ value: l.id, label: l.path })),
-                    ]}
-                  />
-                </div>
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setReceivingRma(null)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" className="bg-emerald-600 text-white hover:bg-emerald-700">
-                    Confirm Receipt
-                  </Button>
-                </DialogFooter>
-              </form>
-            )}
-          </DialogContent>
-        </Dialog>
-        {/* Mobile Floating Create Button */}
-        {hasPermission("ORDER:CREATE") && (
-          <button
-            type="button"
-            onClick={tab === "returns" && returnsEnabled ? openCreateReturnModal : openCreateTransferModal}
-            aria-label={tab === "returns" && returnsEnabled ? "New RMA" : "New Transfer"}
-            title={tab === "returns" && returnsEnabled ? "New RMA" : "New Transfer"}
-            className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-primary)] text-white shadow-lg transition-transform hover:bg-[var(--brand-primary-hover)] active:scale-95 lg:hidden"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
-        )}
-      </div>
-    );
-  }
+      <FormModal
+        open={showCreateReturn}
+        onOpenChange={setShowCreateReturn}
+        title="Create Return Order (RMA)"
+        maxWidthClass="sm:max-w-md"
+        submitDisabled={!rmaForm.customerId || !rmaForm.stockItemId}
+        submitLabel="Create RMA"
+        onSubmit={handleCreateReturn}
+      >
+        <FormField label="Customer" required>
+          <Combobox
+            value={rmaForm.customerId}
+            onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
+            placeholder="Select customer…"
+            searchPlaceholder="Search customers…"
+            options={customers.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        </FormField>
+        <FormField label="Shipped Stock Item" required>
+          <Combobox
+            value={rmaForm.stockItemId}
+            onValueChange={(val) => setRmaForm({ ...rmaForm, stockItemId: val })}
+            placeholder="Select shipped stock item…"
+            searchPlaceholder="Search stock items…"
+            options={stockItems
+              .filter((s) => s.customerId != null)
+              .map((s) => ({
+                value: s.id,
+                label: `${s.partName} ${s.serialNumber ? `SN:${s.serialNumber}` : `Qty:${s.quantity}`}`,
+              }))}
+          />
+        </FormField>
+        <FormField label="Description">
+          <Input
+            type="text"
+            value={rmaForm.description}
+            onChange={(e) => setRmaForm({ ...rmaForm, description: e.target.value })}
+            placeholder="Optional RMA reason…"
+          />
+        </FormField>
+      </FormModal>
+
+      <FormModal
+        open={Boolean(receivingRma)}
+        onOpenChange={(open) => !open && setReceivingRma(null)}
+        title="Receive & Disposition Return"
+        maxWidthClass="sm:max-w-md"
+        submitVariant="success"
+        submitLabel="Confirm Receipt"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!receivingRma) return;
+          runAction(async () => {
+            await apiFetch(`/api/v1/return-orders/${receivingRma.rmaId}/lines/${receivingRma.lineId}/receive`, {
+              method: "POST",
+              body: JSON.stringify({
+                quarantineLocationId: receiveLocId || null,
+                outcome: receiveOutcome,
+              }),
+            });
+            setReceivingRma(null);
+          }, `Return received (${receiveOutcome})`);
+        }}
+      >
+        <FormField label="Outcome" required>
+          <Select value={receiveOutcome} onValueChange={setReceiveOutcome}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="RESTOCK">RESTOCK (Status: OK)</SelectItem>
+              <SelectItem value="REPAIR">QUARANTINE / REPAIR</SelectItem>
+              <SelectItem value="SCRAP">SCRAP (Status: DAMAGED)</SelectItem>
+              <SelectItem value="REJECTED">REJECTED</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Receiving / Quarantine Location">
+          <Combobox
+            value={receiveLocId}
+            onValueChange={setReceiveLocId}
+            placeholder="Select location…"
+            searchPlaceholder="Search locations…"
+            options={[
+              { value: "", label: "Default location" },
+              ...locations.map((l) => ({ value: l.id, label: l.path })),
+            ]}
+          />
+        </FormField>
+      </FormModal>
+    </div>
+  );
+}

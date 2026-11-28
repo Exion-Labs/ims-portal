@@ -5,12 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "./components/ui/alert";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "./components/ui/dialog";
+import { Skeleton } from "./components/ui/skeleton";
 
 export type BadgeTone = "success" | "warning" | "danger" | "neutral" | "primary" | "violet";
 
@@ -199,27 +194,79 @@ export function BulkActionBar({
   );
 }
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  maxWidthClass = "sm:max-w-lg",
-  children,
+export function StatGrid({
+  items,
+  columns = 4,
+  className,
 }: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  maxWidthClass?: string;
-  children: React.ReactNode;
+  items: Array<{
+    label: string;
+    mobileLabel?: string;
+    value: React.ReactNode;
+    hint?: string;
+    tone?: "default" | "warning" | "danger" | "success";
+    mono?: boolean;
+  }>;
+  columns?: 2 | 3 | 4;
+  className?: string;
 }) {
+  const colsClass =
+    columns === 2
+      ? "lg:grid-cols-2"
+      : columns === 3
+        ? "lg:grid-cols-3"
+        : "lg:grid-cols-4";
+
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={maxWidthClass}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <div>{children}</div>
-      </DialogContent>
-    </Dialog>
+    <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-4", colsClass, className)}>
+      {items.map((item) => (
+        <StatTile
+          key={item.label}
+          label={item.label}
+          value={item.value}
+          hint={item.hint}
+          tone={item.tone}
+          mono={item.mono}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function PageSkeleton({
+  variant = "detail",
+}: {
+  variant?: "table" | "detail" | "cards";
+}) {
+  if (variant === "table") {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-14 w-full rounded-[12px]" />
+        <Skeleton className="h-72 w-full rounded-[12px]" />
+      </div>
+    );
+  }
+  if (variant === "cards") {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-64" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-24 rounded-[12px]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-8 w-64" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <Skeleton key={idx} className="h-12 rounded-[8px]" />
+        ))}
+      </div>
+      <Skeleton className="h-56 w-full rounded-[12px]" />
+    </div>
   );
 }

@@ -24,7 +24,8 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
-import { Copy, UserPlus } from "lucide-react";
+import { CopySecretBanner } from "@/components/copy-secret-banner";
+import { UserPlus } from "lucide-react";
 
 export default function UsersSettingsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
@@ -122,79 +123,64 @@ export default function UsersSettingsPage() {
   return (
     <div className="space-y-6">
       {/* Invite Form */}
-      <form
-        onSubmit={handleInvite}
-        className="ims-card"
-      >
-        <div className="flex items-center gap-2">
-          <UserPlus className="h-4 w-4 text-[var(--brand-primary)]" />
-          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-            Invite Team Member
-          </h2>
-        </div>
-
-        {error && (
-          <div className="mt-3 rounded-[8px] border border-[var(--border-danger)] bg-[var(--status-danger-bg)]/60 px-3 py-2 text-[13px] text-[var(--status-danger-fg)]">
-            {error}
+      <Card>
+        <form onSubmit={handleInvite}>
+          <div className="flex items-center gap-2">
+            <UserPlus className="h-4 w-4 text-primary" />
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Invite Team Member
+            </h2>
           </div>
-        )}
 
-        {lastInviteToken && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--border-success)] bg-[var(--status-success-bg)]/50 p-3 text-[13px] text-[var(--status-success-fg)]">
-            <div>
-              Invitation created! Dev acceptance token:{" "}
-              <code className="break-all rounded bg-white px-2 py-0.5 font-mono font-semibold">
-                {lastInviteToken}
-              </code>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(lastInviteToken);
-                toast.success("Invite token copied to clipboard");
-              }}
-              className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-success)] bg-white px-2.5 py-1 text-[12px] font-medium text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]"
+          {error && (
+            <Alert variant="destructive" className="mt-3">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {lastInviteToken && (
+            <CopySecretBanner
+              title="Invitation created! Dev acceptance token:"
+              secret={lastInviteToken}
+              copyToastMessage="Invite token copied to clipboard"
+            />
+          )}
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+            <Input
+              type="text"
+              required
+              value={inviteName}
+              onChange={(e) => setInviteName(e.target.value)}
+              placeholder="Full Name"
+            />
+            <Input
+              type="email"
+              required
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="colleague@company.com"
+            />
+            <Select
+              value={selectedRoleId || "__none__"}
+              onValueChange={(val) => setSelectedRoleId(val === "__none__" ? "" : val)}
             >
-              <Copy className="h-3.5 w-3.5" />
-              <span>Copy</span>
-            </button>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Role…" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">Select Role…</SelectItem>
+                {(roles ?? []).map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button type="submit">Send Invite</Button>
           </div>
-        )}
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <Input
-            type="text"
-            required
-            value={inviteName}
-            onChange={(e) => setInviteName(e.target.value)}
-            placeholder="Full Name"
-          />
-          <Input
-            type="email"
-            required
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="colleague@company.com"
-          />
-          <Select
-            value={selectedRoleId || "__none__"}
-            onValueChange={(val) => setSelectedRoleId(val === "__none__" ? "" : val)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select Role…" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__none__">Select Role…</SelectItem>
-              {(roles ?? []).map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button type="submit">Send Invite</Button>
-        </div>
-      </form>
+        </form>
+      </Card>
 
       <DataTable
         columns={columns}

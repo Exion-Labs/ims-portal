@@ -18,19 +18,18 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  EmptyState,
   ErrorState,
+  FilterChipGroup,
+  FormField,
+  FormModal,
   ImportWizard,
   Input,
-  Label,
-  StatTile,
   StatusBadge,
   Table,
   TableBody,
@@ -45,13 +44,10 @@ import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import {
-  Building2,
   Coins,
   FileSpreadsheet,
-  Globe,
   MoreVertical,
   Plus,
-  X,
 } from "lucide-react";
 
 export default function CompaniesPage() {
@@ -261,20 +257,24 @@ export default function CompaniesPage() {
 
   return (
     <div className="space-y-6">
-
-      {showImporter && (
-        <ImportWizard
-          targetType="SUPPLIER_PART"
-          targetFields={[
-            { key: "ipn", label: "Internal Part IPN", required: true },
-            { key: "supplierName", label: "Supplier Company Name", required: true },
-            { key: "sku", label: "Supplier SKU", required: true },
-            { key: "packQuantity", label: "Pack Quantity", required: false },
-            { key: "unitPrice", label: "Pack Price", required: false },
-            { key: "currency", label: "Currency (USD, EUR, JPY)", required: false },
-          ]}
-        />
-      )}
+      <Dialog open={showImporter} onOpenChange={setShowImporter}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Import Supplier SKUs (CSV / XLSX)</DialogTitle>
+          </DialogHeader>
+          <ImportWizard
+            targetType="SUPPLIER_PART"
+            targetFields={[
+              { key: "ipn", label: "Internal Part IPN", required: true },
+              { key: "supplierName", label: "Supplier Company Name", required: true },
+              { key: "sku", label: "Supplier SKU", required: true },
+              { key: "packQuantity", label: "Pack Quantity", required: false },
+              { key: "unitPrice", label: "Pack Price", required: false },
+              { key: "currency", label: "Currency (USD, EUR, JPY)", required: false },
+            ]}
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Filter Bar */}
       <ListToolbar
@@ -289,13 +289,14 @@ export default function CompaniesPage() {
           companyMenuItems.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label="More actions"
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
                 >
                   <MoreVertical className="h-4 w-4" />
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 {companyMenuItems.map((item) => (
@@ -313,32 +314,26 @@ export default function CompaniesPage() {
           ) : undefined
         }
         filters={
-          <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto">
-            {[
-              { label: "Suppliers", val: filterSupplier, set: setFilterSupplier },
-              { label: "Manufacturers", val: filterManufacturer, set: setFilterManufacturer },
-              { label: "Customers", val: filterCustomer, set: setFilterCustomer },
-            ].map((chip) => {
-              const active = chip.val === true;
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  onClick={() => {
-                    chip.set(active ? null : true);
-                    setPageIndex(0);
-                  }}
-                  className={`h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] font-medium ${
-                    active
-                      ? "border-[var(--brand-primary)] bg-[var(--brand-tint)] text-[var(--brand-primary)]"
-                      : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
+          <FilterChipGroup
+            options={[
+              { id: "supplier", label: "Suppliers" },
+              { id: "manufacturer", label: "Manufacturers" },
+              { id: "customer", label: "Customers" },
+            ]}
+            isSelected={(id) =>
+              id === "supplier"
+                ? filterSupplier === true
+                : id === "manufacturer"
+                  ? filterManufacturer === true
+                  : filterCustomer === true
+            }
+            onToggle={(id) => {
+              if (id === "supplier") setFilterSupplier((v) => (v === true ? null : true));
+              else if (id === "manufacturer") setFilterManufacturer((v) => (v === true ? null : true));
+              else setFilterCustomer((v) => (v === true ? null : true));
+              setPageIndex(0);
+            }}
+          />
         }
         menuItems={companyMenuItems}
         primaryAction={
@@ -353,28 +348,21 @@ export default function CompaniesPage() {
 
       {error ? (
         <ErrorState message={error} onRetry={loadCompanies} />
-      ) : !loading && (companiesPage?.content.length ?? 0) === 0 ? (
-        <EmptyState
-          title="No companies registered yet"
-          description="Add suppliers, component manufacturers, and customers to build your sourcing and sales directory."
-          action={
-            hasPermission("COMPANY:CREATE") && (
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--brand-primary)] px-4 text-[13px] font-medium text-white"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Create Company</span>
-              </button>
-            )
-          }
-        />
       ) : (
         <DataTable
           columns={columns}
           data={companiesPage?.content ?? []}
           isLoading={loading}
+          emptyTitle="No companies registered yet"
+          emptyDescription="Add suppliers, component manufacturers, and customers to build your sourcing and sales directory."
+          emptyAction={
+            hasPermission("COMPANY:CREATE") ? (
+              <Button type="button" onClick={() => setShowCreateModal(true)}>
+                <Plus className="h-4 w-4" />
+                <span>Create Company</span>
+              </Button>
+            ) : undefined
+          }
           pageIndex={pageIndex}
           pageSize={25}
           totalCount={companiesPage?.totalElements}
@@ -414,108 +402,73 @@ export default function CompaniesPage() {
         />
       )}
 
-      {/* Mobile Floating New Company Button */}
-      {hasPermission("COMPANY:CREATE") && (
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          aria-label="New Company"
-          title="New Company"
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-primary)] text-white shadow-lg transition-transform hover:bg-[var(--brand-primary-hover)] active:scale-95 lg:hidden"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      )}
-
       {/* Dialog: Create Company */}
-      <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>New Company</DialogTitle>
-          </DialogHeader>
+      <FormModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+        title="New Company"
+        error={formError}
+        submitLabel="Create Company"
+        onSubmit={handleCreateCompany}
+      >
+        <div className="grid grid-cols-3 gap-3">
+          <FormField label="Company Name" required className="col-span-2">
+            <Input
+              type="text"
+              required
+              value={companyForm.name}
+              onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
+              placeholder="Mouser Electronics"
+            />
+          </FormField>
+          <FormField label="Currency">
+            <CurrencySelect
+              value={companyForm.defaultCurrency}
+              onValueChange={(val) =>
+                setCompanyForm({ ...companyForm, defaultCurrency: val })
+              }
+            />
+          </FormField>
+        </div>
 
-          <form onSubmit={handleCreateCompany} className="space-y-3">
-            {formError && (
-              <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Email">
+            <Input
+              type="email"
+              value={companyForm.email}
+              onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Website">
+            <Input
+              type="text"
+              value={companyForm.website}
+              onChange={(e) => setCompanyForm({ ...companyForm, website: e.target.value })}
+            />
+          </FormField>
+        </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2 space-y-1">
-                <Label>Company Name *</Label>
-                <Input
-                  type="text"
-                  required
-                  value={companyForm.name}
-                  onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
-                  placeholder="Mouser Electronics"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Currency</Label>
-                <CurrencySelect
-                  value={companyForm.defaultCurrency}
-                  onValueChange={(val) =>
-                    setCompanyForm({ ...companyForm, defaultCurrency: val })
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Email</Label>
-                <Input
-                  type="email"
-                  value={companyForm.email}
-                  onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Website</Label>
-                <Input
-                  type="text"
-                  value={companyForm.website}
-                  onChange={(e) => setCompanyForm({ ...companyForm, website: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              {[
-                { key: "supplier", label: "Supplier" },
-                { key: "manufacturer", label: "Manufacturer" },
-                { key: "customer", label: "Customer" },
-              ].map((r) => (
-                <label
-                  key={r.key}
-                  className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border px-3 py-2 text-[12px]"
-                >
-                  <Checkbox
-                    checked={Boolean(companyForm[r.key as keyof typeof companyForm])}
-                    onCheckedChange={(v) =>
-                      setCompanyForm({ ...companyForm, [r.key]: Boolean(v) })
-                    }
-                  />
-                  <span>{r.label}</span>
-                </label>
-              ))}
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowCreateModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit">Create Company</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        <div className="grid grid-cols-3 gap-2 pt-1">
+          {[
+            { key: "supplier", label: "Supplier" },
+            { key: "manufacturer", label: "Manufacturer" },
+            { key: "customer", label: "Customer" },
+          ].map((r) => (
+            <label
+              key={r.key}
+              className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border px-3 py-2 text-[12px]"
+            >
+              <Checkbox
+                checked={Boolean(companyForm[r.key as keyof typeof companyForm])}
+                onCheckedChange={(v) =>
+                  setCompanyForm({ ...companyForm, [r.key]: Boolean(v) })
+                }
+              />
+              <span>{r.label}</span>
+            </label>
+          ))}
+        </div>
+      </FormModal>
 
       {/* Dialog: Exchange Rates */}
       <Dialog open={showRatesModal} onOpenChange={setShowRatesModal}>

@@ -3,15 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@ims/api-client";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  Alert,
+  AlertDescription,
   Button,
+  Card,
+  ConfirmDialog,
   Input,
   Select,
   SelectContent,
@@ -115,12 +111,16 @@ export default function IntegrationsSettingsPage() {
         </p>
       </div>
 
-      {error && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
       <FeatureGate feature="CUSTOM_REPORTS">
-        <div className="bg-card border rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            <FileText className="w-4 h-4 text-primary" /> Custom PDF Report Templates ({templates.length})
+        <Card className="space-y-4">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <FileText className="h-4 w-4 text-primary" /> Custom PDF Report Templates ({templates.length})
           </h2>
           {hasPermission("ADMIN:CREATE") && (
             <form
@@ -139,14 +139,13 @@ export default function IntegrationsSettingsPage() {
                   toastApiError(err, "Failed to create report template");
                 }
               }}
-              className="grid grid-cols-1 md:grid-cols-4 gap-3"
+              className="grid grid-cols-1 gap-3 md:grid-cols-4"
             >
-              <input
+              <Input
                 required
                 value={tplName}
                 onChange={(e) => setTplName(e.target.value)}
                 placeholder="Template name"
-                className="h-10 rounded-lg border bg-background px-3 py-2 text-base sm:h-9 sm:text-sm"
               />
               <Select value={tplEntity} onValueChange={setTplEntity}>
                 <SelectTrigger>
@@ -159,46 +158,48 @@ export default function IntegrationsSettingsPage() {
                   <SelectItem value="SALES_ORDER">SALES_ORDER</SelectItem>
                 </SelectContent>
               </Select>
-              <input
+              <Input
                 required
                 value={tplHtml}
                 onChange={(e) => setTplHtml(e.target.value)}
                 placeholder="Handlebars XHTML"
-                className="h-10 rounded-lg border bg-background px-3 py-2 font-mono text-base sm:h-9 sm:text-sm"
+                className="font-mono"
               />
-              <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium">
-                <Plus className="w-4 h-4" /> Add Template
-              </button>
+              <Button type="submit">
+                <Plus className="h-4 w-4" /> Add Template
+              </Button>
             </form>
           )}
           <div className="divide-y">
             {templates.map((t) => (
-              <div key={t.id} className="py-3 flex items-center justify-between">
+              <div key={t.id} className="flex items-center justify-between py-3">
                 <div>
-                  <div className="font-medium text-sm">{t.name}</div>
-                  <div className="text-xs text-muted-foreground font-mono">
+                  <div className="text-sm font-medium">{t.name}</div>
+                  <div className="font-mono text-xs text-muted-foreground">
                     {t.entityType} · {t.pageSize}
                   </div>
                 </div>
                 {hasPermission("ADMIN:DELETE") && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setDeleteTarget({ type: "template", id: t.id, name: t.name })}
-                    className="text-destructive hover:opacity-80"
+                    className="text-destructive hover:text-destructive"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 )}
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       </FeatureGate>
 
       <FeatureGate feature="WEBHOOKS">
-        <div className="bg-card border rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            <Webhook className="w-4 h-4 text-primary" /> Outbound Webhooks ({webhooks.length})
+        <Card className="space-y-4">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <Webhook className="h-4 w-4 text-primary" /> Outbound Webhooks ({webhooks.length})
           </h2>
           {hasPermission("ADMIN:CREATE") && (
             <form
@@ -220,112 +221,97 @@ export default function IntegrationsSettingsPage() {
                   toastApiError(err, "Failed to create webhook");
                 }
               }}
-              className="grid grid-cols-1 md:grid-cols-3 gap-3"
+              className="grid grid-cols-1 gap-3 md:grid-cols-3"
             >
-              <input
+              <Input
                 required
                 value={hookName}
                 onChange={(e) => setHookName(e.target.value)}
                 placeholder="Webhook name"
-                className="h-10 rounded-lg border bg-background px-3 py-2 text-base sm:h-9 sm:text-sm"
               />
-              <input
+              <Input
                 required
                 type="url"
                 value={hookUrl}
                 onChange={(e) => setHookUrl(e.target.value)}
                 placeholder="https://hooks.example.com/ims"
-                className="h-10 rounded-lg border bg-background px-3 py-2 font-mono text-base sm:h-9 sm:text-sm"
+                className="font-mono"
               />
-              <button type="submit" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground sm:h-9">
-                <Plus className="w-4 h-4" /> Subscribe
-              </button>
+              <Button type="submit">
+                <Plus className="h-4 w-4" /> Subscribe
+              </Button>
             </form>
           )}
           <div className="divide-y">
             {webhooks.map((w) => (
               <div key={w.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <div className="font-medium text-sm">{w.name}</div>
+                  <div className="text-sm font-medium">{w.name}</div>
                   <div className="break-all font-mono text-xs text-muted-foreground">
                     {w.targetUrl} · Failures: {w.failureCount}
                   </div>
                 </div>
                 {hasPermission("ADMIN:DELETE") && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setDeleteTarget({ type: "webhook", id: w.id, name: w.name })}
-                    className="text-destructive hover:opacity-80"
+                    className="text-destructive hover:text-destructive"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 )}
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       </FeatureGate>
 
       <FeatureGate feature="REALTIME">
-        <div className="bg-card border rounded-xl p-5 space-y-3">
+        <Card className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold flex items-center gap-2">
-              <Radio className="w-4 h-4 text-emerald-500" /> Real-Time SSE Stream ({sseStatus})
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Radio className="h-4 w-4 text-emerald-500" /> Real-Time SSE Stream ({sseStatus})
             </h2>
-            <button onClick={handleConnectSse} className="px-3 py-1.5 rounded-lg border text-xs font-medium hover:bg-muted">
+            <Button type="button" variant="outline" size="sm" onClick={handleConnectSse}>
               Connect Live Stream
-            </button>
+            </Button>
           </div>
           {sseEvents.length > 0 && (
-            <div className="bg-muted/40 rounded-lg p-3 font-mono text-xs space-y-1">
+            <div className="space-y-1 rounded-lg bg-muted/40 p-3 font-mono text-xs">
               {sseEvents.map((ev, idx) => (
                 <div key={idx}>{ev}</div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       </FeatureGate>
-      <AlertDialog
+
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete {deleteTarget?.type === "template" ? "report template" : "webhook"}{" "}
-              {deleteTarget?.name}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                if (!deleteTarget) return;
-                const target = deleteTarget;
-                setDeleteTarget(null);
-                try {
-                  if (target.type === "template") {
-                    await apiFetch(`/api/v1/reports/templates/${target.id}`, { method: "DELETE" });
-                    toast.success("Report template deleted", { description: target.name });
-                  } else {
-                    await apiFetch(`/api/v1/webhooks/${target.id}`, { method: "DELETE" });
-                    toast.success("Webhook deleted", { description: target.name });
-                  }
-                  await loadData();
-                } catch (err) {
-                  toastApiError(err, "Delete failed");
-                }
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`Delete ${deleteTarget?.type === "template" ? "report template" : "webhook"} ${deleteTarget?.name ?? ""}?`}
+        description="This action cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          try {
+            if (target.type === "template") {
+              await apiFetch(`/api/v1/reports/templates/${target.id}`, { method: "DELETE" });
+              toast.success("Report template deleted", { description: target.name });
+            } else {
+              await apiFetch(`/api/v1/webhooks/${target.id}`, { method: "DELETE" });
+              toast.success("Webhook deleted", { description: target.name });
+            }
+            await loadData();
+          } catch (err) {
+            toastApiError(err, "Delete failed");
+          }
+        }}
+      />
     </div>
   );
 }
