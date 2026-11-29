@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   apiFetch,
@@ -9,9 +9,9 @@ import {
   SupplierPartView,
 } from "@ims/api-client";
 import {
+  AsyncCombobox,
   Button,
   Card,
-  Combobox,
   CurrencySelect,
   FormField,
   FormModal,
@@ -21,6 +21,12 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import {
+  fetchCompanyOptions,
+  fetchPartOptions,
+  resolveCompanyOption,
+  resolvePartOption,
+} from "@/lib/async-pickers";
 import { Plus, X } from "lucide-react";
 
 type SupplierPartsSectionProps =
@@ -30,8 +36,12 @@ type SupplierPartsSectionProps =
       partIpn: string;
       partUnit: string;
       defaultCurrency: string;
-      suppliers: CompanyView[];
+      suppliers?: CompanyView[];
       supplierParts: SupplierPartView[];
+      pageIndex?: number;
+      pageSize?: number;
+      totalCount?: number;
+      onPageChange?: (pageIndex: number) => void;
       canCreate: boolean;
       canUpdate: boolean;
       onChanged: () => Promise<void> | void;
@@ -41,8 +51,12 @@ type SupplierPartsSectionProps =
       companyId: string;
       companyName: string;
       defaultCurrency: string;
-      parts: PartView[];
+      parts?: PartView[];
       supplierParts: SupplierPartView[];
+      pageIndex?: number;
+      pageSize?: number;
+      totalCount?: number;
+      onPageChange?: (pageIndex: number) => void;
       canCreate: boolean;
       canUpdate: boolean;
       onChanged: () => Promise<void> | void;
@@ -52,7 +66,20 @@ type SupplierPartsSectionProps =
  * Shared Supplier SKUs & Price Breaks section used on both Part Detail (by-part) and Company Detail (by-company).
  */
 export function SupplierPartsSection(props: SupplierPartsSectionProps) {
-  const { supplierParts, canCreate, canUpdate, defaultCurrency, onChanged } = props;
+  const {
+    supplierParts,
+    pageIndex,
+    pageSize = 20,
+    totalCount,
+    onPageChange,
+    canCreate,
+    canUpdate,
+    defaultCurrency,
+    onChanged,
+  } = props;
+
+  const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
+  const fetchPurchaseableParts = useMemo(() => fetchPartOptions({ purchaseable: true }), []);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({
@@ -78,7 +105,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
   function openAddModal() {
     if (props.mode === "by-part") {
       setForm({
-        targetId: props.suppliers[0]?.id ?? "",
+        targetId: "",
         sku: `${props.partIpn}-SUP`,
         packQuantity: "1",
         moq: "1",
@@ -86,10 +113,9 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         currency: defaultCurrency || "USD",
       });
     } else {
-      const firstPart = props.parts[0];
       setForm({
-        targetId: firstPart?.id ?? "",
-        sku: firstPart ? `${firstPart.ipn}-SUP` : "",
+        targetId: "",
+        sku: "",
         packQuantity: "1",
         moq: "1",
         unitPrice: "",
@@ -332,6 +358,10 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         data={supplierParts}
         getRowKey={(sp) => sp.id}
         columns={columns}
+        pageIndex={pageIndex}
+        pageSize={pageSize}
+        totalCount={totalCount}
+        onPageChange={onPageChange}
         emptyTitle={
           props.mode === "by-part"
             ? "No suppliers linked to this item yet."
@@ -410,41 +440,33 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       >
         {props.mode === "by-part" ? (
           <FormField label="Supplier" required>
-            {props.suppliers.length === 0 ? (
-              <div className="text-[12px] text-muted-foreground">
-                No suppliers found.{" "}
-                <Link href="/companies" className="text-primary hover:underline">
-                  Create a supplier in Companies first →
-                </Link>
-              </div>
-            ) : (
-              <Combobox
-                value={form.targetId}
-                onValueChange={(val) => setForm({ ...form, targetId: val })}
-                placeholder="Select supplier…"
-                searchPlaceholder="Search suppliers…"
-                options={props.suppliers.map((s) => ({ value: s.id, label: s.name }))}
-              />
-            )}
+            <AsyncCombobox
+              title="Select Supplier"
+              value={form.targetId}
+              fetchOptions={fetchSuppliers}
+              resolveSelected={resolveCompanyOption}
+              onValueChange={(val) => setForm({ ...form, targetId: val })}
+              placeholder="Select supplier…"
+              searchPlaceholder="Search suppliers…"
+            />
           </FormField>
         ) : (
           <FormField label="Internal Part" required>
-            <Combobox
+            <AsyncCombobox
+              title="Select Internal Part"
               value={form.targetId}
-              onValueChange={(val) => {
-                const selected = props.parts.find((p) => p.id === val);
+              fetchOptions={fetchPurchaseableParts}
+              resolveSelected={resolvePartOption}
+              onValueChange={(val, opt) => {
+                const ipn = opt?.label.split(" — ")[0] ?? "";
                 setForm((prev) => ({
                   ...prev,
                   targetId: val,
-                  sku: prev.sku || (selected ? `${selected.ipn}-SUP` : ""),
+                  sku: prev.sku || (ipn ? `${ipn}-SUP` : ""),
                 }));
               }}
               placeholder="Select part…"
               searchPlaceholder="Search parts by SKU or name…"
-              options={props.parts.map((p) => ({
-                value: p.id,
-                label: `${p.ipn} — ${p.name}`,
-              }))}
             />
           </FormField>
         )}

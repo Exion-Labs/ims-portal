@@ -26,7 +26,9 @@ import {
   TabsList,
   TabsTrigger,
   toast,
+  useDebouncedValue,
 } from "@ims/ui";
+import type { PageResponse } from "@ims/api-client";
 import { Shield } from "lucide-react";
 
 const PLATFORM_API_BASE = "/platform/api/platform/v1";
@@ -76,10 +78,21 @@ export default function PlatformConsolePage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<"tenants" | "plans" | "outbox" | "audit">("tenants");
-  const [tenants, setTenants] = useState<TenantSummary[]>([]);
+  const [tenantsPage, setTenantsPage] = useState<PageResponse<TenantSummary> | null>(null);
+  const [tenantQuery, setTenantQuery] = useState("");
+  const debouncedTenantQuery = useDebouncedValue(tenantQuery, 250);
+  const [tenantPageIndex, setTenantPageIndex] = useState(0);
+  const [tenantPageSize, setTenantPageSize] = useState(25);
+
   const [plans, setPlans] = useState<PlanView[]>([]);
-  const [outbox, setOutbox] = useState<OutboxItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<PlatformAuditItem[]>([]);
+
+  const [outboxPage, setOutboxPage] = useState<PageResponse<OutboxItem> | null>(null);
+  const [outboxPageIndex, setOutboxPageIndex] = useState(0);
+  const [outboxPageSize, setOutboxPageSize] = useState(25);
+
+  const [auditPage, setAuditPage] = useState<PageResponse<PlatformAuditItem> | null>(null);
+  const [auditPageIndex, setAuditPageIndex] = useState(0);
+  const [auditPageSize, setAuditPageSize] = useState(25);
   const [message, setMessage] = useState<string | null>(null);
 
   const [showRegisterModal, setShowRegisterModal] = useState(false);
@@ -95,31 +108,73 @@ export default function PlatformConsolePage() {
     adminPassword: "",
   });
 
-  const loadAll = useCallback(async () => {
+  const loadTenants = useCallback(async () => {
     try {
-      const [tRes, pRes, oRes, aRes] = await Promise.all([
-        fetch(`${PLATFORM_API_BASE}/tenants`),
-        fetch(`${PLATFORM_API_BASE}/plans`),
-        fetch(`${PLATFORM_API_BASE}/outbox`),
-        fetch(`${PLATFORM_API_BASE}/audit-logs`),
-      ]);
-      if (tRes.status === 401) {
+      const params = new URLSearchParams({
+        page: String(tenantPageIndex),
+        size: String(tenantPageSize),
+      });
+      if (debouncedTenantQuery.trim()) params.set("q", debouncedTenantQuery.trim());
+      const res = await fetch(`${PLATFORM_API_BASE}/tenants?${params.toString()}`);
+      if (res.status === 401) {
         setAuthed(false);
         return;
       }
       setAuthed(true);
-      setTenants(await tRes.json());
-      setPlans(await pRes.json());
-      setOutbox(await oRes.json());
-      setAuditLogs(await aRes.json());
+      if (res.ok) setTenantsPage(await res.json());
     } catch {
       // ignore initial check error
     }
+  }, [tenantPageIndex, tenantPageSize, debouncedTenantQuery]);
+
+  const loadPlans = useCallback(async () => {
+    try {
+      const res = await fetch(`${PLATFORM_API_BASE}/plans`);
+      if (res.ok) setPlans(await res.json());
+    } catch {
+      // ignore
+    }
   }, []);
 
+  const loadOutbox = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${PLATFORM_API_BASE}/outbox?page=${outboxPageIndex}&size=${outboxPageSize}`
+      );
+      if (res.ok) setOutboxPage(await res.json());
+    } catch {
+      // ignore
+    }
+  }, [outboxPageIndex, outboxPageSize]);
+
+  const loadAudit = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${PLATFORM_API_BASE}/audit-logs?page=${auditPageIndex}&size=${auditPageSize}`
+      );
+      if (res.ok) setAuditPage(await res.json());
+    } catch {
+      // ignore
+    }
+  }, [auditPageIndex, auditPageSize]);
+
+  const loadAll = useCallback(async () => {
+    if (tab === "tenants") await loadTenants();
+    else if (tab === "plans") await loadPlans();
+    else if (tab === "outbox") await loadOutbox();
+    else if (tab === "audit") await loadAudit();
+  }, [tab, loadTenants, loadPlans, loadOutbox, loadAudit]);
+
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    loadTenants();
+  }, [loadTenants]);
+
+  useEffect(() => {
+    if (!authed) return;
+    if (tab === "plans") loadPlans();
+    else if (tab === "outbox") loadOutbox();
+    else if (tab === "audit") loadAudit();
+  }, [authed, tab, loadPlans, loadOutbox, loadAudit]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -421,9 +476,23 @@ export default function PlatformConsolePage() {
           <div className="space-y-4">
             <DataTable
               columns={tenantColumns}
-              data={tenants}
+              data={tenantsPage?.content ?? []}
               emptyTitle="No registered tenants"
               emptyDescription="Provision your first tenant organization to get started."
+              searchValue={tenantQuery}
+              onSearchChange={(val) => {
+                setTenantQuery(val);
+                setTenantPageIndex(0);
+              }}
+              searchPlaceholder="Search tenants by name or slug…"
+              pageIndex={tenantPageIndex}
+              pageSize={tenantPageSize}
+              onPageSizeChange={(next) => {
+                setTenantPageSize(next);
+                setTenantPageIndex(0);
+              }}
+              totalCount={tenantsPage?.totalElements}
+              onPageChange={setTenantPageIndex}
               rightActions={
                 <Button
                   type="button"
@@ -510,75 +579,153 @@ export default function PlatformConsolePage() {
         )}
 
         {tab === "outbox" && (
-          <Card className="divide-y divide-border overflow-hidden p-0">
-            {outbox.length === 0 ? (
-              <div className="p-4">
-                <EmptyState
-                  title="No outbox events"
-                  description="No pending or failed outbox events."
-                />
-              </div>
-            ) : (
-              outbox.map((ev) => (
-                <div key={ev.id} className="flex items-center justify-between p-4 text-xs">
+          <DataTable
+            columns={[
+              {
+                accessorKey: "eventType",
+                header: "Event",
+                cell: ({ row }) => (
                   <div>
-                    <div className="font-mono font-semibold">
-                      {ev.eventType} ({ev.status})
+                    <div className="font-mono text-xs font-semibold">
+                      {row.original.eventType} ({row.original.status})
                     </div>
-                    <div className="text-muted-foreground">
-                      Attempts: {ev.attempts} {ev.lastError ? `· ${ev.lastError}` : ""}
+                    <div className="text-xs text-muted-foreground">
+                      Attempts: {row.original.attempts}
+                      {row.original.lastError ? ` · ${row.original.lastError}` : ""}
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    size="xs"
-                    onClick={async () => {
-                      try {
-                        const res = await fetch(`${PLATFORM_API_BASE}/outbox/${ev.id}/retry`, {
-                          method: "POST",
-                        });
-                        if (!res.ok) {
+                ),
+              },
+              {
+                id: "actions",
+                header: "",
+                enableSorting: false,
+                cell: ({ row }) => (
+                  <div className="text-right">
+                    <Button
+                      type="button"
+                      size="xs"
+                      onClick={async () => {
+                        try {
+                          const res = await fetch(`${PLATFORM_API_BASE}/outbox/${row.original.id}/retry`, {
+                            method: "POST",
+                          });
+                          if (!res.ok) {
+                            toast.error("Failed to retry outbox event");
+                            return;
+                          }
+                          toast.success("Outbox retry queued", { description: row.original.eventType });
+                          await loadOutbox();
+                        } catch {
                           toast.error("Failed to retry outbox event");
-                          return;
                         }
-                        toast.success("Outbox retry queued", { description: ev.eventType });
-                        await loadAll();
-                      } catch {
-                        toast.error("Failed to retry outbox event");
-                      }
-                    }}
-                  >
-                    Retry
-                  </Button>
+                      }}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+            data={outboxPage?.content ?? []}
+            emptyTitle="No outbox events"
+            emptyDescription="No pending or failed outbox events."
+            pageIndex={outboxPageIndex}
+            pageSize={outboxPageSize}
+            onPageSizeChange={(next) => {
+              setOutboxPageSize(next);
+              setOutboxPageIndex(0);
+            }}
+            totalCount={outboxPage?.totalElements}
+            onPageChange={setOutboxPageIndex}
+            renderMobileCard={(ev) => (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-mono font-semibold">
+                    {ev.eventType} ({ev.status})
+                  </div>
+                  <div className="text-muted-foreground">
+                    Attempts: {ev.attempts} {ev.lastError ? `· ${ev.lastError}` : ""}
+                  </div>
                 </div>
-              ))
+                <Button
+                  type="button"
+                  size="xs"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(`${PLATFORM_API_BASE}/outbox/${ev.id}/retry`, {
+                        method: "POST",
+                      });
+                      if (!res.ok) {
+                        toast.error("Failed to retry outbox event");
+                        return;
+                      }
+                      toast.success("Outbox retry queued", { description: ev.eventType });
+                      await loadOutbox();
+                    } catch {
+                      toast.error("Failed to retry outbox event");
+                    }
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
             )}
-          </Card>
+          />
         )}
 
         {tab === "audit" && (
-          <Card className="divide-y divide-border overflow-hidden p-0">
-            {auditLogs.length === 0 ? (
-              <div className="p-4">
-                <EmptyState
-                  title="No platform audit logs"
-                  description="Operator actions will appear here."
-                />
-              </div>
-            ) : (
-              auditLogs.map((log) => (
-                <div key={log.id} className="flex items-center justify-between p-3 text-xs">
-                  <div>
-                    <span className="font-mono font-semibold text-primary">{log.action}</span>{" "}
-                    <span className="text-muted-foreground">by {log.actorEmail}</span>
-                  </div>
-                  <span className="font-mono text-muted-foreground">
-                    {new Date(log.occurredAt).toLocaleString()}
+          <DataTable
+            columns={[
+              {
+                accessorKey: "action",
+                header: "Action",
+                cell: ({ row }) => (
+                  <span className="font-mono text-xs font-semibold text-primary">
+                    {row.original.action}
                   </span>
+                ),
+              },
+              {
+                accessorKey: "actorEmail",
+                header: "Actor",
+                cell: ({ row }) => (
+                  <span className="text-xs text-muted-foreground">{row.original.actorEmail}</span>
+                ),
+              },
+              {
+                accessorKey: "occurredAt",
+                header: "Timestamp",
+                cell: ({ row }) => (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {new Date(row.original.occurredAt).toLocaleString()}
+                  </span>
+                ),
+              },
+            ]}
+            data={auditPage?.content ?? []}
+            emptyTitle="No platform audit logs"
+            emptyDescription="Operator actions will appear here."
+            pageIndex={auditPageIndex}
+            pageSize={auditPageSize}
+            onPageSizeChange={(next) => {
+              setAuditPageSize(next);
+              setAuditPageIndex(0);
+            }}
+            totalCount={auditPage?.totalElements}
+            onPageChange={setAuditPageIndex}
+            renderMobileCard={(log) => (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-mono font-semibold text-primary">{log.action}</div>
+                  <div className="truncate text-muted-foreground">by {log.actorEmail}</div>
                 </div>
-              ))
+                <span className="shrink-0 font-mono text-muted-foreground">
+                  {new Date(log.occurredAt).toLocaleString()}
+                </span>
+              </div>
             )}
-          </Card>
+          />
         )}
       </div>
 

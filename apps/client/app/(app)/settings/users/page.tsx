@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
+  PageResponse,
   RoleView,
   UserWithRolesView,
 } from "@ims/api-client";
@@ -23,6 +24,7 @@ import {
   StatusBadge,
   toast,
   toastApiError,
+  useDebouncedValue,
 } from "@ims/ui";
 import { CopySecretBanner } from "@/components/copy-secret-banner";
 import { UserPlus } from "lucide-react";
@@ -33,10 +35,20 @@ export default function UsersSettingsPage() {
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [lastInviteToken, setLastInviteToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(searchQuery, 250);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
 
-  const { data: users, isLoading, refetch } = useQuery({
-    queryKey: ["settings-users"],
-    queryFn: () => apiFetch<UserWithRolesView[]>("/api/v1/settings/users"),
+  const { data: usersPage, isLoading, refetch } = useQuery({
+    queryKey: ["settings-users", debouncedQuery, pageIndex, pageSize],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      params.set("page", String(pageIndex));
+      params.set("size", String(pageSize));
+      if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
+      return apiFetch<PageResponse<UserWithRolesView>>(`/api/v1/settings/users?${params.toString()}`);
+    },
   });
 
   const { data: roles } = useQuery({
@@ -184,9 +196,23 @@ export default function UsersSettingsPage() {
 
       <DataTable
         columns={columns}
-        data={users ?? []}
+        data={usersPage?.content ?? []}
         isLoading={isLoading}
         emptyTitle="No users found"
+        searchValue={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPageIndex(0);
+        }}
+        searchPlaceholder="Search users by name or email…"
+        pageIndex={pageIndex}
+        pageSize={pageSize}
+        onPageSizeChange={(next) => {
+          setPageSize(next);
+          setPageIndex(0);
+        }}
+        totalCount={usersPage?.totalElements}
+        onPageChange={setPageIndex}
         renderMobileCard={(u) => (
           <div className="space-y-2">
             <div className="flex items-start justify-between gap-2">

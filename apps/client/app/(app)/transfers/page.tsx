@@ -1,21 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
-  CompanyView,
-  LocationView,
   PageResponse,
   ReturnOrderView,
-  StockItemView,
   TransferOrderView,
 } from "@ims/api-client";
 import {
   Alert,
   AlertDescription,
+  AsyncCombobox,
   Button,
-  Combobox,
   DataTable,
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +35,14 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import {
+  fetchCompanyOptions,
+  fetchLocationOptions,
+  fetchStockItemOptions,
+  resolveCompanyOption,
+  resolveLocationOption,
+  resolveStockItemOption,
+} from "@/lib/async-pickers";
 import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -49,14 +54,18 @@ export default function TransfersAndReturnsPage() {
   const returnsEnabled = hasFeature("RETURNS");
   const [tab, setTab] = useState<"transfers" | "returns">("transfers");
 
-  const [transfers, setTransfers] = useState<TransferOrderView[]>([]);
-  const [returns, setReturns] = useState<ReturnOrderView[]>([]);
-  const [locations, setLocations] = useState<LocationView[]>([]);
-  const [customers, setCustomers] = useState<CompanyView[]>([]);
-  const [stockItems, setStockItems] = useState<StockItemView[]>([]);
+  const [transfersPage, setTransfersPage] = useState<PageResponse<TransferOrderView> | null>(null);
+  const [returnsPage, setReturnsPage] = useState<PageResponse<ReturnOrderView> | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
+  const fetchShippedStock = useMemo(() => fetchStockItemOptions({ shippedOnly: true }), []);
 
   // Create Transfer modal
   const [showCreateTransfer, setShowCreateTransfer] = useState(false);
@@ -67,6 +76,15 @@ export default function TransfersAndReturnsPage() {
     quantity: "1",
     description: "",
   });
+  const fetchTransferableStock = useMemo(
+    () =>
+      fetchStockItemOptions({
+        locationId: trfForm.sourceLocationId || undefined,
+        inWarehouseOnly: true,
+        building: false,
+      }),
+    [trfForm.sourceLocationId]
+  );
 
   // Create Return modal
   const [showCreateReturn, setShowCreateReturn] = useState(false);
@@ -94,28 +112,32 @@ export default function TransfersAndReturnsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [trfs, rmas, locs, comps, stocks] = await Promise.all([
-        transfersEnabled
-          ? apiFetch<PageResponse<TransferOrderView>>("/api/v1/transfer-orders?size=50").then((r) => r.content)
-          : Promise.resolve([]),
-        returnsEnabled
-          ? apiFetch<PageResponse<ReturnOrderView>>("/api/v1/return-orders?size=50").then((r) => r.content)
-          : Promise.resolve([]),
-        apiFetch<LocationView[]>("/api/v1/stock-locations"),
-        apiFetch<PageResponse<CompanyView>>("/api/v1/companies?customer=true&size=200").then((r) => r.content),
-        apiFetch<PageResponse<StockItemView>>("/api/v1/stock-items?size=100").then((r) => r.content),
-      ]);
-      setTransfers(trfs);
-      setReturns(rmas);
-      setLocations(locs);
-      setCustomers(comps);
-      setStockItems(stocks);
+      const params = new URLSearchParams({
+        page: String(pageIndex),
+        size: String(pageSize),
+      });
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
+
+      if (tab === "transfers" && transfersEnabled) {
+        const res = await apiFetch<PageResponse<TransferOrderView>>(
+          `/api/v1/transfer-orders?${params.toString()}`
+        );
+        setTransfersPage(res);
+      } else if (returnsEnabled) {
+        const res = await apiFetch<PageResponse<ReturnOrderView>>(
+          `/api/v1/return-orders?${params.toString()}`
+        );
+        setReturnsPage(res);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load transfers and returns");
     } finally {
       setLoading(false);
     }
-  }, [entitlementsLoading, transfersEnabled, returnsEnabled]);
+  }, [entitlementsLoading, transfersEnabled, returnsEnabled, tab, pageIndex, pageSize, sorting, searchQuery]);
 
   useEffect(() => {
     loadData();
@@ -362,19 +384,34 @@ export default function TransfersAndReturnsPage() {
             </DropdownMenuContent>
           </DropdownMenu>
         }
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPageIndex(0);
+        }}
+        searchPlaceholder={
+          tab === "transfers" ? "Search transfer reference or description…" : "Search RMA reference…"
+        }
         filters={
-          <Tabs value={tab} onValueChange={(v) => setTab(v as "transfers" | "returns")}>
+          <Tabs
+            value={tab}
+            onValueChange={(v) => {
+              setTab(v as "transfers" | "returns");
+              setPageIndex(0);
+              setSorting([]);
+            }}
+          >
             <TabsList>
               {transfersEnabled && (
                 <TabsTrigger value="transfers">
                   <ArrowLeftRight className="h-3.5 w-3.5" />
-                  <span>Transfer Orders ({transfers.length})</span>
+                  <span>Transfer Orders ({transfersPage?.totalElements ?? 0})</span>
                 </TabsTrigger>
               )}
               {returnsEnabled && (
                 <TabsTrigger value="returns">
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Return Orders ({returns.length})</span>
+                  <span>Return Orders ({returnsPage?.totalElements ?? 0})</span>
                 </TabsTrigger>
               )}
             </TabsList>
@@ -416,9 +453,22 @@ export default function TransfersAndReturnsPage() {
       ) : tab === "transfers" ? (
         <DataTable
           columns={transferColumns}
-          data={transfers}
+          data={transfersPage?.content ?? []}
           emptyTitle="No transfer orders"
           emptyDescription="Create a transfer order to move stock between bins."
+          pageIndex={pageIndex}
+          pageSize={pageSize}
+          onPageSizeChange={(next) => {
+            setPageSize(next);
+            setPageIndex(0);
+          }}
+          totalCount={transfersPage?.totalElements}
+          onPageChange={setPageIndex}
+          sorting={sorting}
+          onSortingChange={(next) => {
+            setSorting(next);
+            setPageIndex(0);
+          }}
           renderMobileCard={(trf) => (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -471,9 +521,22 @@ export default function TransfersAndReturnsPage() {
       ) : (
         <DataTable
           columns={returnColumns}
-          data={returns}
+          data={returnsPage?.content ?? []}
           emptyTitle="No return orders"
           emptyDescription="Create an RMA to process customer returns."
+          pageIndex={pageIndex}
+          pageSize={pageSize}
+          onPageSizeChange={(next) => {
+            setPageSize(next);
+            setPageIndex(0);
+          }}
+          totalCount={returnsPage?.totalElements}
+          onPageChange={setPageIndex}
+          sorting={sorting}
+          onSortingChange={(next) => {
+            setSorting(next);
+            setPageIndex(0);
+          }}
           renderMobileCard={(rma) => (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -525,37 +588,40 @@ export default function TransfersAndReturnsPage() {
         onSubmit={handleCreateTransfer}
       >
         <FormField label="Source Location" required>
-          <Combobox
+          <AsyncCombobox
+            title="Select Source Location"
             value={trfForm.sourceLocationId}
-            onValueChange={(val) => setTrfForm({ ...trfForm, sourceLocationId: val })}
+            fetchOptions={fetchLocationOptions}
+            resolveSelected={resolveLocationOption}
+            onValueChange={(val) =>
+              setTrfForm({ ...trfForm, sourceLocationId: val, stockItemId: "" })
+            }
             placeholder="Select source…"
             searchPlaceholder="Search locations…"
-            options={locations.map((l) => ({ value: l.id, label: l.path }))}
           />
         </FormField>
         <FormField label="Destination Location" required>
-          <Combobox
+          <AsyncCombobox
+            title="Select Destination Location"
             value={trfForm.destinationLocationId}
+            fetchOptions={fetchLocationOptions}
+            resolveSelected={resolveLocationOption}
             onValueChange={(val) =>
               setTrfForm({ ...trfForm, destinationLocationId: val })
             }
             placeholder="Select destination…"
             searchPlaceholder="Search locations…"
-            options={locations.map((l) => ({ value: l.id, label: l.path }))}
           />
         </FormField>
         <FormField label="Stock Item" required>
-          <Combobox
+          <AsyncCombobox
+            title="Select Stock Item"
             value={trfForm.stockItemId}
+            fetchOptions={fetchTransferableStock}
+            resolveSelected={resolveStockItemOption}
             onValueChange={(val) => setTrfForm({ ...trfForm, stockItemId: val })}
             placeholder="Select stock item…"
             searchPlaceholder="Search stock items…"
-            options={stockItems
-              .filter((s) => !s.building && Number(s.quantity) > 0)
-              .map((s) => ({
-                value: s.id,
-                label: `${s.partName} (${s.locationPathString ?? "Unassigned"}) · Qty: ${s.quantity}`,
-              }))}
           />
         </FormField>
         <FormField label="Quantity" required>
@@ -588,26 +654,25 @@ export default function TransfersAndReturnsPage() {
         onSubmit={handleCreateReturn}
       >
         <FormField label="Customer" required>
-          <Combobox
+          <AsyncCombobox
+            title="Select Customer"
             value={rmaForm.customerId}
+            fetchOptions={fetchCustomers}
+            resolveSelected={resolveCompanyOption}
             onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
             placeholder="Select customer…"
             searchPlaceholder="Search customers…"
-            options={customers.map((c) => ({ value: c.id, label: c.name }))}
           />
         </FormField>
         <FormField label="Shipped Stock Item" required>
-          <Combobox
+          <AsyncCombobox
+            title="Select Shipped Stock Item"
             value={rmaForm.stockItemId}
+            fetchOptions={fetchShippedStock}
+            resolveSelected={resolveStockItemOption}
             onValueChange={(val) => setRmaForm({ ...rmaForm, stockItemId: val })}
             placeholder="Select shipped stock item…"
-            searchPlaceholder="Search stock items…"
-            options={stockItems
-              .filter((s) => s.customerId != null)
-              .map((s) => ({
-                value: s.id,
-                label: `${s.partName} ${s.serialNumber ? `SN:${s.serialNumber}` : `Qty:${s.quantity}`}`,
-              }))}
+            searchPlaceholder="Search shipped items…"
           />
         </FormField>
         <FormField label="Description">
@@ -656,15 +721,14 @@ export default function TransfersAndReturnsPage() {
           </Select>
         </FormField>
         <FormField label="Receiving / Quarantine Location">
-          <Combobox
+          <AsyncCombobox
+            title="Select Location"
             value={receiveLocId}
+            fetchOptions={fetchLocationOptions}
+            resolveSelected={resolveLocationOption}
             onValueChange={setReceiveLocId}
-            placeholder="Select location…"
+            placeholder="Default location"
             searchPlaceholder="Search locations…"
-            options={[
-              { value: "", label: "Default location" },
-              ...locations.map((l) => ({ value: l.id, label: l.path })),
-            ]}
           />
         </FormField>
       </FormModal>

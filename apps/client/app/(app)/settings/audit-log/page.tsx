@@ -9,11 +9,15 @@ import { DataTable, Select, SelectContent, SelectItem, SelectTrigger, SelectValu
 export default function AuditLogSettingsPage() {
   const [actionFilter, setActionFilter] = useState("");
   const [entityFilter, setEntityFilter] = useState("");
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["settings-audit", actionFilter, entityFilter],
+    queryKey: ["settings-audit", actionFilter, entityFilter, pageIndex, pageSize],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.set("page", String(pageIndex));
+      params.set("size", String(pageSize));
       if (actionFilter) params.set("action", actionFilter);
       if (entityFilter) params.set("entityType", entityFilter);
       return apiFetch<PageResponse<AuditEventView>>(
@@ -134,6 +138,14 @@ export default function AuditLogSettingsPage() {
       isLoading={isLoading}
       emptyTitle="No audit events match your filter"
       onExportCsv={handleExportCsv}
+      pageIndex={pageIndex}
+      pageSize={pageSize}
+      onPageSizeChange={(next) => {
+        setPageSize(next);
+        setPageIndex(0);
+      }}
+      totalCount={data?.totalElements}
+      onPageChange={setPageIndex}
       renderMobileCard={(ev) => {
         const a = ev.action;
         const tone =
@@ -189,7 +201,10 @@ export default function AuditLogSettingsPage() {
         <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
           <Select
             value={actionFilter || "__all__"}
-            onValueChange={(val) => setActionFilter(val === "__all__" ? "" : val)}
+            onValueChange={(val) => {
+              setActionFilter(val === "__all__" ? "" : val);
+              setPageIndex(0);
+            }}
           >
             <SelectTrigger className="w-full text-base sm:w-[155px] sm:text-[12px]">
               <SelectValue placeholder="All Actions" />
@@ -211,13 +226,24 @@ export default function AuditLogSettingsPage() {
 
           <Select
             value={entityFilter || "__all__"}
-            onValueChange={(val) => setEntityFilter(val === "__all__" ? "" : val)}
+            onValueChange={(val) => {
+              setEntityFilter(val === "__all__" ? "" : val);
+              setPageIndex(0);
+            }}
           >
             <SelectTrigger className="w-full text-base sm:w-[165px] sm:text-[12px]">
               <SelectValue placeholder="All Entities" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">All Entities</SelectItem>
+              <SelectItem value="Part">Part</SelectItem>
+              <SelectItem value="StockItem">StockItem</SelectItem>
+              <SelectItem value="Company">Company</SelectItem>
+              <SelectItem value="PurchaseOrder">PurchaseOrder</SelectItem>
+              <SelectItem value="SalesOrder">SalesOrder</SelectItem>
+              <SelectItem value="BuildOrder">BuildOrder</SelectItem>
+              <SelectItem value="TransferOrder">TransferOrder</SelectItem>
+              <SelectItem value="ReturnOrder">ReturnOrder</SelectItem>
               <SelectItem value="Tenant">Tenant</SelectItem>
               <SelectItem value="UserAccount">UserAccount</SelectItem>
               <SelectItem value="Role">Role</SelectItem>

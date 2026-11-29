@@ -3,18 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   BuildOrderView,
-  LocationView,
   PageResponse,
-  PartView,
 } from "@ims/api-client";
 import {
+  AsyncCombobox,
   Button,
   Checkbox,
-  Combobox,
   DataTable,
   ErrorState,
   FormField,
@@ -29,6 +27,12 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import {
+  fetchLocationOptions,
+  fetchPartOptions,
+  resolveLocationOption,
+  resolvePartOption,
+} from "@/lib/async-pickers";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -38,14 +42,16 @@ export default function ManufacturingPage() {
   const { hasPermission } = useEntitlements();
 
   const [buildPage, setBuildPage] = useState<PageResponse<BuildOrderView> | null>(null);
-  const [assemblyParts, setAssemblyParts] = useState<PartView[]>([]);
-  const [locations, setLocations] = useState<LocationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const fetchAssemblyParts = useMemo(() => fetchPartOptions({ assembly: true }), []);
 
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({
@@ -66,24 +72,23 @@ export default function ManufacturingPage() {
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (statusFilter) params.set("status", statusFilter);
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
-      const [builds, parts, locs] = await Promise.all([
-        apiFetch<PageResponse<BuildOrderView>>(`/api/v1/builds?${params.toString()}`),
-        apiFetch<PageResponse<PartView>>("/api/v1/parts?assembly=true&size=200"),
-        apiFetch<LocationView[]>("/api/v1/stock-locations"),
-      ]);
+      const builds = await apiFetch<PageResponse<BuildOrderView>>(
+        `/api/v1/builds?${params.toString()}`
+      );
       setBuildPage(builds);
-      setAssemblyParts(parts.content);
-      setLocations(locs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load build orders");
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, searchQuery, statusFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter]);
 
   useEffect(() => {
     loadData();
@@ -247,9 +252,18 @@ export default function ManufacturingPage() {
               ) : undefined
             }
             pageIndex={pageIndex}
-            pageSize={25}
+            pageSize={pageSize}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPageIndex(0);
+            }}
             totalCount={buildPage?.totalElements ?? items.length}
             onPageChange={setPageIndex}
+            sorting={sorting}
+            onSortingChange={(next) => {
+              setSorting(next);
+              setPageIndex(0);
+            }}
             renderMobileCard={(b) => (
               <Link href={`/manufacturing/${b.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -286,15 +300,14 @@ export default function ManufacturingPage() {
           onSubmit={handleCreateBuild}
         >
           <FormField label="Assembly Part" required>
-            <Combobox
+            <AsyncCombobox
+              title="Select Assembly Part"
               value={form.partId}
+              fetchOptions={fetchAssemblyParts}
+              resolveSelected={resolvePartOption}
               onValueChange={(val) => setForm({ ...form, partId: val })}
               placeholder="Select assembly part…"
               searchPlaceholder="Search assemblies…"
-              options={assemblyParts.map((p) => ({
-                value: p.id,
-                label: `${p.ipn ? `${p.ipn} — ` : ""}${p.name}`,
-              }))}
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -325,27 +338,25 @@ export default function ManufacturingPage() {
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Source Location">
-              <Combobox
+              <AsyncCombobox
+                title="Select Source Location"
                 value={form.sourceLocationId}
+                fetchOptions={fetchLocationOptions}
+                resolveSelected={resolveLocationOption}
                 onValueChange={(val) => setForm({ ...form, sourceLocationId: val })}
                 placeholder="Any location"
                 searchPlaceholder="Search locations…"
-                options={[
-                  { value: "", label: "Any location" },
-                  ...locations.map((l) => ({ value: l.id, label: l.path })),
-                ]}
               />
             </FormField>
             <FormField label="Destination Location">
-              <Combobox
+              <AsyncCombobox
+                title="Select Destination Location"
                 value={form.destinationLocationId}
+                fetchOptions={fetchLocationOptions}
+                resolveSelected={resolveLocationOption}
                 onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
                 placeholder="Select destination…"
                 searchPlaceholder="Search locations…"
-                options={[
-                  { value: "", label: "Unassigned" },
-                  ...locations.map((l) => ({ value: l.id, label: l.path })),
-                ]}
               />
             </FormField>
           </div>

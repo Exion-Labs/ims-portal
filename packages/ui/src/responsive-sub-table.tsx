@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Button } from "./components/ui/button";
 import { EmptyState } from "./primitives";
 import {
   Table,
@@ -10,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "./components/ui/table";
-import { cn } from "./utils";
+import { cn, useIsMobileBreakpoint } from "./utils";
 
 export interface SubTableColumn<T> {
   key: string;
@@ -31,6 +33,13 @@ export function ResponsiveSubTable<T>({
   emptyTitle = "No records yet",
   emptyDescription = "",
   className,
+  pageIndex,
+  pageSize = 20,
+  totalCount,
+  onPageChange,
+  hasMore,
+  onLoadMore,
+  isLoadingMore = false,
 }: {
   data: T[];
   getRowKey: (row: T) => string;
@@ -39,7 +48,16 @@ export function ResponsiveSubTable<T>({
   emptyTitle?: string;
   emptyDescription?: string;
   className?: string;
+  pageIndex?: number;
+  pageSize?: number;
+  totalCount?: number;
+  onPageChange?: (pageIndex: number) => void;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  isLoadingMore?: boolean;
 }) {
+  const isMobile = useIsMobileBreakpoint(767);
+
   if (data.length === 0) {
     return (
       <div className={cn("p-2", className)}>
@@ -48,49 +66,108 @@ export function ResponsiveSubTable<T>({
     );
   }
 
+  const hasPagination =
+    onPageChange !== undefined && pageIndex !== undefined && totalCount !== undefined;
+  const totalPages =
+    totalCount !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
+
   return (
     <div className={className}>
-      <div className="divide-y divide-border rounded-[8px] border border-border md:hidden">
-        {data.map((row) => (
-          <div key={getRowKey(row)} className="p-3.5 text-[13px]">
-            {renderMobileCard(row)}
-          </div>
-        ))}
-      </div>
-
-      <div className="hidden overflow-x-auto rounded-[8px] border border-border md:block">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {columns.map((col) => (
-                <TableHead
-                  key={col.key}
-                  className={col.align === "right" ? "text-right" : undefined}
-                >
-                  {col.header}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.map((row) => (
-              <TableRow key={getRowKey(row)}>
+      {isMobile ? (
+        <div className="divide-y divide-border rounded-[8px] border border-border">
+          {data.map((row) => (
+            <div key={getRowKey(row)} className="p-3.5 text-[13px]">
+              {renderMobileCard(row)}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-[8px] border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
                 {columns.map((col) => (
-                  <TableCell
+                  <TableHead
                     key={col.key}
-                    className={cn(
-                      col.align === "right" && "text-right",
-                      col.cellClassName
-                    )}
+                    className={col.align === "right" ? "text-right" : undefined}
                   >
-                    {col.cell(row)}
-                  </TableCell>
+                    {col.header}
+                  </TableHead>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+            </TableHeader>
+            <TableBody>
+              {data.map((row) => (
+                <TableRow key={getRowKey(row)}>
+                  {columns.map((col) => (
+                    <TableCell
+                      key={col.key}
+                      className={cn(
+                        col.align === "right" && "text-right",
+                        col.cellClassName
+                      )}
+                    >
+                      {col.cell(row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {hasPagination && pageIndex !== undefined && totalCount !== undefined && totalCount > pageSize && (
+        <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+          <div>
+            Showing{" "}
+            <span className="font-mono font-medium text-foreground">
+              {pageIndex * pageSize + 1}–{Math.min((pageIndex + 1) * pageSize, totalCount)}
+            </span>{" "}
+            of <span className="font-mono font-medium text-foreground">{totalCount}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-9 px-2.5 sm:h-7 sm:px-2"
+              disabled={pageIndex <= 0}
+              onClick={() => onPageChange(pageIndex - 1)}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <span className="font-mono text-foreground">
+              {pageIndex + 1} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-9 px-2.5 sm:h-7 sm:px-2"
+              disabled={(pageIndex + 1) * pageSize >= totalCount}
+              onClick={() => onPageChange(pageIndex + 1)}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {hasMore && onLoadMore && (
+        <div className="mt-2.5 flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isLoadingMore}
+            onClick={onLoadMore}
+          >
+            {isLoadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+            <span>{isLoadingMore ? "Loading…" : "Load more"}</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

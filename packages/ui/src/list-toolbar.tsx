@@ -24,6 +24,7 @@ export interface ListToolbarProps {
   searchQuery?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
+  debounceMs?: number;
   filters?: React.ReactNode;
   menuItems?: ListToolbarMenuItem[];
   secondaryAction?: React.ReactNode;
@@ -66,6 +67,7 @@ export function ListToolbar({
   searchQuery,
   onSearchChange,
   searchPlaceholder = "Search…",
+  debounceMs = 250,
   filters,
   menuItems = [],
   secondaryAction,
@@ -74,6 +76,27 @@ export function ListToolbar({
   hideActionsOnMobile = false,
   showMobileFab = hideActionsOnMobile,
 }: ListToolbarProps) {
+  const [localQuery, setLocalQuery] = React.useState(searchQuery ?? "");
+  const onSearchChangeRef = React.useRef(onSearchChange);
+  onSearchChangeRef.current = onSearchChange;
+
+  React.useEffect(() => {
+    setLocalQuery(searchQuery ?? "");
+  }, [searchQuery]);
+
+  React.useEffect(() => {
+    if (!onSearchChangeRef.current) return;
+    if (localQuery === (searchQuery ?? "")) return;
+    if (debounceMs <= 0) {
+      onSearchChangeRef.current(localQuery);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      onSearchChangeRef.current?.(localQuery);
+    }, debounceMs);
+    return () => window.clearTimeout(timer);
+  }, [localQuery, searchQuery, debounceMs]);
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-border bg-card p-3">
@@ -85,8 +108,8 @@ export function ListToolbar({
             <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-muted-foreground sm:top-2.5" />
             <Input
               type="text"
-              value={searchQuery ?? ""}
-              onChange={(e) => onSearchChange(e.target.value)}
+              value={localQuery}
+              onChange={(e) => setLocalQuery(e.target.value)}
               placeholder={searchPlaceholder}
               className="bg-background pl-9 focus-visible:bg-card"
             />

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   CategoryView,
@@ -71,6 +71,8 @@ function PartsCatalogPageContent() {
   >("all");
 
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedParts, setSelectedParts] = useState<PartView[]>([]);
   const [showImporter, setShowImporter] = useState(false);
 
@@ -117,7 +119,7 @@ function PartsCatalogPageContent() {
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (selectedCategoryId) {
         params.set("categoryId", selectedCategoryId);
@@ -126,6 +128,10 @@ function PartsCatalogPageContent() {
       if (quickFilter === "salable") params.set("salable", "true");
       if (quickFilter === "purchaseable") params.set("purchaseable", "true");
       if (quickFilter === "trackable") params.set("trackable", "true");
+      if (quickFilter === "low_stock") params.set("lowStock", "true");
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
       const res = await apiFetch<PageResponse<PartView>>(`/api/v1/parts?${params.toString()}`);
       setPartsPage(res);
@@ -148,7 +154,7 @@ function PartsCatalogPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, searchQuery, selectedCategoryId, includeSubcategories, quickFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, selectedCategoryId, includeSubcategories, quickFilter]);
 
   useEffect(() => {
     loadMetadata();
@@ -172,15 +178,7 @@ function PartsCatalogPageContent() {
     }).length;
   }, [partsPage, stockSummaries]);
 
-  const displayedParts = useMemo(() => {
-    const items = partsPage?.content ?? [];
-    if (quickFilter !== "low_stock") return items;
-    return items.filter((p) => {
-      const inStock = Number(stockSummaries[p.id]?.inStock ?? 0);
-      const minStock = Number(p.minimumStock ?? 0);
-      return inStock <= 0 || (minStock > 0 && inStock < minStock);
-    });
-  }, [partsPage, quickFilter, stockSummaries]);
+  const displayedParts = partsPage?.content ?? [];
 
   async function handleCreatePart(e: React.FormEvent) {
     e.preventDefault();
@@ -604,11 +602,18 @@ function PartsCatalogPageContent() {
               enableRowSelection
               onSelectedRowsChange={setSelectedParts}
               pageIndex={pageIndex}
-              pageSize={25}
-              totalCount={
-                quickFilter === "low_stock" ? displayedParts.length : partsPage?.totalElements
-              }
+              pageSize={pageSize}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPageIndex(0);
+              }}
+              totalCount={partsPage?.totalElements}
               onPageChange={setPageIndex}
+              sorting={sorting}
+              onSortingChange={(next) => {
+                setSorting(next);
+                setPageIndex(0);
+              }}
               renderMobileCard={(p) => {
                 const summary = stockSummaries[p.id];
                 const inStock = Number(summary?.inStock ?? 0);

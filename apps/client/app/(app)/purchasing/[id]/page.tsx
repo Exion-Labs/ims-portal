@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -8,11 +8,11 @@ import {
   LocationView,
   PurchaseOrderLineView,
   PurchaseOrderView,
-  SupplierPartView,
 } from "@ims/api-client";
 import {
   Alert,
   AlertDescription,
+  AsyncCombobox,
   Button,
   Card,
   Combobox,
@@ -34,6 +34,7 @@ import {
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
+import { fetchSupplierPartOptions } from "@/lib/async-pickers";
 import {
   ArrowLeft,
   FileText,
@@ -52,7 +53,6 @@ export default function PurchaseOrderDetailPage() {
   const { hasPermission } = useEntitlements();
 
   const [po, setPo] = useState<PurchaseOrderView | null>(null);
-  const [supplierParts, setSupplierParts] = useState<SupplierPartView[]>([]);
   const [locations, setLocations] = useState<LocationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,27 +76,27 @@ export default function PurchaseOrderDetailPage() {
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [removeLineTarget, setRemoveLineTarget] = useState<PurchaseOrderLineView | null>(null);
 
+  const fetchSupplierParts = useMemo(
+    () => (po?.supplierId ? fetchSupplierPartOptions(po.supplierId) : null),
+    [po?.supplierId]
+  );
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const order = await apiFetch<PurchaseOrderView>(`/api/v1/purchase-orders/${poId}`);
-      setPo(order);
-      const [sps, locs] = await Promise.all([
-        apiFetch<SupplierPartView[]>(`/api/v1/companies/${order.supplierId}/supplier-parts`),
+      const [order, locs] = await Promise.all([
+        apiFetch<PurchaseOrderView>(`/api/v1/purchase-orders/${poId}`),
         apiFetch<LocationView[]>("/api/v1/stock-locations"),
       ]);
-      setSupplierParts(sps);
+      setPo(order);
       setLocations(locs);
-      if (sps.length > 0 && !selectedSpId) {
-        setSelectedSpId(sps[0].id);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load purchase order");
     } finally {
       setLoading(false);
     }
-  }, [poId, selectedSpId]);
+  }, [poId]);
 
   useEffect(() => {
     loadAll();
@@ -321,16 +321,16 @@ export default function PurchaseOrderDetailPage() {
               className="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-border bg-background p-3"
             >
               <div className="w-full min-w-0 sm:min-w-[260px] sm:flex-1">
-                <Combobox
-                  value={selectedSpId}
-                  onValueChange={setSelectedSpId}
-                  placeholder="Select supplier SKU…"
-                  searchPlaceholder="Search supplier SKUs…"
-                  options={supplierParts.map((sp) => ({
-                    value: sp.id,
-                    label: `${sp.sku} — ${sp.partIpn} (${sp.partName}) · 1 pack = ${sp.packQuantity} ${sp.partUnit}`,
-                  }))}
-                />
+                {fetchSupplierParts && (
+                  <AsyncCombobox
+                    title="Select Supplier SKU"
+                    value={selectedSpId}
+                    fetchOptions={fetchSupplierParts}
+                    onValueChange={setSelectedSpId}
+                    placeholder="Select supplier SKU…"
+                    searchPlaceholder="Search supplier SKUs…"
+                  />
+                )}
               </div>
 
               <Input

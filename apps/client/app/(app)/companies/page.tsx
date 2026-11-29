@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   CompanyView,
@@ -63,6 +63,8 @@ export default function CompaniesPage() {
   const [filterManufacturer, setFilterManufacturer] = useState<boolean | null>(null);
   const [filterCustomer, setFilterCustomer] = useState<boolean | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   const [showImporter, setShowImporter] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -87,30 +89,42 @@ export default function CompaniesPage() {
   const [rateValue, setRateValue] = useState("0.92");
   const [rateError, setRateError] = useState<string | null>(null);
 
+  const loadRates = useCallback(async () => {
+    try {
+      const ratesRes = await apiFetch<ExchangeRateView[]>("/api/v1/currencies/rates");
+      setRates(ratesRes);
+    } catch {
+      // ignore rates fetch error
+    }
+  }, []);
+
   const loadCompanies = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (filterSupplier !== null) params.set("supplier", String(filterSupplier));
       if (filterManufacturer !== null) params.set("manufacturer", String(filterManufacturer));
       if (filterCustomer !== null) params.set("customer", String(filterCustomer));
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
-      const [res, ratesRes] = await Promise.all([
-        apiFetch<PageResponse<CompanyView>>(`/api/v1/companies?${params.toString()}`),
-        apiFetch<ExchangeRateView[]>("/api/v1/currencies/rates"),
-      ]);
+      const res = await apiFetch<PageResponse<CompanyView>>(`/api/v1/companies?${params.toString()}`);
       setCompaniesPage(res);
-      setRates(ratesRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load companies");
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, searchQuery, filterSupplier, filterManufacturer, filterCustomer]);
+  }, [pageIndex, pageSize, sorting, searchQuery, filterSupplier, filterManufacturer, filterCustomer]);
+
+  useEffect(() => {
+    loadRates();
+  }, [loadRates]);
 
   useEffect(() => {
     loadCompanies();
@@ -364,9 +378,18 @@ export default function CompaniesPage() {
             ) : undefined
           }
           pageIndex={pageIndex}
-          pageSize={25}
+          pageSize={pageSize}
+          onPageSizeChange={(next) => {
+            setPageSize(next);
+            setPageIndex(0);
+          }}
           totalCount={companiesPage?.totalElements}
           onPageChange={setPageIndex}
+          sorting={sorting}
+          onSortingChange={(next) => {
+            setSorting(next);
+            setPageIndex(0);
+          }}
           renderMobileCard={(c) => (
             <Link href={`/companies/${c.id}`} className="block space-y-2">
               <div className="flex items-start justify-between gap-2">

@@ -88,9 +88,9 @@ export default function BuildOrderDetailPage() {
       setCompleteLocationId(b.destinationLocationId ?? "");
 
       const stockRes = await apiFetch<PageResponse<StockItemView>>(
-        `/api/v1/stock-items?partId=${b.partId}&size=100`
+        `/api/v1/stock-items?partId=${b.partId}&building=true&size=100`
       );
-      setInProductionOutputs(stockRes.content.filter((s) => s.building));
+      setInProductionOutputs(stockRes.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load build order");
     } finally {
@@ -124,19 +124,11 @@ export default function BuildOrderDetailPage() {
     }
   }
 
-  async function openAllocateModal(line: BuildLineView) {
+  function openAllocateModal(line: BuildLineView) {
     setAllocLine(line);
     setAllocStockId("");
     const remaining = Math.max(0, Number(line.quantity) - Number(line.allocated));
     setAllocQty(String(remaining > 0 ? remaining : line.quantity));
-    try {
-      const res = await apiFetch<PageResponse<StockItemView>>(
-        `/api/v1/stock-items?partId=${line.subPartId}&status=OK&size=100`
-      );
-      setAvailableStock(res.content.filter((s) => !s.building && Number(s.quantity) > 0));
-    } catch {
-      setAvailableStock([]);
-    }
   }
 
   async function handleManualAllocate(e: React.FormEvent) {
@@ -455,7 +447,7 @@ export default function BuildOrderDetailPage() {
           open={Boolean(allocLine)}
           onOpenChange={(open) => !open && setAllocLine(null)}
           title={`Allocate Stock: ${allocLine?.subPartName ?? ""}`}
-          availableStock={availableStock}
+          partId={allocLine?.subPartId}
           stockItemId={allocStockId}
           onStockItemChange={setAllocStockId}
           quantity={allocQty}

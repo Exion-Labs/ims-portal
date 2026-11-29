@@ -3,11 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
-import { apiFetch, CompanyView, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { apiFetch, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
 import {
+  AsyncCombobox,
   Button,
-  Combobox,
   DataTable,
   ErrorState,
   FormField,
@@ -25,6 +25,11 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import {
+  fetchCompanyOptions,
+  fetchSalesOrderOptions,
+  resolveCompanyOption,
+} from "@/lib/async-pickers";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
@@ -41,13 +46,16 @@ function SalesOrdersPageContent() {
   );
   const [soPage, setSoPage] = useState<PageResponse<SalesOrderView> | null>(null);
   const [rmaPage, setRmaPage] = useState<PageResponse<ReturnOrderView> | null>(null);
-  const [customers, setCustomers] = useState<CompanyView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
 
   const [showCreate, setShowCreate] = useState(false);
   const [showCreateRma, setShowCreateRma] = useState(false);
@@ -59,6 +67,10 @@ function SalesOrdersPageContent() {
     notes: "",
   });
   const [rmaError, setRmaError] = useState<string | null>(null);
+  const fetchCustomerSalesOrders = useMemo(
+    () => fetchSalesOrderOptions(rmaForm.customerId || undefined),
+    [rmaForm.customerId]
+  );
   const [form, setForm] = useState({
     customerId: "",
     customerReference: "",
@@ -75,26 +87,30 @@ function SalesOrdersPageContent() {
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (statusFilter) params.set("status", statusFilter);
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
-      const [orders, custs, returns] = await Promise.all([
-        apiFetch<PageResponse<SalesOrderView>>(`/api/v1/sales-orders?${params.toString()}`),
-        apiFetch<PageResponse<CompanyView>>("/api/v1/companies?customer=true&size=200"),
-        hasFeature("RETURNS")
-          ? apiFetch<PageResponse<ReturnOrderView>>(`/api/v1/return-orders?${params.toString()}`).catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      setSoPage(orders);
-      setCustomers(custs.content);
-      setRmaPage(returns);
+      if (activeTab === "returns" && hasFeature("RETURNS")) {
+        const returns = await apiFetch<PageResponse<ReturnOrderView>>(
+          `/api/v1/return-orders?${params.toString()}`
+        );
+        setRmaPage(returns);
+      } else {
+        const orders = await apiFetch<PageResponse<SalesOrderView>>(
+          `/api/v1/sales-orders?${params.toString()}`
+        );
+        setSoPage(orders);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load sales orders");
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, searchQuery, statusFilter, hasFeature]);
+  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter, hasFeature]);
 
   useEffect(() => {
     loadData();
@@ -238,7 +254,12 @@ function SalesOrdersPageContent() {
         {hasFeature("RETURNS") && (
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "orders" | "returns")}
+            onValueChange={(v) => {
+              setActiveTab(v as "orders" | "returns");
+              setPageIndex(0);
+              setStatusFilter("");
+              setSorting([]);
+            }}
           >
             <TabsList>
               <TabsTrigger value="orders">
@@ -318,9 +339,18 @@ function SalesOrdersPageContent() {
               ) : undefined
             }
             pageIndex={pageIndex}
-            pageSize={25}
+            pageSize={pageSize}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPageIndex(0);
+            }}
             totalCount={rmaPage?.totalElements ?? rmaItems.length}
             onPageChange={setPageIndex}
+            sorting={sorting}
+            onSortingChange={(next) => {
+              setSorting(next);
+              setPageIndex(0);
+            }}
             renderMobileCard={(rma) => (
               <Link href={`/sales/returns/${rma.id}`} className="block space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
@@ -354,9 +384,18 @@ function SalesOrdersPageContent() {
               ) : undefined
             }
             pageIndex={pageIndex}
-            pageSize={25}
+            pageSize={pageSize}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPageIndex(0);
+            }}
             totalCount={soPage?.totalElements ?? items.length}
             onPageChange={setPageIndex}
+            sorting={sorting}
+            onSortingChange={(next) => {
+              setSorting(next);
+              setPageIndex(0);
+            }}
             renderMobileCard={(so) => (
               <Link href={`/sales/${so.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -392,12 +431,14 @@ function SalesOrdersPageContent() {
           onSubmit={handleCreate}
         >
           <FormField label="Customer" required>
-            <Combobox
+            <AsyncCombobox
+              title="Select Customer"
               value={form.customerId}
+              fetchOptions={fetchCustomers}
+              resolveSelected={resolveCompanyOption}
               onValueChange={(val) => setForm({ ...form, customerId: val })}
               placeholder="Select customer…"
               searchPlaceholder="Search customers…"
-              options={customers.map((c) => ({ value: c.id, label: c.name }))}
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -439,24 +480,24 @@ function SalesOrdersPageContent() {
           onSubmit={handleCreateRma}
         >
           <FormField label="Customer" required>
-            <Combobox
+            <AsyncCombobox
+              title="Select Customer"
               value={rmaForm.customerId}
-              onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
+              fetchOptions={fetchCustomers}
+              resolveSelected={resolveCompanyOption}
+              onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val, salesOrderId: "" })}
               placeholder="Select customer…"
               searchPlaceholder="Search customers…"
-              options={customers.map((c) => ({ value: c.id, label: c.name }))}
             />
           </FormField>
           <FormField label="Original Sales Order (Optional)">
-            <Combobox
+            <AsyncCombobox
+              title="Select Sales Order"
               value={rmaForm.salesOrderId}
+              fetchOptions={fetchCustomerSalesOrders}
               onValueChange={(val) => setRmaForm({ ...rmaForm, salesOrderId: val })}
               placeholder="Optional sales order…"
               searchPlaceholder="Search sales orders…"
-              options={[
-                { value: "", label: "None" },
-                ...items.map((o) => ({ value: o.id, label: `${o.reference} — ${o.customerName}` })),
-              ]}
             />
           </FormField>
           <FormField label="Description">

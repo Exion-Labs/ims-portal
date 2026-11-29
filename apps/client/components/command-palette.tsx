@@ -86,7 +86,7 @@ export function CommandPalette({
   }
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Quick Jump">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Quick Jump" shouldFilter={false}>
       <CommandInput
         value={query}
         onValueChange={setQuery}

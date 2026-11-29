@@ -7,6 +7,7 @@ import {
   apiFetch,
   ApiTokenView,
   CreatedApiTokenResponse,
+  PageResponse,
 } from "@ims/api-client";
 import {
   Button,
@@ -26,10 +27,15 @@ export default function ApiTokensSettingsPage() {
   const [name, setName] = useState("");
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<ApiTokenView | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
 
-  const { data: tokens, isLoading, refetch } = useQuery({
-    queryKey: ["settings-api-tokens"],
-    queryFn: () => apiFetch<ApiTokenView[]>("/api/v1/settings/api-tokens"),
+  const { data: tokensPage, isLoading, refetch } = useQuery({
+    queryKey: ["settings-api-tokens", pageIndex, pageSize],
+    queryFn: () =>
+      apiFetch<PageResponse<ApiTokenView>>(
+        `/api/v1/settings/api-tokens?page=${pageIndex}&size=${pageSize}`
+      ),
   });
 
   async function handleCreate(e: React.FormEvent) {
@@ -151,9 +157,17 @@ export default function ApiTokensSettingsPage() {
 
         <DataTable
           columns={columns}
-          data={tokens ?? []}
+          data={tokensPage?.content ?? []}
           isLoading={isLoading}
           emptyTitle="No API tokens generated"
+          pageIndex={pageIndex}
+          pageSize={pageSize}
+          onPageSizeChange={(next) => {
+            setPageSize(next);
+            setPageIndex(0);
+          }}
+          totalCount={tokensPage?.totalElements}
+          onPageChange={setPageIndex}
           renderMobileCard={(t) => (
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 space-y-1">

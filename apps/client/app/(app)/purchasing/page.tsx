@@ -3,17 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
-  CompanyView,
-  LocationView,
   PageResponse,
   PurchaseOrderView,
 } from "@ims/api-client";
 import {
+  AsyncCombobox,
   Button,
-  Combobox,
   DataTable,
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +30,12 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import {
+  fetchCompanyOptions,
+  fetchLocationOptions,
+  resolveCompanyOption,
+  resolveLocationOption,
+} from "@/lib/async-pickers";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
@@ -43,14 +47,14 @@ export default function PurchaseOrdersPage() {
   const { me, hasPermission } = useEntitlements();
 
   const [poPage, setPoPage] = useState<PageResponse<PurchaseOrderView> | null>(null);
-  const [suppliers, setSuppliers] = useState<CompanyView[]>([]);
-  const [locations, setLocations] = useState<LocationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({
@@ -64,30 +68,31 @@ export default function PurchaseOrdersPage() {
   });
   const [formError, setFormError] = useState<string | null>(null);
 
+  const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (statusFilter) params.set("status", statusFilter);
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
-      const [orders, sups, locs] = await Promise.all([
-        apiFetch<PageResponse<PurchaseOrderView>>(`/api/v1/purchase-orders?${params.toString()}`),
-        apiFetch<PageResponse<CompanyView>>("/api/v1/companies?supplier=true&size=200"),
-        apiFetch<LocationView[]>("/api/v1/stock-locations"),
-      ]);
+      const orders = await apiFetch<PageResponse<PurchaseOrderView>>(
+        `/api/v1/purchase-orders?${params.toString()}`
+      );
       setPoPage(orders);
-      setSuppliers(sups.content);
-      setLocations(locs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load purchase orders");
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, searchQuery, statusFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter]);
 
   useEffect(() => {
     loadData();
@@ -97,8 +102,8 @@ export default function PurchaseOrdersPage() {
     setFormError(null);
     setForm((prev) => ({
       ...prev,
-      supplierId: suppliers[0]?.id ?? "",
-      currency: suppliers[0]?.defaultCurrency ?? me?.baseCurrency ?? "USD",
+      supplierId: "",
+      currency: me?.baseCurrency ?? "USD",
     }));
     setShowCreate(true);
   }
@@ -312,9 +317,18 @@ export default function PurchaseOrdersPage() {
               ) : undefined
             }
             pageIndex={pageIndex}
-            pageSize={25}
+            pageSize={pageSize}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPageIndex(0);
+            }}
             totalCount={poPage?.totalElements}
             onPageChange={setPageIndex}
+            sorting={sorting}
+            onSortingChange={(next) => {
+              setSorting(next);
+              setPageIndex(0);
+            }}
             renderMobileCard={(po) => (
               <Link href={`/purchasing/${po.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -349,22 +363,25 @@ export default function PurchaseOrdersPage() {
           onSubmit={handleCreatePo}
         >
           <FormField label="Supplier" required>
-            <Combobox
+            <AsyncCombobox
+              title="Select Supplier"
               value={form.supplierId}
+              fetchOptions={fetchSuppliers}
+              resolveSelected={resolveCompanyOption}
               onValueChange={(val) => {
-                const sup = suppliers.find((s) => s.id === val);
-                setForm({
-                  ...form,
-                  supplierId: val,
-                  currency: sup?.defaultCurrency ?? form.currency,
-                });
+                setForm({ ...form, supplierId: val });
+                if (val) {
+                  apiFetch<{ defaultCurrency?: string }>(`/api/v1/companies/${val}`)
+                    .then((c) => {
+                      if (c.defaultCurrency) {
+                        setForm((prev) => ({ ...prev, currency: c.defaultCurrency! }));
+                      }
+                    })
+                    .catch(() => {});
+                }
               }}
               placeholder="Select supplier…"
               searchPlaceholder="Search suppliers…"
-              options={suppliers.map((s) => ({
-                value: s.id,
-                label: `${s.name} (${s.defaultCurrency})`,
-              }))}
             />
           </FormField>
 
@@ -376,17 +393,14 @@ export default function PurchaseOrdersPage() {
               />
             </FormField>
             <FormField label="Default Receiving Bin">
-              <Combobox
+              <AsyncCombobox
+                title="Select Receiving Bin"
                 value={form.destinationLocationId}
+                fetchOptions={fetchLocationOptions}
+                resolveSelected={resolveLocationOption}
                 onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
                 placeholder="Select bin at receive time"
                 searchPlaceholder="Search bins…"
-                options={[
-                  { value: "", label: "Select bin at receive time" },
-                  ...locations
-                    .filter((l) => !l.structural)
-                    .map((l) => ({ value: l.id, label: l.pathString })),
-                ]}
               />
             </FormField>
           </div>

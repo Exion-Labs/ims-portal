@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
-import { ArrowRightLeft, ChevronDown, Edit3, FolderPlus, Trash2 } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { ArrowRightLeft, ChevronDown, ChevronRight, Edit3, FolderPlus, Search, Trash2 } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
 import { Checkbox } from "./components/ui/checkbox";
+import { Input } from "./components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,7 +90,49 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
   mobileTriggerIcon: React.ReactNode;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [treeFilter, setTreeFilter] = useState("");
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const selectedNode = nodes.find((n) => n.id === selectedId) ?? null;
+
+  const hasChildrenMap = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    for (let i = 0; i < nodes.length - 1; i++) {
+      if (nodes[i + 1].depth > nodes[i].depth) {
+        map[nodes[i].id] = true;
+      }
+    }
+    return map;
+  }, [nodes]);
+
+  const visibleNodes = useMemo(() => {
+    const q = treeFilter.trim().toLowerCase();
+    if (q) {
+      return nodes.filter(
+        (n) =>
+          n.name.toLowerCase().includes(q) ||
+          n.pathString.toLowerCase().includes(q)
+      );
+    }
+    const result: T[] = [];
+    let skipDepth: number | null = null;
+    for (const node of nodes) {
+      if (skipDepth !== null) {
+        if (node.depth > skipDepth) {
+          continue;
+        }
+        skipDepth = null;
+      }
+      result.push(node);
+      if (collapsedIds[node.id]) {
+        skipDepth = node.depth;
+      }
+    }
+    return result;
+  }, [nodes, treeFilter, collapsedIds]);
+
+  function toggleCollapse(id: string) {
+    setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
 
   function renderTreeBody(onSelectDone?: () => void) {
     return (
@@ -124,6 +167,19 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
           <span>{includeSubtreeLabel}</span>
         </label>
 
+        {nodes.length > 8 && (
+          <div className="relative mt-2.5">
+            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              type="search"
+              value={treeFilter}
+              onChange={(e) => setTreeFilter(e.target.value)}
+              placeholder={`Filter ${title.toLowerCase()}…`}
+              className="h-8 bg-background pl-8 text-[12px]"
+            />
+          </div>
+        )}
+
         <div className="mt-3 max-h-[50dvh] space-y-0.5 overflow-y-auto lg:max-h-[500px]">
           <button
             type="button"
@@ -145,9 +201,11 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
             <span className="font-mono text-[11px] text-muted-foreground">{allCount}</span>
           </button>
 
-          {nodes.map((node) => {
+          {visibleNodes.map((node) => {
             const active = selectedId === node.id;
-            const depthPadding = DEPTH_PADDING[Math.min(node.depth, 6)];
+            const depthPadding = treeFilter.trim() ? "pl-0" : DEPTH_PADDING[Math.min(node.depth, 6)];
+            const hasChildren = Boolean(hasChildrenMap[node.id]) && !treeFilter.trim();
+            const isCollapsed = Boolean(collapsedIds[node.id]);
             return (
               <div
                 key={node.id}
@@ -156,6 +214,22 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
                   depthPadding
                 )}
               >
+                {hasChildren ? (
+                  <button
+                    type="button"
+                    aria-label={isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`}
+                    onClick={() => toggleCollapse(node.id)}
+                    className="flex h-6 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                ) : (
+                  <span className="w-5 shrink-0" />
+                )}
                 <button
                   type="button"
                   onClick={() => {

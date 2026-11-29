@@ -3,12 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   LocationView,
   PageResponse,
-  PartView,
   ScanResolutionResult,
   StockItemTestResultView,
   StockItemView,
@@ -17,6 +16,7 @@ import {
 import {
   Alert,
   AlertDescription,
+  AsyncCombobox,
   BulkActionBar,
   Button,
   Checkbox,
@@ -59,6 +59,7 @@ import { useEditMode } from "@/lib/edit-mode";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import {
   Boxes,
   CheckCircle2,
@@ -94,10 +95,11 @@ function StockAndLocationsPageContent() {
   const { editMode } = useEditMode();
 
   const [locations, setLocations] = useState<LocationView[]>([]);
-  const [parts, setParts] = useState<PartView[]>([]);
   const [stockPage, setStockPage] = useState<PageResponse<StockItemView> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const fetchParts = useMemo(() => fetchPartOptions(), []);
 
   // Filters
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);
@@ -105,6 +107,8 @@ function StockAndLocationsPageContent() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedItems, setSelectedItems] = useState<StockItemView[]>([]);
   const [showImporter, setShowImporter] = useState(false);
 
@@ -152,6 +156,10 @@ function StockAndLocationsPageContent() {
 
   // Inspect Sheet (Tracking History & Test Results)
   const [trackingList, setTrackingList] = useState<StockTrackingView[]>([]);
+  const [trackingPage, setTrackingPage] = useState(0);
+  const [trackingHasMore, setTrackingHasMore] = useState(false);
+  const [trackingTotal, setTrackingTotal] = useState(0);
+  const [loadingMoreTracking, setLoadingMoreTracking] = useState(false);
   const [testResults, setTestResults] = useState<StockItemTestResultView[]>([]);
   const [newTestName, setNewTestName] = useState("");
   const [newTestPassed, setNewTestPassed] = useState(true);
@@ -165,12 +173,8 @@ function StockAndLocationsPageContent() {
 
   const loadMetadata = useCallback(async () => {
     try {
-      const [locs, partsRes] = await Promise.all([
-        apiFetch<LocationView[]>("/api/v1/stock-locations"),
-        apiFetch<PageResponse<PartView>>("/api/v1/parts?size=200"),
-      ]);
+      const locs = await apiFetch<LocationView[]>("/api/v1/stock-locations");
       setLocations(locs);
-      setParts(partsRes.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load warehouse locations");
     }
@@ -182,7 +186,7 @@ function StockAndLocationsPageContent() {
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
       params.set("inWarehouseOnly", "true");
       if (selectedLocationId) {
         params.set("locationId", selectedLocationId);
@@ -190,6 +194,9 @@ function StockAndLocationsPageContent() {
       }
       if (statusFilter) params.set("status", statusFilter);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
       const res = await apiFetch<PageResponse<StockItemView>>(
         `/api/v1/stock-items?${params.toString()}`
@@ -200,7 +207,7 @@ function StockAndLocationsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, selectedLocationId, includeSublocations, statusFilter, searchQuery]);
+  }, [pageIndex, pageSize, sorting, selectedLocationId, includeSublocations, statusFilter, searchQuery]);
 
   useEffect(() => {
     loadMetadata();
@@ -217,18 +224,43 @@ function StockAndLocationsPageContent() {
 
   async function openInspectModal(item: StockItemView) {
     setOpModal({ type: "inspect", item });
+    setTrackingPage(0);
     try {
-      const trk = await apiFetch<StockTrackingView[]>(`/api/v1/stock-items/${item.id}/tracking`);
-      setTrackingList(trk);
+      const trk = await apiFetch<PageResponse<StockTrackingView>>(
+        `/api/v1/stock-items/${item.id}/tracking?page=0&size=20`
+      );
+      setTrackingList(trk.content);
+      setTrackingHasMore(trk.number + 1 < trk.totalPages);
+      setTrackingTotal(trk.totalElements);
       if (hasFeature("QUALITY_TESTS")) {
-        const tests = await apiFetch<StockItemTestResultView[]>(
-          `/api/v1/stock-items/${item.id}/test-results`
+        const tests = await apiFetch<PageResponse<StockItemTestResultView>>(
+          `/api/v1/stock-items/${item.id}/test-results?page=0&size=20`
         );
-        setTestResults(tests);
+        setTestResults(tests.content);
       }
     } catch {
       setTrackingList([]);
+      setTrackingHasMore(false);
+      setTrackingTotal(0);
       setTestResults([]);
+    }
+  }
+
+  async function loadMoreTracking() {
+    if (!opModal || opModal.type !== "inspect" || loadingMoreTracking || !trackingHasMore) return;
+    setLoadingMoreTracking(true);
+    try {
+      const nextPage = trackingPage + 1;
+      const trk = await apiFetch<PageResponse<StockTrackingView>>(
+        `/api/v1/stock-items/${opModal.item.id}/tracking?page=${nextPage}&size=20`
+      );
+      setTrackingList((prev) => [...prev, ...trk.content]);
+      setTrackingPage(nextPage);
+      setTrackingHasMore(trk.number + 1 < trk.totalPages);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMoreTracking(false);
     }
   }
 
@@ -950,9 +982,18 @@ function StockAndLocationsPageContent() {
               enableRowSelection
               onSelectedRowsChange={setSelectedItems}
               pageIndex={pageIndex}
-              pageSize={25}
+              pageSize={pageSize}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPageIndex(0);
+              }}
               totalCount={stockPage?.totalElements}
               onPageChange={setPageIndex}
+              sorting={sorting}
+              onSortingChange={(next) => {
+                setSorting(next);
+                setPageIndex(0);
+              }}
               renderMobileCard={(item) => {
                 const st = item.status;
                 const tone =
@@ -1120,17 +1161,16 @@ function StockAndLocationsPageContent() {
         onSubmit={handleCreateStock}
       >
         <FormField label="Part" required>
-          <Combobox
+          <AsyncCombobox
+            title="Select Part"
             value={createStockForm.partId}
+            fetchOptions={fetchParts}
+            resolveSelected={resolvePartOption}
             onValueChange={(val) =>
               setCreateStockForm({ ...createStockForm, partId: val })
             }
             placeholder="Select part…"
             searchPlaceholder="Search parts by SKU or name…"
-            options={parts.map((p) => ({
-              value: p.id,
-              label: `${p.ipn} — ${p.name} (${p.unit}) ${p.trackable ? "[Trackable]" : ""}`,
-            }))}
           />
         </FormField>
 
@@ -1543,7 +1583,7 @@ function StockAndLocationsPageContent() {
               {/* StockItemTracking Timeline */}
               <div className="space-y-2">
                 <h3 className="text-[14px] font-semibold text-foreground">
-                  Immutable Movement Ledger ({trackingList.length})
+                  Immutable Movement Ledger ({trackingTotal})
                 </h3>
                 <div className="divide-y divide-border rounded-[8px] border border-border">
                   {trackingList.map((trk) => {
@@ -1584,6 +1624,18 @@ function StockAndLocationsPageContent() {
                     );
                   })}
                 </div>
+                {trackingHasMore && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    disabled={loadingMoreTracking}
+                    onClick={loadMoreTracking}
+                  >
+                    {loadingMoreTracking ? "Loading…" : "Load more events"}
+                  </Button>
+                )}
               </div>
             </>
           )}

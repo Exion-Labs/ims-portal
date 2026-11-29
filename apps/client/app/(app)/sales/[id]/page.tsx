@@ -1,20 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
-  PageResponse,
-  PartView,
   SalesOrderLineView,
   SalesOrderShipmentView,
   SalesOrderView,
-  StockItemView,
 } from "@ims/api-client";
 import {
   Alert,
   AlertDescription,
+  AsyncCombobox,
   Button,
   Card,
   Combobox,
@@ -46,6 +44,7 @@ import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
+import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, Package, Pencil, Plus, Printer, Send, Trash2, Truck, XCircle } from "lucide-react";
 
 export default function SalesOrderDetailPage() {
@@ -54,7 +53,6 @@ export default function SalesOrderDetailPage() {
   const { me, hasPermission } = useEntitlements();
 
   const [so, setSo] = useState<SalesOrderView | null>(null);
-  const [salableParts, setSalableParts] = useState<PartView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -86,22 +84,19 @@ export default function SalesOrderDetailPage() {
 
   // Allocate stock
   const [allocLine, setAllocLine] = useState<SalesOrderLineView | null>(null);
-  const [availableStock, setAvailableStock] = useState<StockItemView[]>([]);
   const [allocStockId, setAllocStockId] = useState("");
   const [allocShipmentId, setAllocShipmentId] = useState("");
   const [allocQty, setAllocQty] = useState("1");
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
+  const fetchSalableParts = useMemo(() => fetchPartOptions({ salable: true }), []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [order, parts] = await Promise.all([
-        apiFetch<SalesOrderView>(`/api/v1/sales-orders/${soId}`),
-        apiFetch<PageResponse<PartView>>("/api/v1/parts?salable=true&size=200"),
-      ]);
+      const order = await apiFetch<SalesOrderView>(`/api/v1/sales-orders/${soId}`);
       setSo(order);
-      setSalableParts(parts.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load sales order");
     } finally {
@@ -135,24 +130,12 @@ export default function SalesOrderDetailPage() {
     }
   }
 
-  async function openAllocate(line: SalesOrderLineView) {
+  function openAllocate(line: SalesOrderLineView) {
     setAllocLine(line);
     setAllocStockId("");
     setAllocShipmentId(so?.shipments.find((s) => !s.shipped)?.id ?? "");
     const rem = Math.max(1, Number(line.quantity) - Number(line.shipped) - Number(line.allocated));
     setAllocQty(String(rem));
-    try {
-      const res = await apiFetch<PageResponse<StockItemView>>(
-        `/api/v1/stock-items?partId=${line.partId}&status=OK&inWarehouseOnly=true&size=100`
-      );
-      setAvailableStock(
-        res.content.filter(
-          (s) => !s.building && !s.customerId && !s.installedInId && Number(s.quantity) > 0
-        )
-      );
-    } catch {
-      setAvailableStock([]);
-    }
   }
 
   if (loading) return <PageSkeleton variant="detail" />;
@@ -835,25 +818,29 @@ export default function SalesOrderDetailPage() {
             >
               <div className="space-y-1">
                 <Label>Salable Part *</Label>
-                <Combobox
+                <AsyncCombobox
+                  title="Select Salable Part"
                   value={linePartId}
+                  fetchOptions={fetchSalableParts}
+                  resolveSelected={resolvePartOption}
                   onValueChange={(val) => {
                     setLinePartId(val);
-                    const selected = salableParts.find((p) => p.id === val);
-                    const rawPrice = selected?.metadata?.sellingPrice;
-                    if (
-                      (typeof rawPrice === "number" && Number.isFinite(rawPrice)) ||
-                      (typeof rawPrice === "string" && rawPrice.trim() !== "" && Number.isFinite(Number(rawPrice)))
-                    ) {
-                      setLinePrice(String(rawPrice));
+                    if (val) {
+                      apiFetch<{ metadata?: Record<string, unknown> }>(`/api/v1/parts/${val}`)
+                        .then((p) => {
+                          const rawPrice = p?.metadata?.sellingPrice;
+                          if (
+                            (typeof rawPrice === "number" && Number.isFinite(rawPrice)) ||
+                            (typeof rawPrice === "string" && rawPrice.trim() !== "" && Number.isFinite(Number(rawPrice)))
+                          ) {
+                            setLinePrice(String(rawPrice));
+                          }
+                        })
+                        .catch(() => {});
                     }
                   }}
                   placeholder="Select part…"
                   searchPlaceholder="Search salable parts…"
-                  options={salableParts.map((p) => ({
-                    value: p.id,
-                    label: `${p.ipn ? `${p.ipn} — ` : ""}${p.name}`,
-                  }))}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -895,7 +882,7 @@ export default function SalesOrderDetailPage() {
           open={Boolean(allocLine)}
           onOpenChange={(open) => !open && setAllocLine(null)}
           title={`Allocate Stock: ${allocLine?.partName ?? ""}`}
-          availableStock={availableStock}
+          partId={allocLine?.partId}
           stockItemId={allocStockId}
           onStockItemChange={setAllocStockId}
           quantity={allocQty}

@@ -1,17 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
   LocationView,
-  PageResponse,
   ReturnOrderLineView,
   ReturnOrderView,
-  StockItemView,
 } from "@ims/api-client";
 import {
+  AsyncCombobox,
   Button,
   Card,
   Combobox,
@@ -33,6 +32,7 @@ import {
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { fetchStockItemOptions, resolveStockItemOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, Plus, RotateCcw } from "lucide-react";
 
 export default function ReturnOrderDetailPage() {
@@ -42,7 +42,6 @@ export default function ReturnOrderDetailPage() {
 
   const [rma, setRma] = useState<ReturnOrderView | null>(null);
   const [locations, setLocations] = useState<LocationView[]>([]);
-  const [stockItems, setStockItems] = useState<StockItemView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,24 +56,18 @@ export default function ReturnOrderDetailPage() {
   const [receiveOutcome, setReceiveOutcome] = useState("QUARANTINED");
   const [receiveNotes, setReceiveNotes] = useState("");
 
+  const fetchShippedStock = useMemo(() => fetchStockItemOptions({ shippedOnly: true }), []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [order, locs, items] = await Promise.all([
+      const [order, locs] = await Promise.all([
         apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rmaId}`),
         apiFetch<LocationView[]>("/api/v1/stock-locations").catch(() => []),
-        apiFetch<PageResponse<StockItemView>>("/api/v1/stock-items?size=200").catch(() => ({
-          content: [],
-          totalElements: 0,
-          totalPages: 0,
-          number: 0,
-          size: 200,
-        })),
       ]);
       setRma(order);
       setLocations(locs);
-      setStockItems(items.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load return order");
     } finally {
@@ -272,15 +265,14 @@ export default function ReturnOrderDetailPage() {
           }}
         >
           <FormField label="Stock Item" required>
-            <Combobox
+            <AsyncCombobox
+              title="Select Stock Item"
               value={lineStockId}
+              fetchOptions={fetchShippedStock}
+              resolveSelected={resolveStockItemOption}
               onValueChange={setLineStockId}
               placeholder="Select stock item…"
               searchPlaceholder="Search part or serial…"
-              options={stockItems.map((s) => ({
-                value: s.id,
-                label: `${s.partIpn} · ${s.partName}${s.serialNumber ? ` (SN:${s.serialNumber})` : ` (Qty:${s.quantity})`}`,
-              }))}
             />
           </FormField>
           <FormField label="Quantity" required>

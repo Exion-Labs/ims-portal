@@ -23,6 +23,7 @@ import {
 import {
   Alert,
   AlertDescription,
+  AsyncCombobox,
   Button,
   Card,
   Checkbox,
@@ -50,6 +51,7 @@ import { CurrencySelect } from "@/components/currency-select";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
+import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -119,13 +121,25 @@ export default function PartDetailPage() {
   const [attachments, setAttachments] = useState<AttachmentView[]>([]);
   const [stockSummary, setStockSummary] = useState<StockSummaryView | null>(null);
   const [stockItems, setStockItems] = useState<StockItemView[]>([]);
+  const [stockPageIndex, setStockPageIndex] = useState(0);
+  const [stockTotal, setStockTotal] = useState(0);
   const [trackingHistory, setTrackingHistory] = useState<StockTrackingView[]>([]);
+  const [trackingPageIndex, setTrackingPageIndex] = useState(0);
+  const [trackingTotal, setTrackingTotal] = useState(0);
   const [supplierParts, setSupplierParts] = useState<SupplierPartView[]>([]);
-  const [suppliers, setSuppliers] = useState<CompanyView[]>([]);
+  const [spPageIndex, setSpPageIndex] = useState(0);
+  const [spTotal, setSpTotal] = useState(0);
   const [manufacturerParts, setManufacturerParts] = useState<ManufacturerPartView[]>([]);
   const [bomItems, setBomItems] = useState<BomItemView[]>([]);
+  const [bomPageIndex, setBomPageIndex] = useState(0);
+  const [bomTotal, setBomTotal] = useState(0);
   const [whereUsed, setWhereUsed] = useState<BomItemView[]>([]);
-  const [allParts, setAllParts] = useState<PartView[]>([]);
+  const [wuPageIndex, setWuPageIndex] = useState(0);
+  const [wuTotal, setWuTotal] = useState(0);
+  const [varPageIndex, setVarPageIndex] = useState(0);
+  const [varTotal, setVarTotal] = useState(0);
+
+  const fetchBomParts = useMemo(() => fetchPartOptions(), []);
 
   const [bomSubPartId, setBomSubPartId] = useState("");
   const [bomQuantity, setBomQuantity] = useState("1");
@@ -185,114 +199,123 @@ export default function PartDetailPage() {
     null | { type: "param" | "bom" | "note"; id: string; label: string }
   >(null);
 
+  const loadTabData = useCallback(
+    async (tab: DetailTab) => {
+      try {
+        if (tab === "locations") {
+          const [locs, itemsPage] = await Promise.all([
+            locations.length === 0
+              ? apiFetch<LocationView[]>("/api/v1/stock-locations").catch(() => [])
+              : Promise.resolve(locations),
+            apiFetch<PageResponse<StockItemView>>(
+              `/api/v1/stock-items?partId=${partId}&inWarehouseOnly=true&page=${stockPageIndex}&size=20`
+            ),
+          ]);
+          if (locations.length === 0) setLocations(locs);
+          setStockItems(itemsPage.content);
+          setStockTotal(itemsPage.totalElements);
+        } else if (tab === "activity") {
+          const trkPage = await apiFetch<PageResponse<StockTrackingView>>(
+            `/api/v1/parts/${partId}/tracking?page=${trackingPageIndex}&size=20`
+          );
+          setTrackingHistory(trkPage.content);
+          setTrackingTotal(trkPage.totalElements);
+        } else if (tab === "suppliers") {
+          const [spsPage, mpsPage] = await Promise.all([
+            apiFetch<PageResponse<SupplierPartView>>(
+              `/api/v1/parts/${partId}/supplier-parts?page=${spPageIndex}&size=20`
+            ).catch(() => null),
+            apiFetch<PageResponse<ManufacturerPartView>>(
+              `/api/v1/parts/${partId}/manufacturer-parts?page=0&size=20`
+            ).catch(() => null),
+          ]);
+          setSupplierParts(spsPage?.content ?? []);
+          setSpTotal(spsPage?.totalElements ?? 0);
+          setManufacturerParts(mpsPage?.content ?? []);
+        } else if (tab === "specs") {
+          const tpls = await apiFetch<ParameterTemplateView[]>("/api/v1/parameter-templates");
+          setTemplates(tpls);
+        } else if (tab === "kit") {
+          const [bomPage, wuPage] = await Promise.all([
+            apiFetch<PageResponse<BomItemView>>(
+              `/api/v1/parts/${partId}/bom?page=${bomPageIndex}&size=50`
+            ).catch(() => null),
+            apiFetch<PageResponse<BomItemView>>(
+              `/api/v1/parts/${partId}/where-used?page=${wuPageIndex}&size=20`
+            ).catch(() => null),
+          ]);
+          setBomItems(bomPage?.content ?? []);
+          setBomTotal(bomPage?.totalElements ?? 0);
+          setWhereUsed(wuPage?.content ?? []);
+          setWuTotal(wuPage?.totalElements ?? 0);
+        } else if (tab === "variants") {
+          const varsPage = await apiFetch<PageResponse<PartView>>(
+            `/api/v1/parts/${partId}/variants?page=${varPageIndex}&size=20`
+          );
+          setVariants(varsPage.content);
+          setVarTotal(varsPage.totalElements);
+        } else if (tab === "notes") {
+          const [nts, atts] = await Promise.all([
+            apiFetch<NoteView[]>(`/api/v1/notes?entityType=Part&entityId=${partId}`),
+            apiFetch<AttachmentView[]>(`/api/v1/attachments?entityType=Part&entityId=${partId}`),
+          ]);
+          setNotes(nts);
+          setAttachments(atts);
+        }
+      } catch {
+        // non-fatal tab fetch error
+      }
+    },
+    [
+      partId,
+      locations,
+      stockPageIndex,
+      trackingPageIndex,
+      spPageIndex,
+      bomPageIndex,
+      wuPageIndex,
+      varPageIndex,
+    ]
+  );
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [
-        p,
-        cats,
-        locs,
-        tpls,
-        vars,
-        nts,
-        atts,
-        summary,
-        itemsPage,
-        sps,
-        mps,
-        bom,
-        wu,
-        partsPage,
-        suppliersPage,
-      ] = await Promise.all([
+      const [p, cats, summary] = await Promise.all([
         apiFetch<PartView>(`/api/v1/parts/${partId}`),
         apiFetch<CategoryView[]>("/api/v1/part-categories"),
-        apiFetch<LocationView[]>("/api/v1/stock-locations").catch(() => []),
-        apiFetch<ParameterTemplateView[]>("/api/v1/parameter-templates"),
-        apiFetch<PartView[]>(`/api/v1/parts/${partId}/variants`),
-        apiFetch<NoteView[]>(`/api/v1/notes?entityType=Part&entityId=${partId}`),
-        apiFetch<AttachmentView[]>(`/api/v1/attachments?entityType=Part&entityId=${partId}`),
         apiFetch<StockSummaryView>(`/api/v1/parts/${partId}/stock-summary`).catch(() => null),
-        apiFetch<PageResponse<StockItemView>>(`/api/v1/stock-items?partId=${partId}&inWarehouseOnly=true&size=100`).catch(() => ({
-          content: [],
-          totalElements: 0,
-          totalPages: 0,
-          number: 0,
-          size: 100,
-        })),
-        apiFetch<SupplierPartView[]>(`/api/v1/parts/${partId}/supplier-parts`).catch(() => []),
-        apiFetch<ManufacturerPartView[]>(`/api/v1/parts/${partId}/manufacturer-parts`).catch(() => []),
-        apiFetch<BomItemView[]>(`/api/v1/parts/${partId}/bom`).catch(() => []),
-        apiFetch<BomItemView[]>(`/api/v1/parts/${partId}/where-used`).catch(() => []),
-        apiFetch<PageResponse<PartView>>("/api/v1/parts?size=200").catch(() => ({
-          content: [],
-          totalElements: 0,
-          totalPages: 0,
-          number: 0,
-          size: 200,
-        })),
-        apiFetch<PageResponse<CompanyView>>("/api/v1/companies?supplier=true&size=200").catch(() => ({
-          content: [],
-          totalElements: 0,
-          totalPages: 0,
-          number: 0,
-          size: 200,
-        })),
       ]);
 
       setPart(p);
       setCategories(cats);
-      setLocations(locs);
-      setTemplates(tpls);
-      setVariants(vars);
-      setNotes(nts);
-      setAttachments(atts);
       setStockSummary(summary);
-      setStockItems(itemsPage.content);
-      setSupplierParts(sps);
-      setManufacturerParts(mps);
-      setBomItems(bom);
-      setWhereUsed(wu);
-      setAllParts(partsPage.content);
-      setSuppliers(suppliersPage.content);
 
       if (p.variantOfId) {
-        const fromList = partsPage.content.find((item) => item.id === p.variantOfId);
-        if (fromList) {
-          setParentPart(fromList);
-        } else {
-          const fetchedParent = await apiFetch<PartView>(`/api/v1/parts/${p.variantOfId}`).catch(() => null);
-          setParentPart(fetchedParent);
-        }
+        const fetchedParent = await apiFetch<PartView>(`/api/v1/parts/${p.variantOfId}`).catch(() => null);
+        setParentPart(fetchedParent);
       } else {
         setParentPart(null);
       }
-
-      // Load stock movement history across up to 5 recent stock lots for this item
-      if (itemsPage.content.length > 0) {
-        const trackingLists = await Promise.all(
-          itemsPage.content.slice(0, 5).map((item) =>
-            apiFetch<StockTrackingView[]>(`/api/v1/stock-items/${item.id}/tracking`).catch(() => [])
-          )
-        );
-        const merged = trackingLists
-          .flat()
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setTrackingHistory(merged);
-      } else {
-        setTrackingHistory([]);
-      }
+      await loadTabData(activeTab);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load item details");
     } finally {
       setLoading(false);
     }
-  }, [partId]);
+  }, [partId, activeTab, loadTabData]);
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partId]);
+
+  useEffect(() => {
+    if (!part) return;
+    loadTabData(activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, stockPageIndex, trackingPageIndex, spPageIndex, bomPageIndex, wuPageIndex, varPageIndex]);
 
   const costPrice = useMemo(() => readMetaNumber(part?.metadata, "costPrice"), [part]);
   const sellingPrice = useMemo(() => readMetaNumber(part?.metadata, "sellingPrice"), [part]);
@@ -948,6 +971,10 @@ export default function PartDetailPage() {
           <ResponsiveSubTable
             data={stockItems}
             getRowKey={(item) => item.id}
+            pageIndex={stockPageIndex}
+            pageSize={20}
+            totalCount={stockTotal}
+            onPageChange={setStockPageIndex}
             emptyTitle="No stock lots found for this item."
             columns={[
               {
@@ -1135,6 +1162,10 @@ export default function PartDetailPage() {
           <ResponsiveSubTable
             data={trackingHistory}
             getRowKey={(tr) => tr.id}
+            pageIndex={trackingPageIndex}
+            pageSize={20}
+            totalCount={trackingTotal}
+            onPageChange={setTrackingPageIndex}
             emptyTitle="No stock movements yet"
             emptyDescription="Additions, sales, counts, and transfers will appear here automatically."
             columns={[
@@ -1349,11 +1380,14 @@ export default function PartDetailPage() {
             partIpn={part.ipn}
             partUnit={part.unit}
             defaultCurrency={currency || "USD"}
-            suppliers={suppliers}
             supplierParts={supplierParts}
+            pageIndex={spPageIndex}
+            pageSize={20}
+            totalCount={spTotal}
+            onPageChange={setSpPageIndex}
             canCreate={hasPermission("COMPANY:CREATE")}
             canUpdate={hasPermission("COMPANY:UPDATE")}
-            onChanged={loadAll}
+            onChanged={() => loadTabData("suppliers")}
           />
 
           {manufacturerParts.length > 0 && (
@@ -1420,17 +1454,14 @@ export default function PartDetailPage() {
                 )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="sm:col-span-2">
-                    <Combobox
+                    <AsyncCombobox
+                      title="Select Item to Add"
                       value={bomSubPartId}
+                      fetchOptions={fetchBomParts}
+                      resolveSelected={resolvePartOption}
                       onValueChange={setBomSubPartId}
                       placeholder="Select item…"
                       searchPlaceholder="Search parts by SKU or name…"
-                      options={allParts
-                        .filter((ap) => ap.id !== partId)
-                        .map((ap) => ({
-                          value: ap.id,
-                          label: `${ap.ipn ? `${ap.ipn} — ` : ""}${ap.name}`,
-                        }))}
                     />
                   </div>
                   <div className="flex gap-2">

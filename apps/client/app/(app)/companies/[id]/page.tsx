@@ -41,9 +41,8 @@ export default function CompanyDetailPage() {
   const [company, setCompany] = useState<CompanyView | null>(null);
   const [contacts, setContacts] = useState<ContactView[]>([]);
   const [addresses, setAddresses] = useState<AddressView[]>([]);
-  const [supplierParts, setSupplierParts] = useState<SupplierPartView[]>([]);
-  const [manufacturerParts, setManufacturerParts] = useState<ManufacturerPartView[]>([]);
-  const [parts, setParts] = useState<PartView[]>([]);
+  const [supplierPartsPage, setSupplierPartsPage] = useState<PageResponse<SupplierPartView> | null>(null);
+  const [spPageIndex, setSpPageIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,30 +96,29 @@ export default function CompanyDetailPage() {
     label: string;
   } | null>(null);
 
+  const loadSupplierParts = useCallback(async () => {
+    try {
+      const sps = await apiFetch<PageResponse<SupplierPartView>>(
+        `/api/v1/companies/${companyId}/supplier-parts?page=${spPageIndex}&size=20`
+      );
+      setSupplierPartsPage(sps);
+    } catch {
+      // ignore if not supplier
+    }
+  }, [companyId, spPageIndex]);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [c, cts, addrs, sps, mps, partsPage] = await Promise.all([
+      const [c, cts, addrs] = await Promise.all([
         apiFetch<CompanyView>(`/api/v1/companies/${companyId}`),
         apiFetch<ContactView[]>(`/api/v1/companies/${companyId}/contacts`),
         apiFetch<AddressView[]>(`/api/v1/companies/${companyId}/addresses`),
-        apiFetch<SupplierPartView[]>(`/api/v1/companies/${companyId}/supplier-parts`),
-        apiFetch<ManufacturerPartView[]>(`/api/v1/companies/${companyId}/manufacturer-parts`),
-        apiFetch<PageResponse<PartView>>("/api/v1/parts?size=200").catch(() => ({
-          content: [],
-          totalElements: 0,
-          totalPages: 0,
-          number: 0,
-          size: 200,
-        })),
       ]);
       setCompany(c);
       setContacts(cts);
       setAddresses(addrs);
-      setSupplierParts(sps);
-      setManufacturerParts(mps);
-      setParts(partsPage.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load company details");
     } finally {
@@ -131,6 +129,12 @@ export default function CompanyDetailPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (company?.supplier) {
+      loadSupplierParts();
+    }
+  }, [company?.supplier, loadSupplierParts]);
 
   async function handleUpdateCompany(e: React.FormEvent) {
     e.preventDefault();
@@ -497,11 +501,14 @@ export default function CompanyDetailPage() {
           companyId={company.id}
           companyName={company.name}
           defaultCurrency={company.defaultCurrency || "USD"}
-          parts={parts}
-          supplierParts={supplierParts}
+          supplierParts={supplierPartsPage?.content ?? []}
+          pageIndex={spPageIndex}
+          pageSize={20}
+          totalCount={supplierPartsPage?.totalElements}
+          onPageChange={setSpPageIndex}
           canCreate={hasPermission("COMPANY:CREATE")}
           canUpdate={hasPermission("COMPANY:UPDATE")}
-          onChanged={loadAll}
+          onChanged={loadSupplierParts}
         />
       )}
 
