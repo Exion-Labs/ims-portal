@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import {
   apiFetch,
   LocationView,
+  OrderDiscountType,
   PurchaseOrderLineView,
   PurchaseOrderView,
 } from "@ims/api-client";
@@ -31,11 +32,6 @@ import {
   PageSkeleton,
   positiveQtySchema,
   ResponsiveSubTable,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   StatGrid,
   toast,
   toastApiError,
@@ -43,6 +39,7 @@ import {
   z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
 import { fetchSupplierPartOptions } from "@/lib/async-pickers";
 import {
@@ -86,7 +83,7 @@ export default function PurchaseOrderDetailPage() {
 
   // Order-level discount modal state
   const [showOrderDiscountModal, setShowOrderDiscountModal] = useState(false);
-  const [orderDiscountType, setOrderDiscountType] = useState<"NONE" | "PERCENT" | "FIXED">("PERCENT");
+  const [orderDiscountType, setOrderDiscountType] = useState<OrderDiscountType>("PERCENT");
   const [orderDiscountValue, setOrderDiscountValue] = useState("0");
   const [savingOrderDiscount, setSavingOrderDiscount] = useState(false);
 
@@ -840,39 +837,19 @@ export default function PurchaseOrderDetailPage() {
           submitLabel={savingOrderDiscount ? "Saving…" : "Apply Discount"}
           onSubmit={handleOrderDiscountSubmit}
         >
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Discount Type">
-              <Select
-                value={orderDiscountType}
-                onValueChange={(val) => {
-                  const next = val as "NONE" | "PERCENT" | "FIXED";
-                  setOrderDiscountType(next);
-                  if (next === "NONE") setOrderDiscountValue("0");
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="NONE">No Discount</SelectItem>
-                  <SelectItem value="PERCENT">Percentage (%)</SelectItem>
-                  <SelectItem value="FIXED">Fixed ({po.currency})</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label={orderDiscountType === "PERCENT" ? "Percent (%)" : `Amount (${po.currency})`}>
-              <Input
-                type="number"
-                step="any"
-                min="0"
-                max={orderDiscountType === "PERCENT" ? "100" : undefined}
-                disabled={orderDiscountType === "NONE"}
-                value={orderDiscountValue}
-                onChange={(e) => setOrderDiscountValue(e.target.value)}
-                className="font-mono"
-              />
-            </FormField>
-          </div>
+          <OrderDiscountFields
+            discountType={orderDiscountType}
+            discountValue={orderDiscountValue}
+            currency={po.currency}
+            typeLabel="Discount Type"
+            percentValueLabel="Percent (%)"
+            fixedValueLabel={`Amount (${po.currency})`}
+            resetValueOnNone="0"
+            onChange={({ discountType, discountValue }) => {
+              setOrderDiscountType(discountType);
+              setOrderDiscountValue(discountValue);
+            }}
+          />
         </FormModal>
 
         {/* Dialog: Receive Items into Stock */}
