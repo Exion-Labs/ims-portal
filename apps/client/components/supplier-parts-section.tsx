@@ -15,11 +15,19 @@ import {
   CurrencySelect,
   FormField,
   FormModal,
+  getApiFieldErrors,
   Input,
+  isoCurrencySchema,
+  nonNegativeDecimalSchema,
+  optionalNonNegativeDecimalSchema,
+  positiveQtySchema,
   ResponsiveSubTable,
   SubTableColumn,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import {
   fetchCompanyOptions,
@@ -91,6 +99,8 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
     currency: defaultCurrency || "USD",
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
+  const [createdSpId, setCreatedSpId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [priceBreakTarget, setPriceBreakTarget] = useState<SupplierPartView | null>(null);
@@ -100,9 +110,12 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
     currency: defaultCurrency || "USD",
   });
   const [pbError, setPbError] = useState<string | null>(null);
+  const [pbFieldErrors, setPbFieldErrors] = useState<Record<string, string>>({});
   const [savingPb, setSavingPb] = useState(false);
 
   function openAddModal() {
+    setCreatedSpId(null);
+    setFormFieldErrors({});
     if (props.mode === "by-part") {
       setForm({
         targetId: "",
@@ -128,41 +141,63 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
 
   async function handleCreateSupplierPart(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.targetId || !form.sku.trim()) return;
+    const schema = z.object({
+      targetId: z.string().min(1, props.mode === "by-part" ? "Supplier is required" : "Part is required"),
+      sku: trimmedRequired("Vendor SKU", 120),
+      packQuantity: positiveQtySchema("Pack Size"),
+      moq: positiveQtySchema("MOQ"),
+      unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 6 }),
+      currency: isoCurrencySchema,
+    });
+    const parsed = validateWithZod(schema, form);
+    if (!parsed.ok) {
+      setFormFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.firstError);
+      return;
+    }
+
     setFormError(null);
+    setFormFieldErrors({});
     setSaving(true);
     try {
-      const partId = props.mode === "by-part" ? props.partId : form.targetId;
-      const supplierId = props.mode === "by-part" ? form.targetId : props.companyId;
-      const created = await apiFetch<SupplierPartView>("/api/v1/supplier-parts", {
-        method: "POST",
-        body: JSON.stringify({
-          partId,
-          supplierId,
-          sku: form.sku.trim(),
-          packQuantity: Number(form.packQuantity || 1),
-          moq: Number(form.moq || 1),
-          multiple: 1,
-          currency: form.currency.trim() || defaultCurrency || "USD",
-        }),
-      });
-      if (form.unitPrice.trim() !== "") {
-        await apiFetch(`/api/v1/supplier-parts/${created.id}/price-breaks`, {
+      const partId = props.mode === "by-part" ? props.partId : parsed.data.targetId;
+      const supplierId = props.mode === "by-part" ? parsed.data.targetId : props.companyId;
+      let spId = createdSpId;
+      if (!spId) {
+        const created = await apiFetch<SupplierPartView>("/api/v1/supplier-parts", {
           method: "POST",
           body: JSON.stringify({
-            minQuantity: Number(form.moq || 1),
-            unitPrice: Number(form.unitPrice),
-            currency: form.currency.trim() || defaultCurrency || "USD",
+            partId,
+            supplierId,
+            sku: parsed.data.sku,
+            packQuantity: parsed.data.packQuantity,
+            moq: parsed.data.moq,
+            multiple: 1,
+            currency: parsed.data.currency,
+          }),
+        });
+        spId = created.id;
+        setCreatedSpId(spId);
+      }
+      if (parsed.data.unitPrice !== null) {
+        await apiFetch(`/api/v1/supplier-parts/${spId}/price-breaks`, {
+          method: "POST",
+          body: JSON.stringify({
+            minQuantity: parsed.data.moq,
+            unitPrice: parsed.data.unitPrice,
+            currency: parsed.data.currency,
           }),
         });
       }
+      setCreatedSpId(null);
       setShowAddModal(false);
       toast.success(
         props.mode === "by-part" ? "Supplier linked" : "Supplied part linked",
-        { description: created.sku }
+        { description: parsed.data.sku }
       );
       await onChanged();
     } catch (err) {
+      setFormFieldErrors(getApiFieldErrors(err));
       const msg = err instanceof Error ? err.message : "Failed to link supplier SKU";
       setFormError(msg);
       toastApiError(err, "Failed to link supplier SKU");
@@ -432,7 +467,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         }
         error={formError}
         busy={saving}
-        submitDisabled={!form.targetId}
+        submitDisabled={!form.targetId || !form.sku.trim()}
         submitLabel={
           saving ? "Saving…" : props.mode === "by-part" ? "Save Supplier" : "Save Supplied Part"
         }
@@ -472,9 +507,10 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Vendor SKU" required>
+          <FormField label="Vendor SKU" required error={formFieldErrors.sku}>
             <Input
               type="text"
+              maxLength={120}
               required
               value={form.sku}
               onChange={(e) => setForm({ ...form, sku: e.target.value })}

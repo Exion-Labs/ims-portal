@@ -28,9 +28,16 @@ import {
   FilterChipGroup,
   FormField,
   FormModal,
+  getApiFieldErrors,
+  httpUrlSchema,
   ImportWizard,
   Input,
+  isoCurrencySchema,
+  optionalStrictEmailSchema,
+  optionalTrimmed,
+  positiveQtySchema,
   StatusBadge,
+  strictEmailSchema,
   Table,
   TableBody,
   TableCell,
@@ -39,6 +46,9 @@ import {
   TableRow,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
@@ -84,10 +94,13 @@ export default function CompaniesPage() {
     customer: false,
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
+  const [creatingCompany, setCreatingCompany] = useState(false);
 
   const [rateCurrency, setRateCurrency] = useState("EUR");
   const [rateValue, setRateValue] = useState("0.92");
   const [rateError, setRateError] = useState<string | null>(null);
+  const [savingRate, setSavingRate] = useState(false);
 
   const loadRates = useCallback(async () => {
     try {
@@ -132,14 +145,49 @@ export default function CompaniesPage() {
 
   async function handleCreateCompany(e: React.FormEvent) {
     e.preventDefault();
+    const schema = z
+      .object({
+        name: trimmedRequired("Company Name", 200),
+        defaultCurrency: isoCurrencySchema,
+        email: optionalStrictEmailSchema,
+        website: httpUrlSchema({ max: 300 }),
+        supplier: z.boolean(),
+        manufacturer: z.boolean(),
+        customer: z.boolean(),
+      })
+      .refine((d) => d.supplier || d.manufacturer || d.customer, {
+        path: ["_form"],
+        message: "Select at least one company role (Supplier, Manufacturer, or Customer)",
+      });
+    const parsed = validateWithZod(schema, companyForm);
+    if (!parsed.ok) {
+      setFormFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.firstError);
+      return;
+    }
+
     setFormError(null);
+    setFormFieldErrors({});
+    setCreatingCompany(true);
     try {
       await apiFetch<CompanyView>("/api/v1/companies", {
         method: "POST",
-        body: JSON.stringify(companyForm),
+        body: JSON.stringify({
+          name: parsed.data.name,
+          code: null,
+          description: null,
+          website: parsed.data.website,
+          email: parsed.data.email,
+          phone: null,
+          taxId: null,
+          defaultCurrency: parsed.data.defaultCurrency,
+          supplier: parsed.data.supplier,
+          manufacturer: parsed.data.manufacturer,
+          customer: parsed.data.customer,
+        }),
       });
       setShowCreateModal(false);
-      toast.success("Company created", { description: companyForm.name });
+      toast.success("Company created", { description: parsed.data.name });
       setCompanyForm({
         name: "",
         code: "",
@@ -155,24 +203,40 @@ export default function CompaniesPage() {
       });
       await loadCompanies();
     } catch (err) {
+      setFormFieldErrors(getApiFieldErrors(err));
       setFormError(err instanceof Error ? err.message : "Failed to create company");
       toastApiError(err, "Failed to create company");
+    } finally {
+      setCreatingCompany(false);
     }
   }
 
   async function handleSaveRate(e: React.FormEvent) {
     e.preventDefault();
+    const base = me?.baseCurrency ?? "USD";
+    const schema = z
+      .object({
+        targetCurrency: isoCurrencySchema,
+        rate: positiveQtySchema("Exchange Rate", { maxDecimals: 6 }),
+      })
+      .refine((d) => d.targetCurrency !== base, {
+        path: ["targetCurrency"],
+        message: `Target currency must differ from base currency (${base})`,
+      });
+    const parsed = validateWithZod(schema, { targetCurrency: rateCurrency, rate: rateValue });
+    if (!parsed.ok) {
+      setRateError(parsed.firstError);
+      return;
+    }
     setRateError(null);
+    setSavingRate(true);
     try {
       await apiFetch("/api/v1/currencies/rates", {
         method: "POST",
-        body: JSON.stringify({
-          targetCurrency: rateCurrency,
-          rate: Number(rateValue),
-        }),
+        body: JSON.stringify(parsed.data),
       });
       toast.success("Exchange rate updated", {
-        description: `1 USD = ${rateValue} ${rateCurrency}`,
+        description: `1 ${base} = ${parsed.data.rate} ${parsed.data.targetCurrency}`,
       });
       await loadCompanies();
     } catch (err) {
@@ -431,20 +495,30 @@ export default function CompaniesPage() {
         onOpenChange={setShowCreateModal}
         title="New Company"
         error={formError}
-        submitLabel="Create Company"
+        busy={creatingCompany}
+        submitLabel={creatingCompany ? "Creating…" : "Create Company"}
         onSubmit={handleCreateCompany}
       >
         <div className="grid grid-cols-3 gap-3">
-          <FormField label="Company Name" required className="col-span-2">
+          <FormField
+            label="Company Name"
+            required
+            className="col-span-2"
+            error={formFieldErrors.name}
+          >
             <Input
               type="text"
+              maxLength={200}
               required
               value={companyForm.name}
-              onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
+              onChange={(e) => {
+                setCompanyForm({ ...companyForm, name: e.target.value });
+                setFormFieldErrors((p) => ({ ...p, name: "" }));
+              }}
               placeholder="Mouser Electronics"
             />
           </FormField>
-          <FormField label="Currency">
+          <FormField label="Currency" error={formFieldErrors.defaultCurrency}>
             <CurrencySelect
               value={companyForm.defaultCurrency}
               onValueChange={(val) =>
@@ -455,18 +529,27 @@ export default function CompaniesPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Email">
+          <FormField label="Email" error={formFieldErrors.email}>
             <Input
               type="email"
+              maxLength={255}
               value={companyForm.email}
-              onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
+              onChange={(e) => {
+                setCompanyForm({ ...companyForm, email: e.target.value });
+                setFormFieldErrors((p) => ({ ...p, email: "" }));
+              }}
             />
           </FormField>
-          <FormField label="Website">
+          <FormField label="Website" error={formFieldErrors.website}>
             <Input
-              type="text"
+              type="url"
+              maxLength={300}
               value={companyForm.website}
-              onChange={(e) => setCompanyForm({ ...companyForm, website: e.target.value })}
+              onChange={(e) => {
+                setCompanyForm({ ...companyForm, website: e.target.value });
+                setFormFieldErrors((p) => ({ ...p, website: "" }));
+              }}
+              placeholder="https://example.com"
             />
           </FormField>
         </div>
@@ -520,14 +603,15 @@ export default function CompaniesPage() {
               <Input
                 type="number"
                 step="any"
+                min="0.000001"
                 required
                 value={rateValue}
                 onChange={(e) => setRateValue(e.target.value)}
                 placeholder="0.92"
                 className="flex-1 font-mono"
               />
-              <Button type="submit" size="sm">
-                Update Rate
+              <Button type="submit" size="sm" disabled={savingRate}>
+                {savingRate ? "Updating…" : "Update Rate"}
               </Button>
             </form>
           </FeatureGate>

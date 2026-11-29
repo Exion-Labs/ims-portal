@@ -251,12 +251,25 @@ export default function ReturnOrderDetailPage() {
           submitLabel="Add Line"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!lineStockId) {
+              toast.error("Select a shipped stock item");
+              return;
+            }
+            if (rma.lines.some((l) => l.stockItemId === lineStockId)) {
+              toast.error("This stock item is already on the return order");
+              return;
+            }
+            const qty = Number(lineQty);
+            if (!Number.isFinite(qty) || qty <= 0) {
+              toast.error("Quantity must be greater than 0");
+              return;
+            }
             runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/lines`, {
                 method: "POST",
                 body: JSON.stringify({
                   stockItemId: lineStockId,
-                  quantity: Number(lineQty),
+                  quantity: qty,
                   notes: lineNotes.trim() || null,
                 }),
               });
@@ -301,6 +314,7 @@ export default function ReturnOrderDetailPage() {
           title={`Receive Return · ${receiveTarget?.partName ?? ""}`}
           maxWidthClass="sm:max-w-md"
           busy={busy}
+          submitDisabled={!receiveLocId}
           submitLabel="Confirm Disposition"
           onSubmit={(e) => {
             e.preventDefault();
@@ -324,7 +338,7 @@ export default function ReturnOrderDetailPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="OK">OK (Restock as Available)</SelectItem>
+                <SelectItem value="RESTOCK">RESTOCK (Available)</SelectItem>
                 <SelectItem value="QUARANTINED">QUARANTINED (Hold for Inspection)</SelectItem>
                 <SelectItem value="DAMAGED">DAMAGED</SelectItem>
                 <SelectItem value="REJECTED">REJECTED</SelectItem>

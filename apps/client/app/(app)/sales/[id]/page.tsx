@@ -867,11 +867,16 @@ export default function SalesOrderDetailPage() {
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowAddLine(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setShowAddLine(false)}
+                >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={!linePartId}>
-                  Add Line
+                <Button type="submit" disabled={busy || !linePartId}>
+                  {busy ? "Adding…" : "Add Line"}
                 </Button>
               </DialogFooter>
             </form>
@@ -897,6 +902,7 @@ export default function SalesOrderDetailPage() {
               ? `Remaining to allocate: ${Math.max(0, Number(allocLine.quantity) - Number(allocLine.shipped) - Number(allocLine.allocated))}`
               : undefined
           }
+          error={actionError}
           busy={busy}
           extraFields={
             <FormField label="Shipment">
@@ -924,7 +930,7 @@ export default function SalesOrderDetailPage() {
           }
           onSubmit={(e) => {
             e.preventDefault();
-            if (!allocLine) return;
+            if (!allocLine || !allocStockId) return;
             runAction(async () => {
               let targetShipmentId = allocShipmentId;
               if (!targetShipmentId) {
@@ -936,6 +942,7 @@ export default function SalesOrderDetailPage() {
                   }
                 );
                 targetShipmentId = createdShipment.id;
+                setAllocShipmentId(targetShipmentId);
               }
               await apiFetch(`/api/v1/sales-orders/${soId}/allocate`, {
                 method: "POST",

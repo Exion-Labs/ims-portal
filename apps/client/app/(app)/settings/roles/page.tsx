@@ -10,18 +10,32 @@ import {
   Card,
   ConfirmDialog,
   FilterChipGroup,
+  FormField,
+  getApiFieldErrors,
   Input,
+  optionalTrimmed,
   StatusBadge,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { Plus, Trash2 } from "lucide-react";
+
+const roleSchema = z.object({
+  name: trimmedRequired("Role Name", 100),
+  description: optionalTrimmed(300),
+  permissions: z.array(z.string()).min(1, "Select at least one permission"),
+});
 
 export default function RolesSettingsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [selectedPerms, setSelectedPerms] = useState<Set<string>>(new Set(["PART:VIEW", "STOCK:VIEW"]));
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [deleteRoleTarget, setDeleteRoleTarget] = useState<RoleView | null>(null);
 
   const { data: roles, refetch } = useQuery({
@@ -35,6 +49,7 @@ export default function RolesSettingsPage() {
   });
 
   function togglePerm(code: string) {
+    setFieldErrors((p) => ({ ...p, permissions: "" }));
     setSelectedPerms((prev) => {
       const next = new Set(prev);
       if (next.has(code)) next.delete(code);
@@ -45,24 +60,54 @@ export default function RolesSettingsPage() {
 
   async function handleCreateRole(e: React.FormEvent) {
     e.preventDefault();
+    const allowedPerms = availablePerms
+      ? Array.from(selectedPerms).filter((p) => availablePerms.includes(p))
+      : Array.from(selectedPerms);
+
+    const parsed = validateWithZod(roleSchema, {
+      name,
+      description,
+      permissions: allowedPerms,
+    });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      setError(parsed.firstError);
+      return;
+    }
+
+    const duplicate = (roles ?? []).some(
+      (r) => r.name.toLowerCase() === parsed.data.name.toLowerCase()
+    );
+    if (duplicate) {
+      const msg = "A role with this name already exists.";
+      setFieldErrors({ name: msg });
+      setError(msg);
+      return;
+    }
+
+    setSaving(true);
     setError(null);
+    setFieldErrors({});
     try {
       await apiFetch("/api/v1/settings/roles", {
         method: "POST",
         body: JSON.stringify({
-          name,
-          description,
-          permissions: Array.from(selectedPerms),
+          name: parsed.data.name,
+          description: parsed.data.description ?? "",
+          permissions: parsed.data.permissions,
         }),
       });
-      const createdName = name;
       setName("");
       setDescription("");
-      toast.success("Role created", { description: createdName });
+      setSelectedPerms(new Set(["PART:VIEW", "STOCK:VIEW"]));
+      toast.success("Role created", { description: parsed.data.name });
       refetch();
     } catch (err: any) {
+      setFieldErrors(getApiFieldErrors(err));
       setError(err.message ?? "Failed to create role");
       toastApiError(err, "Failed to create role");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -79,7 +124,7 @@ export default function RolesSettingsPage() {
   return (
     <div className="space-y-6">
       <Card>
-        <form onSubmit={handleCreateRole}>
+        <form onSubmit={handleCreateRole} noValidate>
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-primary" />
             <h2 className="text-[15px] font-semibold text-foreground">
@@ -97,19 +142,33 @@ export default function RolesSettingsPage() {
           )}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Role Name (e.g. Quality Inspector)"
-            />
-            <Input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description"
-            />
+            <FormField label="Role Name" htmlFor="role-name" required error={fieldErrors.name}>
+              <Input
+                id="role-name"
+                type="text"
+                maxLength={100}
+                required
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((p) => ({ ...p, name: "" }));
+                }}
+                placeholder="Role Name (e.g. Quality Inspector)"
+              />
+            </FormField>
+            <FormField label="Description" htmlFor="role-desc" error={fieldErrors.description}>
+              <Input
+                id="role-desc"
+                type="text"
+                maxLength={300}
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setFieldErrors((p) => ({ ...p, description: "" }));
+                }}
+                placeholder="Description"
+              />
+            </FormField>
           </div>
 
           <FilterChipGroup
@@ -119,10 +178,15 @@ export default function RolesSettingsPage() {
             isSelected={(p) => selectedPerms.has(p)}
             onToggle={togglePerm}
           />
+          {fieldErrors.permissions && (
+            <p role="alert" className="mt-1.5 text-[11px] font-medium text-[var(--status-danger-fg)]">
+              {fieldErrors.permissions}
+            </p>
+          )}
 
           <div className="mt-4 flex justify-end">
-            <Button type="submit" className="w-full sm:w-auto">
-              Save Role
+            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
+              {saving ? "Saving…" : "Save Role"}
             </Button>
           </div>
         </form>
@@ -176,10 +240,9 @@ export default function RolesSettingsPage() {
         title={`Delete role ${deleteRoleTarget?.name ?? ""}?`}
         description="Users assigned to this role will lose its permissions immediately."
         confirmLabel="Delete Role"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteRoleTarget) {
-            handleDeleteRole(deleteRoleTarget.id);
-            setDeleteRoleTarget(null);
+            await handleDeleteRole(deleteRoleTarget.id);
           }
         }}
       />

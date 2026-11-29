@@ -17,6 +17,8 @@ export interface StockAllocateDialogProps {
   onQuantityChange: (qty: string) => void;
   maxQuantity?: number;
   helperText?: string;
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   busy?: boolean;
   onSubmit: (e: React.FormEvent) => void | Promise<void>;
   extraFields?: React.ReactNode;
@@ -37,6 +39,8 @@ export function StockAllocateDialog({
   onQuantityChange,
   maxQuantity,
   helperText,
+  error,
+  fieldErrors,
   busy = false,
   onSubmit,
   extraFields,
@@ -54,20 +58,29 @@ export function StockAllocateDialog({
     [partId]
   );
 
+  const selectedStock = availableStock.find((s) => s.id === stockItemId);
+  const isSerialized = Boolean(selectedStock?.serialNumber);
+  const lotMax = selectedStock ? Number(selectedStock.quantity) : undefined;
+  const effectiveMax =
+    maxQuantity !== undefined && lotMax !== undefined
+      ? Math.min(maxQuantity, lotMax)
+      : maxQuantity ?? lotMax;
+
   return (
     <FormModal
       open={open}
       onOpenChange={onOpenChange}
       title={title}
       maxWidthClass="sm:max-w-md"
+      error={error}
       busy={busy}
-      submitDisabled={!stockItemId}
+      submitDisabled={!stockItemId || (effectiveMax !== undefined && effectiveMax <= 0)}
       submitLabel="Allocate"
       onSubmit={onSubmit}
     >
       {extraFields}
 
-      <FormField label="Stock Item" required>
+      <FormField label="Stock Item" required error={fieldErrors?.stockItemId}>
         {fetchOptions ? (
           <AsyncCombobox
             title="Select Stock Item"
@@ -92,12 +105,12 @@ export function StockAllocateDialog({
         )}
       </FormField>
 
-      <FormField label="Quantity" required hint={helperText}>
+      <FormField label="Quantity" required hint={helperText} error={fieldErrors?.quantity}>
         <Input
           type="number"
-          step="any"
-          min="0.0001"
-          max={maxQuantity}
+          step={isSerialized ? "1" : "any"}
+          min={isSerialized ? "1" : "0.0001"}
+          max={isSerialized ? 1 : effectiveMax}
           required
           value={quantity}
           onChange={(e) => onQuantityChange(e.target.value)}

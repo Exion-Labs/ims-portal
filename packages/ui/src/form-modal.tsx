@@ -48,15 +48,31 @@ export function FormModal({
   onSubmit,
   children,
 }: FormModalProps) {
+  const [internalBusy, setInternalBusy] = React.useState(false);
+  const isBusy = busy || internalBusy;
+
+  async function handleFormSubmit(e: React.FormEvent) {
+    if (isBusy) {
+      e.preventDefault();
+      return;
+    }
+    setInternalBusy(true);
+    try {
+      await onSubmit(e);
+    } finally {
+      setInternalBusy(false);
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !isBusy && onOpenChange(next)}>
       <DialogContent className={maxWidthClass}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
-        <form onSubmit={onSubmit} className="space-y-3">
+        <form onSubmit={handleFormSubmit} className="space-y-3">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -69,7 +85,7 @@ export function FormModal({
             <Button
               type="button"
               variant="outline"
-              disabled={busy}
+              disabled={isBusy}
               onClick={() => onOpenChange(false)}
             >
               {cancelLabel}
@@ -77,7 +93,7 @@ export function FormModal({
             <Button
               type="submit"
               variant={submitVariant}
-              disabled={busy || submitDisabled}
+              disabled={isBusy || submitDisabled}
             >
               {submitLabel}
             </Button>
@@ -93,6 +109,7 @@ export function FormField({
   htmlFor,
   required,
   hint,
+  error,
   className,
   children,
 }: {
@@ -100,16 +117,29 @@ export function FormField({
   htmlFor?: string;
   required?: boolean;
   hint?: string;
+  error?: string;
   className?: string;
   children: React.ReactNode;
 }) {
+  const control =
+    error && React.isValidElement<Record<string, unknown>>(children)
+      ? React.cloneElement(children, {
+          "aria-invalid": true,
+        })
+      : children;
+
   return (
     <div className={cn("space-y-1", className)}>
       <Label htmlFor={htmlFor}>
         <span>{label}</span>
         {required && <span className="text-[var(--status-danger-fg)]">*</span>}
       </Label>
-      {children}
+      {control}
+      {error && (
+        <p role="alert" className="text-[11px] font-medium text-[var(--status-danger-fg)]">
+          {error}
+        </p>
+      )}
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );

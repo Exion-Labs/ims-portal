@@ -35,9 +35,13 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  getApiFieldErrors,
   ImportWizard,
   Input,
   Label,
+  nonNegativeDecimalSchema,
+  optionalTrimmed,
+  positiveQtySchema,
   Select,
   SelectContent,
   SelectItem,
@@ -53,6 +57,9 @@ import {
   TreeExplorerPane,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
@@ -129,6 +136,8 @@ function StockAndLocationsPageContent() {
     notes: "",
   });
   const [createStockError, setCreateStockError] = useState<string | null>(null);
+  const [createStockFieldErrors, setCreateStockFieldErrors] = useState<Record<string, string>>({});
+  const [creatingStock, setCreatingStock] = useState(false);
 
   // Location Modal
   const [showLocationModal, setShowLocationModal] = useState<
@@ -144,6 +153,8 @@ function StockAndLocationsPageContent() {
   const [locExternal, setLocExternal] = useState(false);
   const [locBarcode, setLocBarcode] = useState("");
   const [locError, setLocError] = useState<string | null>(null);
+  const [locFieldErrors, setLocFieldErrors] = useState<Record<string, string>>({});
+  const [savingLocation, setSavingLocation] = useState(false);
 
   // Atomic Operation Modal
   const [opModal, setOpModal] = useState<OperationModal>(null);
@@ -153,6 +164,7 @@ function StockAndLocationsPageContent() {
   const [opSerialsText, setOpSerialsText] = useState("");
   const [opNotes, setOpNotes] = useState("");
   const [opError, setOpError] = useState<string | null>(null);
+  const [runningOp, setRunningOp] = useState(false);
 
   // Inspect Sheet (Tracking History & Test Results)
   const [trackingList, setTrackingList] = useState<StockTrackingView[]>([]);
@@ -164,10 +176,13 @@ function StockAndLocationsPageContent() {
   const [newTestName, setNewTestName] = useState("");
   const [newTestPassed, setNewTestPassed] = useState(true);
   const [newTestValue, setNewTestValue] = useState("");
+  const [recordingTest, setRecordingTest] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
 
   // Barcode Scanner Modal
   const [showScanner, setShowScanner] = useState(false);
   const [scanInput, setScanInput] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResolutionResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
 
@@ -266,59 +281,102 @@ function StockAndLocationsPageContent() {
 
   async function handleCreateStock(e: React.FormEvent) {
     e.preventDefault();
+    const hasSerial = createStockForm.serialNumber.trim() !== "";
+    const schema = z
+      .object({
+        partId: z.string().min(1, "Part is required"),
+        locationId: z.string().transform((v) => v || null),
+        quantity: positiveQtySchema("Quantity", { integer: hasSerial }),
+        serialNumber: optionalTrimmed(100),
+        batchCode: optionalTrimmed(100),
+        status: z.string().transform((v) => v || "OK"),
+        customBarcode: optionalTrimmed(128),
+        notes: optionalTrimmed(500),
+      })
+      .refine((d) => !d.serialNumber || d.quantity === 1, {
+        path: ["quantity"],
+        message: "Serialized stock items must have a quantity of 1",
+      });
+    const parsed = validateWithZod(schema, createStockForm);
+    if (!parsed.ok) {
+      setCreateStockFieldErrors(parsed.fieldErrors);
+      setCreateStockError(parsed.firstError);
+      return;
+    }
+
     setCreateStockError(null);
+    setCreateStockFieldErrors({});
+    setCreatingStock(true);
     try {
       await apiFetch<StockItemView>("/api/v1/stock-items", {
         method: "POST",
-        body: JSON.stringify({
-          partId: createStockForm.partId,
-          locationId: createStockForm.locationId || null,
-          quantity: Number(createStockForm.quantity),
-          serialNumber: createStockForm.serialNumber || null,
-          batchCode: createStockForm.batchCode || null,
-          status: createStockForm.status || "OK",
-          customBarcode: createStockForm.customBarcode || null,
-          notes: createStockForm.notes || null,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       setShowCreateStock(false);
       toast.success("Stock item created");
       await Promise.all([loadStock(), loadMetadata()]);
     } catch (err) {
+      setCreateStockFieldErrors(getApiFieldErrors(err));
       setCreateStockError(err instanceof Error ? err.message : "Failed to create stock");
       toastApiError(err, "Failed to create stock");
+    } finally {
+      setCreatingStock(false);
     }
   }
 
   async function handleSaveLocation(e: React.FormEvent) {
     e.preventDefault();
     if (!showLocationModal) return;
-    setLocError(null);
     const mode = showLocationModal.mode;
+
+    if (mode !== "move") {
+      const schema = z.object({
+        name: trimmedRequired("Location Name", 150),
+        description: optionalTrimmed(500),
+        customBarcode: optionalTrimmed(128),
+      });
+      const parsed = validateWithZod(schema, {
+        name: locName,
+        description: locDesc,
+        customBarcode: locBarcode,
+      });
+      if (!parsed.ok) {
+        setLocFieldErrors(parsed.fieldErrors);
+        setLocError(parsed.firstError);
+        return;
+      }
+    }
+
+    setLocError(null);
+    setLocFieldErrors({});
+    setSavingLocation(true);
     try {
+      const trimmedName = locName.trim();
+      const trimmedDesc = locDesc.trim() || null;
+      const trimmedBarcode = locBarcode.trim() || null;
       if (mode === "create") {
         await apiFetch<LocationView>("/api/v1/stock-locations", {
           method: "POST",
           body: JSON.stringify({
-            name: locName,
-            description: locDesc || null,
+            name: trimmedName,
+            description: trimmedDesc,
             parentId: locParentId || null,
             locationType: locType,
             structural: locStructural,
             externalLocation: locExternal,
-            customBarcode: locBarcode || null,
+            customBarcode: trimmedBarcode,
           }),
         });
       } else if (mode === "edit" && showLocationModal.location) {
         await apiFetch<LocationView>(`/api/v1/stock-locations/${showLocationModal.location.id}`, {
           method: "PUT",
           body: JSON.stringify({
-            name: locName,
-            description: locDesc || null,
+            name: trimmedName,
+            description: trimmedDesc,
             locationType: locType,
             structural: locStructural,
             externalLocation: locExternal,
-            customBarcode: locBarcode,
+            customBarcode: trimmedBarcode,
           }),
         });
       } else if (mode === "move" && showLocationModal.location) {
@@ -337,13 +395,16 @@ function StockAndLocationsPageContent() {
           : mode === "edit"
             ? "Location updated"
             : "Location moved",
-        { description: mode === "move" ? showLocationModal.location?.name : locName }
+        { description: mode === "move" ? showLocationModal.location?.name : trimmedName }
       );
       await Promise.all([loadMetadata(), loadStock()]);
       refetch();
     } catch (err) {
+      setLocFieldErrors(getApiFieldErrors(err));
       setLocError(err instanceof Error ? err.message : "Location save failed");
       toastApiError(err, "Location save failed");
+    } finally {
+      setSavingLocation(false);
     }
   }
 
@@ -364,8 +425,79 @@ function StockAndLocationsPageContent() {
   async function handleRunStockOperation(e: React.FormEvent) {
     e.preventDefault();
     if (!opModal || opModal.type === "inspect") return;
-    setOpError(null);
     const modal = opModal;
+    const itemQty = Number(modal.item.quantity);
+    const isSerialized = Boolean(modal.item.serialNumber);
+    const notes = opNotes.trim() || null;
+
+    if (modal.type === "transfer") {
+      if (!opTargetLocId) {
+        setOpError("Select a destination location.");
+        return;
+      }
+      if (opTargetLocId === modal.item.locationId) {
+        setOpError("Destination location must differ from current location.");
+        return;
+      }
+      const q = validateWithZod(
+        positiveQtySchema("Quantity", { max: itemQty, integer: isSerialized }),
+        opQty
+      );
+      if (!q.ok) {
+        setOpError(q.firstError);
+        return;
+      }
+    } else if (modal.type === "adjust") {
+      const schema =
+        modal.mode === "count"
+          ? nonNegativeDecimalSchema("Quantity", {
+              max: isSerialized ? 1 : undefined,
+              integer: isSerialized,
+            })
+          : positiveQtySchema("Quantity", {
+              max: modal.mode === "remove" ? itemQty : undefined,
+              integer: isSerialized,
+            });
+      const q = validateWithZod(schema, opQty);
+      if (!q.ok) {
+        setOpError(q.firstError);
+        return;
+      }
+    } else if (modal.type === "split") {
+      const q = validateWithZod(positiveQtySchema("Split Quantity"), opQty);
+      if (!q.ok) {
+        setOpError(q.firstError);
+        return;
+      }
+      if (q.data >= itemQty) {
+        setOpError(`Split quantity must be strictly less than ${itemQty}.`);
+        return;
+      }
+    } else if (modal.type === "serialize") {
+      const serials = opSerialsText
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (serials.length === 0) {
+        setOpError("Enter at least one serial number.");
+        return;
+      }
+      if (new Set(serials).size !== serials.length) {
+        setOpError("Duplicate serial numbers are not allowed.");
+        return;
+      }
+      if (serials.some((s) => s.length > 100)) {
+        setOpError("Each serial number must be at most 100 characters.");
+        return;
+      }
+      if (serials.length > Math.floor(itemQty)) {
+        setOpError(`Cannot serialize ${serials.length} units from a batch of ${itemQty}.`);
+        return;
+      }
+    }
+
+    setOpError(null);
+    setRunningOp(true);
     try {
       if (modal.type === "transfer") {
         await apiFetch(`/api/v1/stock-items/${modal.item.id}/transfer`, {
@@ -373,7 +505,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             targetLocationId: opTargetLocId,
             quantity: Number(opQty),
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "adjust") {
@@ -381,7 +513,7 @@ function StockAndLocationsPageContent() {
           method: "POST",
           body: JSON.stringify({
             quantity: Number(opQty),
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "split") {
@@ -390,7 +522,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             splitQuantity: Number(opQty),
             targetLocationId: opTargetLocId || null,
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "serialize") {
@@ -403,7 +535,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             serialNumbers: serials,
             targetLocationId: opTargetLocId || null,
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "status") {
@@ -411,8 +543,8 @@ function StockAndLocationsPageContent() {
           method: "POST",
           body: JSON.stringify({
             status: opStatus,
-            locationId: opTargetLocId || null,
-            notes: opNotes || null,
+            targetLocationId: opTargetLocId || null,
+            notes,
           }),
         });
       }
@@ -436,11 +568,23 @@ function StockAndLocationsPageContent() {
     } catch (err) {
       setOpError(err instanceof Error ? err.message : "Stock operation failed");
       toastApiError(err, "Stock operation failed");
+    } finally {
+      setRunningOp(false);
     }
   }
 
   async function handleMergeSelected() {
     if (selectedItems.length < 2) return;
+    if (new Set(selectedItems.map((i) => i.partId)).size > 1) {
+      toast.error("Cannot merge different parts", {
+        description: "Select stock lots belonging to the same part.",
+      });
+      return;
+    }
+    if (selectedItems.some((i) => Boolean(i.serialNumber))) {
+      toast.error("Cannot merge serialized stock items");
+      return;
+    }
     const count = selectedItems.length;
     try {
       await apiFetch("/api/v1/stock-items/merge", {
@@ -462,41 +606,62 @@ function StockAndLocationsPageContent() {
   async function handleRecordTestResult(e: React.FormEvent) {
     e.preventDefault();
     if (!opModal || opModal.type !== "inspect") return;
+    const schema = z.object({
+      testName: trimmedRequired("Test Name", 150),
+      value: optionalTrimmed(500),
+    });
+    const parsed = validateWithZod(schema, { testName: newTestName, value: newTestValue });
+    if (!parsed.ok) {
+      setTestError(parsed.firstError);
+      return;
+    }
+    setTestError(null);
+    setRecordingTest(true);
     try {
       await apiFetch(`/api/v1/stock-items/${opModal.item.id}/test-results`, {
         method: "POST",
         body: JSON.stringify({
-          testName: newTestName,
+          testName: parsed.data.testName,
           passed: newTestPassed,
-          value: newTestValue || null,
+          value: parsed.data.value,
         }),
       });
       toast.success("Inspection result recorded", {
-        description: `${newTestName}: ${newTestPassed ? "PASS" : "FAIL"}`,
+        description: `${parsed.data.testName}: ${newTestPassed ? "PASS" : "FAIL"}`,
       });
       setNewTestName("");
       setNewTestValue("");
       await openInspectModal(opModal.item);
     } catch (err) {
-      setOpError(err instanceof Error ? err.message : "Failed to record test result");
+      setTestError(err instanceof Error ? err.message : "Failed to record test result");
       toastApiError(err, "Failed to record test result");
+    } finally {
+      setRecordingTest(false);
     }
   }
 
   async function handleScanResolve(e: React.FormEvent) {
     e.preventDefault();
+    const trimmed = scanInput.trim();
+    if (!trimmed) {
+      setScanError("Enter or scan a barcode value.");
+      return;
+    }
     setScanError(null);
     setScanResult(null);
+    setScanning(true);
     try {
       const res = await apiFetch<ScanResolutionResult>("/api/v1/barcode/scan", {
         method: "POST",
-        body: JSON.stringify({ barcode: scanInput }),
+        body: JSON.stringify({ barcode: trimmed }),
       });
       setScanResult(res);
       toast.success("Barcode matched", { description: res.title });
     } catch (err) {
       setScanError(err instanceof Error ? err.message : "Barcode not recognized");
       toastApiError(err, "Barcode not recognized");
+    } finally {
+      setScanning(false);
     }
   }
 
@@ -1156,11 +1321,12 @@ function StockAndLocationsPageContent() {
         onOpenChange={setShowCreateStock}
         title="Create Stock Item"
         error={createStockError}
+        busy={creatingStock}
         submitDisabled={!createStockForm.partId}
-        submitLabel="Create Stock"
+        submitLabel={creatingStock ? "Creating…" : "Create Stock"}
         onSubmit={handleCreateStock}
       >
-        <FormField label="Part" required>
+        <FormField label="Part" required error={createStockFieldErrors.partId}>
           <AsyncCombobox
             title="Select Part"
             value={createStockForm.partId}
@@ -1194,15 +1360,18 @@ function StockAndLocationsPageContent() {
         </FormField>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Quantity" required>
+          <FormField label="Quantity" required error={createStockFieldErrors.quantity}>
             <Input
               type="number"
-              step="any"
+              step={createStockForm.serialNumber.trim() ? "1" : "any"}
+              min={createStockForm.serialNumber.trim() ? "1" : "0.0001"}
+              max={createStockForm.serialNumber.trim() ? "1" : undefined}
               required
               value={createStockForm.quantity}
-              onChange={(e) =>
-                setCreateStockForm({ ...createStockForm, quantity: e.target.value })
-              }
+              onChange={(e) => {
+                setCreateStockForm({ ...createStockForm, quantity: e.target.value });
+                setCreateStockFieldErrors((p) => ({ ...p, quantity: "" }));
+              }}
               className="font-mono"
             />
           </FormField>
@@ -1230,9 +1399,10 @@ function StockAndLocationsPageContent() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Batch / Lot Code">
+          <FormField label="Batch / Lot Code" error={createStockFieldErrors.batchCode}>
             <Input
               type="text"
+              maxLength={100}
               value={createStockForm.batchCode}
               onChange={(e) =>
                 setCreateStockForm({ ...createStockForm, batchCode: e.target.value })
@@ -1241,13 +1411,23 @@ function StockAndLocationsPageContent() {
               className="font-mono"
             />
           </FormField>
-          <FormField label="Serial Number (Trackable only)">
+          <FormField
+            label="Serial Number (Trackable only)"
+            error={createStockFieldErrors.serialNumber}
+          >
             <Input
               type="text"
+              maxLength={100}
+              disabled={!hasFeature("SERIAL_TRACKING")}
               value={createStockForm.serialNumber}
-              onChange={(e) =>
-                setCreateStockForm({ ...createStockForm, serialNumber: e.target.value })
-              }
+              onChange={(e) => {
+                const sn = e.target.value;
+                setCreateStockForm((prev) => ({
+                  ...prev,
+                  serialNumber: sn,
+                  quantity: sn.trim() ? "1" : prev.quantity,
+                }));
+              }}
               placeholder="SN-0001"
               className="font-mono"
             />
@@ -1268,17 +1448,22 @@ function StockAndLocationsPageContent() {
         }
         maxWidthClass="sm:max-w-md"
         error={locError}
-        submitLabel="Save"
+        busy={savingLocation}
+        submitLabel={savingLocation ? "Saving…" : "Save"}
         onSubmit={handleSaveLocation}
       >
         {showLocationModal?.mode !== "move" && (
           <>
-            <FormField label="Location Name" required>
+            <FormField label="Location Name" required error={locFieldErrors.name}>
               <Input
                 type="text"
+                maxLength={150}
                 required
                 value={locName}
-                onChange={(e) => setLocName(e.target.value)}
+                onChange={(e) => {
+                  setLocName(e.target.value);
+                  setLocFieldErrors((p) => ({ ...p, name: "" }));
+                }}
                 placeholder="Bin A-01"
               />
             </FormField>
@@ -1299,9 +1484,10 @@ function StockAndLocationsPageContent() {
                   </SelectContent>
                 </Select>
               </FormField>
-              <FormField label="Custom Barcode">
+              <FormField label="Custom Barcode" error={locFieldErrors.customBarcode}>
                 <Input
                   type="text"
+                  maxLength={128}
                   value={locBarcode}
                   onChange={(e) => setLocBarcode(e.target.value)}
                   placeholder="LOC-A01"
@@ -1331,7 +1517,13 @@ function StockAndLocationsPageContent() {
               options={[
                 { value: "", label: "(Root level)" },
                 ...locations
-                  .filter((l) => l.id !== showLocationModal?.location?.id)
+                  .filter((l) => {
+                    const target = showLocationModal?.location;
+                    if (!target) return true;
+                    if (l.id === target.id) return false;
+                    if (target.path && l.path?.startsWith(`${target.path}.`)) return false;
+                    return true;
+                  })
                   .map((l) => ({ value: l.id, label: l.pathString })),
               ]}
             />
@@ -1385,7 +1577,11 @@ function StockAndLocationsPageContent() {
                       type="button"
                       size="sm"
                       variant={opModal.mode === m ? "default" : "outline"}
-                      onClick={() => setOpModal({ ...opModal, mode: m })}
+                      onClick={() => {
+                        setOpModal({ ...opModal, mode: m });
+                        if (m === "count") setOpQty(String(opModal.item.quantity));
+                        else if (opQty === String(opModal.item.quantity) && m !== "remove") setOpQty("1");
+                      }}
                       className="flex-1"
                     >
                       {m === "count" ? "Set Count (=)" : m === "add" ? "Add (+)" : "Remove (−)"}
@@ -1463,6 +1659,7 @@ function StockAndLocationsPageContent() {
                 <Label>Notes</Label>
                 <Input
                   type="text"
+                  maxLength={500}
                   value={opNotes}
                   onChange={(e) => setOpNotes(e.target.value)}
                   placeholder="Audit note for StockItemTracking ledger"
@@ -1473,11 +1670,14 @@ function StockAndLocationsPageContent() {
                 <Button
                   type="button"
                   variant="outline"
+                  disabled={runningOp}
                   onClick={() => setOpModal(null)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit">Confirm</Button>
+                <Button type="submit" disabled={runningOp}>
+                  {runningOp ? "Saving…" : "Confirm"}
+                </Button>
               </DialogFooter>
             </form>
           )}
@@ -1526,38 +1726,54 @@ function StockAndLocationsPageContent() {
                   <h3 className="text-[14px] font-semibold text-foreground">
                     Quality Inspection Results ({testResults.length})
                   </h3>
-                  <form onSubmit={handleRecordTestResult} className="flex flex-wrap gap-2">
-                    <Input
-                      type="text"
-                      required
-                      value={newTestName}
-                      onChange={(e) => setNewTestName(e.target.value)}
-                      placeholder="Test name (e.g. Visual / Electrical)"
-                      className="h-8 flex-1 text-[12px]"
-                    />
-                    <Input
-                      type="text"
-                      value={newTestValue}
-                      onChange={(e) => setNewTestValue(e.target.value)}
-                      placeholder="Measured value"
-                      className="h-8 w-36 font-mono text-[12px]"
-                    />
-                    <Select
-                      value={newTestPassed ? "PASS" : "FAIL"}
-                      onValueChange={(val) => setNewTestPassed(val === "PASS")}
-                    >
-                      <SelectTrigger className="h-8 w-24 text-[12px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="PASS">PASS</SelectItem>
-                        <SelectItem value="FAIL">FAIL</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button type="submit" size="sm">
-                      Record
-                    </Button>
-                  </form>
+                  {testError && (
+                    <Alert variant="destructive">
+                      <AlertDescription>{testError}</AlertDescription>
+                    </Alert>
+                  )}
+                  {hasPermission("STOCK:UPDATE") && (
+                    <form onSubmit={handleRecordTestResult} className="flex flex-wrap gap-2">
+                      <Input
+                        type="text"
+                        maxLength={150}
+                        required
+                        value={newTestName}
+                        onChange={(e) => {
+                          setNewTestName(e.target.value);
+                          setTestError(null);
+                        }}
+                        placeholder="Test name (e.g. Visual / Electrical)"
+                        className="h-8 flex-1 text-[12px]"
+                      />
+                      <Input
+                        type="text"
+                        maxLength={500}
+                        value={newTestValue}
+                        onChange={(e) => setNewTestValue(e.target.value)}
+                        placeholder="Measured value"
+                        className="h-8 w-36 font-mono text-[12px]"
+                      />
+                      <Select
+                        value={newTestPassed ? "PASS" : "FAIL"}
+                        onValueChange={(val) => setNewTestPassed(val === "PASS")}
+                      >
+                        <SelectTrigger className="h-8 w-24 text-[12px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="PASS">PASS</SelectItem>
+                          <SelectItem value="FAIL">FAIL</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={recordingTest || !newTestName.trim()}
+                      >
+                        {recordingTest ? "Saving…" : "Record"}
+                      </Button>
+                    </form>
+                  )}
 
                   {testResults.length > 0 && (
                     <div className="divide-y divide-border rounded-[8px] border border-border text-[12px]">
@@ -1653,14 +1869,15 @@ function StockAndLocationsPageContent() {
             <Input
               type="text"
               autoFocus
+              maxLength={128}
               required
               value={scanInput}
               onChange={(e) => setScanInput(e.target.value)}
               placeholder="Scan or type barcode (e.g. IMS:STOCK:..., LOC-..., or IPN)…"
               className="h-10 font-mono"
             />
-            <Button type="submit" className="w-full">
-              Resolve Barcode
+            <Button type="submit" disabled={scanning || !scanInput.trim()} className="w-full">
+              {scanning ? "Resolving…" : "Resolve Barcode"}
             </Button>
           </form>
 

@@ -33,8 +33,13 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  getApiFieldErrors,
   Input,
+  nonNegativeDecimalSchema,
+  optionalNonNegativeDecimalSchema,
+  optionalTrimmed,
   PageSkeleton,
+  positiveQtySchema,
   ResponsiveSubTable,
   StatGrid,
   StatusBadge,
@@ -44,6 +49,9 @@ import {
   Textarea,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
@@ -144,6 +152,7 @@ export default function PartDetailPage() {
   const [bomSubPartId, setBomSubPartId] = useState("");
   const [bomQuantity, setBomQuantity] = useState("1");
   const [bomError, setBomError] = useState<string | null>(null);
+  const [savingBom, setSavingBom] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -159,9 +168,12 @@ export default function PartDetailPage() {
   const [variantSku, setVariantSku] = useState("");
   const [variantName, setVariantName] = useState("");
   const [variantError, setVariantError] = useState<string | null>(null);
+  const [savingVariant, setSavingVariant] = useState(false);
 
   // Edit Item modal
   const [showEditModal, setShowEditModal] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
   const [editForm, setEditForm] = useState({
     ipn: "",
     name: "",
@@ -193,8 +205,10 @@ export default function PartDetailPage() {
 
   // Notes & Files
   const [noteContent, setNoteContent] = useState("");
-  const [attachmentFileName, setAttachmentFileName] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [attachmentComment, setAttachmentComment] = useState("");
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<
     null | { type: "param" | "bom" | "note"; id: string; label: string }
   >(null);
@@ -344,31 +358,63 @@ export default function PartDetailPage() {
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!part) return;
+    const schema = z
+      .object({
+        ipn: trimmedRequired("SKU / Item Code", 100),
+        name: trimmedRequired("Item Name", 200),
+        description: optionalTrimmed(2000),
+        unit: z
+          .string()
+          .trim()
+          .max(32, "Unit must be at most 32 characters")
+          .transform((v) => v || "pcs"),
+        minimumStock: nonNegativeDecimalSchema("Reorder Point", {
+          integer: editForm.trackable,
+          maxDecimals: 4,
+        }),
+        costPrice: optionalNonNegativeDecimalSchema("Cost Price", { maxDecimals: 6 }),
+        sellingPrice: optionalNonNegativeDecimalSchema("Selling Price", { maxDecimals: 6 }),
+        taxRate: optionalNonNegativeDecimalSchema("Tax %", { max: 100, maxDecimals: 4 }),
+        barcode: optionalTrimmed(128),
+      })
+      .refine(() => !(editForm.virtual && editForm.purchaseable), {
+        path: ["_form"],
+        message: "Virtual (non-physical service) items cannot be marked as Purchased from Suppliers.",
+      });
+    const parsed = validateWithZod(schema, editForm);
+    if (!parsed.ok) {
+      setEditFieldErrors(parsed.fieldErrors);
+      setEditError(parsed.firstError);
+      return;
+    }
+
     setEditError(null);
+    setEditFieldErrors({});
+    setSavingEdit(true);
     try {
       const nextMetadata: Record<string, unknown> = { ...(part.metadata ?? {}) };
-      if (editForm.costPrice.trim() !== "") nextMetadata.costPrice = Number(editForm.costPrice);
+      if (parsed.data.costPrice !== null) nextMetadata.costPrice = parsed.data.costPrice;
       else delete nextMetadata.costPrice;
 
-      if (editForm.sellingPrice.trim() !== "") nextMetadata.sellingPrice = Number(editForm.sellingPrice);
+      if (parsed.data.sellingPrice !== null) nextMetadata.sellingPrice = parsed.data.sellingPrice;
       else delete nextMetadata.sellingPrice;
 
-      if (editForm.taxRate.trim() !== "") nextMetadata.taxRate = Number(editForm.taxRate);
+      if (parsed.data.taxRate !== null) nextMetadata.taxRate = parsed.data.taxRate;
       else delete nextMetadata.taxRate;
 
       nextMetadata.currency = editForm.currency || "USD";
-      if (editForm.barcode.trim() !== "") nextMetadata.barcode = editForm.barcode.trim();
+      if (parsed.data.barcode !== null) nextMetadata.barcode = parsed.data.barcode;
       else delete nextMetadata.barcode;
 
       const updated = await apiFetch<PartView>(`/api/v1/parts/${part.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          ipn: editForm.ipn,
-          name: editForm.name,
-          description: editForm.description,
+          ipn: parsed.data.ipn,
+          name: parsed.data.name,
+          description: parsed.data.description ?? "",
           categoryId: editForm.categoryId || null,
-          unit: editForm.unit,
-          minimumStock: Number(editForm.minimumStock || 0),
+          unit: parsed.data.unit,
+          minimumStock: parsed.data.minimumStock,
           active: editForm.active,
           assembly: editForm.assembly,
           trackable: editForm.trackable,
@@ -382,33 +428,67 @@ export default function PartDetailPage() {
       setShowEditModal(false);
       toast.success("Item updated", { description: `${updated.ipn} saved` });
     } catch (err) {
+      setEditFieldErrors(getApiFieldErrors(err));
       setEditError(err instanceof Error ? err.message : "Failed to update item");
       toastApiError(err, "Failed to update item");
+    } finally {
+      setSavingEdit(false);
     }
   }
 
   async function handleRunStockOp(e: React.FormEvent) {
     e.preventDefault();
     if (!part || !stockOp) return;
+    const opType = stockOp.type;
+    const availableQty = Number(stockOp.item.quantity);
+    const isSerialized = Boolean(stockOp.item.serialNumber);
+
+    if (opType === "transfer") {
+      if (!opLocationId) {
+        setOpError("Select a destination location.");
+        return;
+      }
+      if (opLocationId === stockOp.item.locationId) {
+        setOpError("Destination location must differ from current location.");
+        return;
+      }
+    }
+
+    const qtySchema =
+      opType === "count"
+        ? nonNegativeDecimalSchema("Quantity", {
+            max: isSerialized ? 1 : undefined,
+            integer: isSerialized,
+          })
+        : positiveQtySchema("Quantity", {
+            max: opType === "remove" || opType === "transfer" ? availableQty : undefined,
+            integer: isSerialized,
+          });
+    const parsedQty = validateWithZod(qtySchema, opQty);
+    if (!parsedQty.ok) {
+      setOpError(parsedQty.firstError);
+      return;
+    }
+
     setOpError(null);
     setOpSaving(true);
-    const opType = stockOp.type;
     try {
+      const notes = opNotes.trim() || null;
       if (opType === "transfer") {
         await apiFetch(`/api/v1/stock-items/${stockOp.item.id}/transfer`, {
           method: "POST",
           body: JSON.stringify({
             targetLocationId: opLocationId,
-            quantity: Number(opQty),
-            notes: opNotes || null,
+            quantity: parsedQty.data,
+            notes,
           }),
         });
       } else {
         await apiFetch(`/api/v1/stock-items/${stockOp.item.id}/${opType}`, {
           method: "POST",
           body: JSON.stringify({
-            quantity: Number(opQty),
-            notes: opNotes || null,
+            quantity: parsedQty.data,
+            notes,
           }),
         });
       }
@@ -421,7 +501,7 @@ export default function PartDetailPage() {
             : opType === "count"
               ? "Stock count updated"
               : "Stock moved",
-        { description: `${opQty} ${part.unit} (${part.ipn})` }
+        { description: `${parsedQty.data} ${part.unit} (${part.ipn})` }
       );
       await loadAll();
     } catch (err) {
@@ -434,21 +514,32 @@ export default function PartDetailPage() {
 
   async function handleUpsertParameter(e: React.FormEvent) {
     e.preventDefault();
-    const trimmedName = paramName.trim();
-    if (!part || !trimmedName) return;
+    if (!part) return;
+    const specSchema = z.object({
+      name: trimmedRequired("Specification Name", 150),
+      value: trimmedRequired("Specification Value", 500),
+    });
+    const parsed = validateWithZod(specSchema, { name: paramName, value: paramValue });
+    if (!parsed.ok) {
+      setParamError(parsed.firstError);
+      return;
+    }
+
     setParamError(null);
     setSavingParam(true);
     try {
-      const matchedTemplate = templates.find(
-        (t) => t.name.toLowerCase() === trimmedName.toLowerCase()
+      let matchedTemplate = templates.find(
+        (t) => t.name.toLowerCase() === parsed.data.name.toLowerCase()
       );
+      if (!matchedTemplate) {
+        matchedTemplate = await apiFetch<ParameterTemplateView>("/api/v1/parameter-templates", {
+          method: "POST",
+          body: JSON.stringify({ name: parsed.data.name }),
+        });
+      }
       await apiFetch(`/api/v1/parts/${part.id}/parameters`, {
         method: "POST",
-        body: JSON.stringify(
-          matchedTemplate
-            ? { templateId: matchedTemplate.id, value: paramValue }
-            : { name: trimmedName, value: paramValue }
-        ),
+        body: JSON.stringify({ templateId: matchedTemplate.id, value: parsed.data.value }),
       });
       setParamName("");
       setParamValue("");
@@ -479,13 +570,26 @@ export default function PartDetailPage() {
   async function handleCreateVariant(e: React.FormEvent) {
     e.preventDefault();
     if (!part) return;
+    const variantSchema = z.object({
+      sku: trimmedRequired("Variant SKU", 100),
+      name: trimmedRequired("Variant Name", 200),
+    });
+    const parsed = validateWithZod(variantSchema, { sku: variantSku, name: variantName });
+    if (!parsed.ok) {
+      setVariantError(parsed.firstError);
+      return;
+    }
+
     setVariantError(null);
+    setSavingVariant(true);
     try {
+      const childMetadata = { ...(part.metadata ?? {}) };
+      delete childMetadata.barcode;
       const created = await apiFetch<PartView>("/api/v1/parts", {
         method: "POST",
         body: JSON.stringify({
-          ipn: variantSku,
-          name: variantName,
+          ipn: parsed.data.sku,
+          name: parsed.data.name,
           description: part.description,
           categoryId: part.categoryId,
           revision: part.revision || "A",
@@ -498,7 +602,7 @@ export default function PartDetailPage() {
           purchaseable: part.purchaseable,
           salable: part.salable,
           virtual: part.virtual,
-          metadata: part.metadata,
+          metadata: childMetadata,
         }),
       });
       setShowVariantModal(false);
@@ -507,12 +611,15 @@ export default function PartDetailPage() {
     } catch (err) {
       setVariantError(err instanceof Error ? err.message : "Failed to create variant");
       toastApiError(err, "Failed to create variant");
+    } finally {
+      setSavingVariant(false);
     }
   }
 
   async function handleAddNote(e: React.FormEvent) {
     e.preventDefault();
     if (!part || !noteContent.trim()) return;
+    setSavingNote(true);
     try {
       await apiFetch<NoteView>("/api/v1/notes", {
         method: "POST",
@@ -527,6 +634,8 @@ export default function PartDetailPage() {
       await loadAll();
     } catch (err) {
       toastApiError(err, "Failed to add note");
+    } finally {
+      setSavingNote(false);
     }
   }
 
@@ -542,7 +651,16 @@ export default function PartDetailPage() {
 
   async function handleCreateAttachment(e: React.FormEvent) {
     e.preventDefault();
-    if (!part || !attachmentFileName.trim()) return;
+    if (!part || !attachmentFile) return;
+    if (attachmentFile.size === 0) {
+      toast.error("Selected file is empty");
+      return;
+    }
+    if (attachmentFile.size > 52_428_800) {
+      toast.error("File exceeds 50 MB maximum attachment size");
+      return;
+    }
+    setUploadingAttachment(true);
     try {
       const res = await apiFetch<{ attachment: AttachmentView; uploadUrl: string }>(
         "/api/v1/attachments/upload-url",
@@ -551,21 +669,30 @@ export default function PartDetailPage() {
           body: JSON.stringify({
             entityType: "Part",
             entityId: part.id,
-            fileName: attachmentFileName.trim(),
-            contentType: "application/pdf",
-            sizeBytes: 24576,
-            comment: attachmentComment || null,
+            fileName: attachmentFile.name,
+            contentType: attachmentFile.type || "application/octet-stream",
+            sizeBytes: attachmentFile.size,
+            comment: attachmentComment.trim() || null,
           }),
         }
       );
+      if (res.uploadUrl && /^https?:\/\//i.test(res.uploadUrl)) {
+        await fetch(res.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": attachmentFile.type || "application/octet-stream" },
+          body: attachmentFile,
+        }).catch(() => undefined);
+      }
       await apiFetch(`/api/v1/attachments/${res.attachment.id}/complete`, { method: "POST" });
-      const fileName = attachmentFileName.trim();
-      setAttachmentFileName("");
+      const fileName = attachmentFile.name;
+      setAttachmentFile(null);
       setAttachmentComment("");
       toast.success("File attached", { description: fileName });
       await loadAll();
     } catch (err) {
       toastApiError(err, "Failed to attach file");
+    } finally {
+      setUploadingAttachment(false);
     }
   }
 
@@ -1268,16 +1395,23 @@ export default function PartDetailPage() {
               <div className="min-w-[220px] flex-1">
                 <Input
                   type="text"
+                  maxLength={150}
                   required
                   list="spec-template-options"
                   value={paramName}
                   onChange={(e) => setParamName(e.target.value)}
                   placeholder="Specification name (e.g. Weight, Color)…"
                 />
+                <datalist id="spec-template-options">
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.name} />
+                  ))}
+                </datalist>
               </div>
 
               <Input
                 type="text"
+                maxLength={500}
                 required
                 value={paramValue}
                 onChange={(e) => setParamValue(e.target.value)}
@@ -1285,7 +1419,10 @@ export default function PartDetailPage() {
                 className="min-w-[240px] flex-1"
               />
 
-              <Button type="submit" disabled={savingParam || !paramName.trim()}>
+              <Button
+                type="submit"
+                disabled={savingParam || !paramName.trim() || !paramValue.trim()}
+              >
                 <Plus className="h-4 w-4" />
                 <span>{savingParam ? "Saving…" : "Save Spec"}</span>
               </Button>
@@ -1420,18 +1557,32 @@ export default function PartDetailPage() {
             </p>
           </Card>
 
-          {hasPermission("PART:UPDATE") && part.assembly && (
+          {hasFeature("MANUFACTURING") && hasPermission("PART:UPDATE") && part.assembly && (
             <Card className="p-4">
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (!bomSubPartId) {
+                    setBomError("Select a component item.");
+                    return;
+                  }
+                  if (bomSubPartId === partId) {
+                    setBomError("A part cannot reference itself in its own BOM.");
+                    return;
+                  }
+                  const qtyParsed = validateWithZod(positiveQtySchema("Quantity"), bomQuantity);
+                  if (!qtyParsed.ok) {
+                    setBomError(qtyParsed.firstError);
+                    return;
+                  }
                   setBomError(null);
+                  setSavingBom(true);
                   try {
                     await apiFetch(`/api/v1/parts/${partId}/bom`, {
                       method: "POST",
                       body: JSON.stringify({
                         subPartId: bomSubPartId,
-                        quantity: Number(bomQuantity),
+                        quantity: qtyParsed.data,
                         reference: null,
                       }),
                     });
@@ -1442,6 +1593,8 @@ export default function PartDetailPage() {
                   } catch (err) {
                     setBomError(err instanceof Error ? err.message : "Failed to add item");
                     toastApiError(err, "Failed to add item to kit");
+                  } finally {
+                    setSavingBom(false);
                   }
                 }}
                 className="space-y-3"
@@ -1475,8 +1628,8 @@ export default function PartDetailPage() {
                       placeholder="Qty"
                       className="flex-1"
                     />
-                    <Button type="submit" disabled={!bomSubPartId}>
-                      Add
+                    <Button type="submit" disabled={savingBom || !bomSubPartId}>
+                      {savingBom ? "Adding…" : "Add"}
                     </Button>
                   </div>
                 </div>
@@ -1717,12 +1870,16 @@ export default function PartDetailPage() {
             <form onSubmit={handleAddNote} className="mt-3 space-y-2">
               <Textarea
                 rows={3}
+                required
+                maxLength={5000}
                 value={noteContent}
                 onChange={(e) => setNoteContent(e.target.value)}
                 placeholder="Add a note for this item…"
               />
               <div className="flex justify-end">
-                <Button type="submit" size="sm">Save Note</Button>
+                <Button type="submit" size="sm" disabled={savingNote || !noteContent.trim()}>
+                  {savingNote ? "Saving…" : "Save Note"}
+                </Button>
               </div>
             </form>
 
@@ -1771,19 +1928,20 @@ export default function PartDetailPage() {
               className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"
             >
               <Input
-                type="text"
+                type="file"
                 required
-                value={attachmentFileName}
-                onChange={(e) => setAttachmentFileName(e.target.value)}
-                placeholder="manual.pdf"
+                onChange={(e) => setAttachmentFile(e.target.files?.[0] ?? null)}
               />
               <Input
                 type="text"
+                maxLength={500}
                 value={attachmentComment}
                 onChange={(e) => setAttachmentComment(e.target.value)}
                 placeholder="Comment (optional)"
               />
-              <Button type="submit" variant="outline">+ Attach File</Button>
+              <Button type="submit" variant="outline" disabled={uploadingAttachment || !attachmentFile}>
+                {uploadingAttachment ? "Uploading…" : "+ Attach File"}
+              </Button>
             </form>
 
             <div className="mt-4 divide-y divide-border rounded-[8px] border border-border">
@@ -1831,6 +1989,7 @@ export default function PartDetailPage() {
         }
         error={opError}
         busy={opSaving}
+        submitDisabled={stockOp?.type === "transfer" && !opLocationId}
         submitLabel={opSaving ? "Saving…" : "Confirm"}
         onSubmit={handleRunStockOp}
       >
@@ -1842,7 +2001,7 @@ export default function PartDetailPage() {
               placeholder="Select location…"
               searchPlaceholder="Search locations…"
               options={locations
-                .filter((l) => !l.structural)
+                .filter((l) => !l.structural && l.id !== stockOp.item.locationId)
                 .map((l) => ({ value: l.id, label: l.pathString }))}
             />
           </FormField>
@@ -1851,8 +2010,13 @@ export default function PartDetailPage() {
         <FormField label={`Quantity (${part.unit})`} required>
           <Input
             type="number"
-            step="any"
-            min="0.0001"
+            step={stockOp?.item.serialNumber ? "1" : "any"}
+            min={stockOp?.type === "count" ? "0" : "0.0001"}
+            max={
+              stockOp?.type === "remove" || stockOp?.type === "transfer"
+                ? Number(stockOp.item.quantity)
+                : undefined
+            }
             required
             value={opQty}
             onChange={(e) => setOpQty(e.target.value)}
@@ -1863,6 +2027,7 @@ export default function PartDetailPage() {
         <FormField label="Reason / Notes">
           <Input
             type="text"
+            maxLength={500}
             value={opNotes}
             onChange={(e) => setOpNotes(e.target.value)}
             placeholder="e.g. Walk-in sale, damaged, restock…"
@@ -1877,12 +2042,14 @@ export default function PartDetailPage() {
         maxWidthClass="sm:max-w-md"
         title="Create Product Variant"
         error={variantError}
-        submitLabel="Create"
+        busy={savingVariant}
+        submitLabel={savingVariant ? "Creating…" : "Create"}
         onSubmit={handleCreateVariant}
       >
         <FormField label="Variant SKU" required>
           <Input
             type="text"
+            maxLength={100}
             required
             value={variantSku}
             onChange={(e) => setVariantSku(e.target.value)}
@@ -1892,6 +2059,7 @@ export default function PartDetailPage() {
         <FormField label="Variant Name" required>
           <Input
             type="text"
+            maxLength={200}
             required
             value={variantName}
             onChange={(e) => setVariantName(e.target.value)}
@@ -1905,22 +2073,25 @@ export default function PartDetailPage() {
         onOpenChange={setShowEditModal}
         title={`Edit Item · ${part.ipn}`}
         error={editError}
-        submitLabel="Save Changes"
+        busy={savingEdit}
+        submitLabel={savingEdit ? "Saving…" : "Save Changes"}
         onSubmit={handleSaveEdit}
       >
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="SKU / Item Code" required>
+          <FormField label="SKU / Item Code" required error={editFieldErrors.ipn}>
             <Input
               type="text"
+              maxLength={100}
               required
               value={editForm.ipn}
               onChange={(e) => setEditForm({ ...editForm, ipn: e.target.value })}
               className="font-mono"
             />
           </FormField>
-          <FormField label="Barcode">
+          <FormField label="Barcode" error={editFieldErrors.barcode}>
             <Input
               type="text"
+              maxLength={128}
               value={editForm.barcode}
               onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
               placeholder="Defaults to SKU"
@@ -1928,17 +2099,19 @@ export default function PartDetailPage() {
             />
           </FormField>
         </div>
-        <FormField label="Item Name" required>
+        <FormField label="Item Name" required error={editFieldErrors.name}>
           <Input
             type="text"
+            maxLength={200}
             required
             value={editForm.name}
             onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
           />
         </FormField>
-        <FormField label="Description">
+        <FormField label="Description" error={editFieldErrors.description}>
           <Input
             type="text"
+            maxLength={2000}
             value={editForm.description}
             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
           />
@@ -1960,18 +2133,20 @@ export default function PartDetailPage() {
           />
         </FormField>
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Unit">
+          <FormField label="Unit" error={editFieldErrors.unit}>
             <Input
               type="text"
+              maxLength={32}
               value={editForm.unit}
               onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
               className="font-mono"
             />
           </FormField>
-          <FormField label="Reorder Point">
+          <FormField label="Reorder Point" error={editFieldErrors.minimumStock}>
             <Input
               type="number"
-              step="any"
+              step={editForm.trackable ? "1" : "any"}
+              min="0"
               value={editForm.minimumStock}
               onChange={(e) => setEditForm({ ...editForm, minimumStock: e.target.value })}
               className="font-mono"
@@ -1986,28 +2161,32 @@ export default function PartDetailPage() {
               onValueChange={(val) => setEditForm({ ...editForm, currency: val })}
             />
           </FormField>
-          <FormField label="Cost Price">
+          <FormField label="Cost Price" error={editFieldErrors.costPrice}>
             <Input
               type="number"
               step="0.01"
+              min="0"
               value={editForm.costPrice}
               onChange={(e) => setEditForm({ ...editForm, costPrice: e.target.value })}
               className="font-mono"
             />
           </FormField>
-          <FormField label="Selling Price">
+          <FormField label="Selling Price" error={editFieldErrors.sellingPrice}>
             <Input
               type="number"
               step="0.01"
+              min="0"
               value={editForm.sellingPrice}
               onChange={(e) => setEditForm({ ...editForm, sellingPrice: e.target.value })}
               className="font-mono"
             />
           </FormField>
-          <FormField label="Tax %">
+          <FormField label="Tax %" error={editFieldErrors.taxRate}>
             <Input
               type="number"
               step="0.01"
+              min="0"
+              max="100"
               value={editForm.taxRate}
               onChange={(e) => setEditForm({ ...editForm, taxRate: e.target.value })}
               className="font-mono"
@@ -2027,7 +2206,15 @@ export default function PartDetailPage() {
             <label key={opt.key} className="flex cursor-pointer items-center gap-2 text-foreground">
               <Checkbox
                 checked={Boolean(editForm[opt.key as keyof typeof editForm])}
-                onCheckedChange={(v) => setEditForm({ ...editForm, [opt.key]: Boolean(v) })}
+                disabled={opt.key === "purchaseable" && editForm.virtual}
+                onCheckedChange={(v) => {
+                  const checked = Boolean(v);
+                  if (opt.key === "virtual" && checked) {
+                    setEditForm({ ...editForm, virtual: true, purchaseable: false });
+                  } else {
+                    setEditForm({ ...editForm, [opt.key]: checked });
+                  }
+                }}
               />
               <span>{opt.label}</span>
             </label>

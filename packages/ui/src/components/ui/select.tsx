@@ -26,7 +26,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-10 w-full items-center justify-between gap-2 rounded-[8px] border border-input bg-card px-3 py-1 text-base text-foreground shadow-2xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-[13px] [&>span]:line-clamp-1",
+        "flex h-10 w-full items-center justify-between gap-2 rounded-[8px] border border-input bg-card px-3 py-1 text-base text-foreground shadow-2xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:border-[var(--status-danger-fg)] aria-invalid:ring-2 aria-invalid:ring-[var(--status-danger-fg)]/20 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-[13px] [&>span]:line-clamp-1",
         className
       )}
       {...props}

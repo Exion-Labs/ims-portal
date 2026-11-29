@@ -26,6 +26,9 @@ import {
   StatGrid,
   toast,
   toastApiError,
+  todayIsoDate,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import {
   fetchLocationOptions,
@@ -65,6 +68,7 @@ export default function ManufacturingPage() {
     createChildBuilds: false,
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [creatingBuild, setCreatingBuild] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -96,20 +100,36 @@ export default function ManufacturingPage() {
 
   async function handleCreateBuild(e: React.FormEvent) {
     e.preventDefault();
+    const today = todayIsoDate();
+    const schema = z.object({
+      partId: z.string().min(1, "Assembly part is required"),
+      title: z.string().trim().max(250).transform((v) => v || null),
+      quantity: z
+        .string()
+        .trim()
+        .refine((v) => Number.isFinite(Number(v)) && Number(v) > 0, "Quantity must be > 0")
+        .transform((v) => Number(v)),
+      sourceLocationId: z.string().transform((v) => v || null),
+      destinationLocationId: z.string().transform((v) => v || null),
+      targetDate: z
+        .string()
+        .refine((v) => v === "" || v >= today, "Target date cannot be in the past")
+        .transform((v) => v || null),
+      notes: z.string().trim().max(2000).transform((v) => v || null),
+      createChildBuilds: z.boolean(),
+    });
+    const parsed = validateWithZod(schema, form);
+    if (!parsed.ok) {
+      setFormError(parsed.firstError);
+      return;
+    }
+
     setFormError(null);
+    setCreatingBuild(true);
     try {
       const created = await apiFetch<BuildOrderView>("/api/v1/builds", {
         method: "POST",
-        body: JSON.stringify({
-          partId: form.partId,
-          title: form.title || null,
-          quantity: Number(form.quantity),
-          sourceLocationId: form.sourceLocationId || null,
-          destinationLocationId: form.destinationLocationId || null,
-          targetDate: form.targetDate || null,
-          notes: form.notes || null,
-          createChildBuilds: form.createChildBuilds,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       setShowCreate(false);
       toast.success("Build order created", { description: created.reference });
@@ -117,6 +137,8 @@ export default function ManufacturingPage() {
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to create build order");
       toastApiError(err, "Failed to create build order");
+    } finally {
+      setCreatingBuild(false);
     }
   }
 
@@ -295,8 +317,9 @@ export default function ManufacturingPage() {
           onOpenChange={setShowCreate}
           title="Create Build Order"
           error={formError}
+          busy={creatingBuild}
           submitDisabled={!form.partId}
-          submitLabel="Create Build Order"
+          submitLabel={creatingBuild ? "Creating…" : "Create Build Order"}
           onSubmit={handleCreateBuild}
         >
           <FormField label="Assembly Part" required>
@@ -324,6 +347,7 @@ export default function ManufacturingPage() {
             <FormField label="Target Date">
               <Input
                 type="date"
+                min={todayIsoDate()}
                 value={form.targetDate}
                 onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
               />

@@ -133,14 +133,19 @@ export default function BuildOrderDetailPage() {
 
   async function handleManualAllocate(e: React.FormEvent) {
     e.preventDefault();
-    if (!allocLine) return;
+    if (!allocLine || !allocStockId) return;
+    const qty = Number(allocQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setActionError("Allocation quantity must be greater than 0.");
+      return;
+    }
     await runAction(async () => {
       await apiFetch(`/api/v1/builds/${buildId}/allocate`, {
         method: "POST",
         body: JSON.stringify({
           buildLineId: allocLine.id,
           stockItemId: allocStockId,
-          quantity: Number(allocQty),
+          quantity: qty,
         }),
       });
       setAllocLine(null);
@@ -149,15 +154,39 @@ export default function BuildOrderDetailPage() {
 
   async function handleCreateOutput(e: React.FormEvent) {
     e.preventDefault();
+    if (!build) return;
+    const qty = Number(outputQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setActionError("Output quantity must be greater than 0.");
+      return;
+    }
     const serialNumbers = outputSerials
       .split(/[\s,]+/)
       .map((s) => s.trim())
       .filter(Boolean);
+    if (build.partTrackable) {
+      if (!Number.isInteger(qty)) {
+        setActionError("Output quantity for a serialized part must be a whole number.");
+        return;
+      }
+      if (new Set(serialNumbers).size !== serialNumbers.length) {
+        setActionError("Duplicate serial numbers are not allowed.");
+        return;
+      }
+      if (serialNumbers.some((s) => s.length > 100)) {
+        setActionError("Each serial number must be at most 100 characters.");
+        return;
+      }
+      if (serialNumbers.length > 0 && serialNumbers.length !== qty) {
+        setActionError(`Entered ${serialNumbers.length} serial(s), expected ${qty}.`);
+        return;
+      }
+    }
     await runAction(async () => {
       await apiFetch(`/api/v1/builds/${buildId}/outputs`, {
         method: "POST",
         body: JSON.stringify({
-          quantity: Number(outputQty),
+          quantity: qty,
           serialNumbers: serialNumbers.length > 0 ? serialNumbers : null,
           locationId: outputLocationId || null,
         }),
@@ -452,6 +481,12 @@ export default function BuildOrderDetailPage() {
           onStockItemChange={setAllocStockId}
           quantity={allocQty}
           onQuantityChange={setAllocQty}
+          maxQuantity={
+            allocLine
+              ? Math.max(0.0001, Number(allocLine.quantity) - Number(allocLine.allocated))
+              : undefined
+          }
+          error={actionError}
           busy={busy}
           onSubmit={handleManualAllocate}
         />
@@ -461,6 +496,7 @@ export default function BuildOrderDetailPage() {
           onOpenChange={setShowOutputModal}
           title="Create Build Output"
           maxWidthClass="sm:max-w-md"
+          error={actionError}
           busy={busy}
           submitLabel="Create Output"
           onSubmit={handleCreateOutput}
@@ -468,8 +504,8 @@ export default function BuildOrderDetailPage() {
           <FormField label="Output Quantity" required>
             <Input
               type="number"
-              step="any"
-              min="0.0001"
+              step={build.partTrackable ? "1" : "any"}
+              min={build.partTrackable ? "1" : "0.0001"}
               required
               value={outputQty}
               onChange={(e) => setOutputQty(e.target.value)}
@@ -494,7 +530,9 @@ export default function BuildOrderDetailPage() {
               searchPlaceholder="Search locations…"
               options={[
                 { value: "", label: "Default location" },
-                ...locations.map((l) => ({ value: l.id, label: l.path })),
+                ...locations
+                  .filter((l) => !l.structural)
+                  .map((l) => ({ value: l.id, label: l.pathString })),
               ]}
             />
           </FormField>
@@ -505,6 +543,7 @@ export default function BuildOrderDetailPage() {
           onOpenChange={(open) => !open && setCompletingOutput(null)}
           title="Complete Build Output"
           maxWidthClass="sm:max-w-md"
+          error={actionError}
           busy={busy}
           submitVariant="success"
           submitLabel="Complete & Consume"
@@ -529,7 +568,9 @@ export default function BuildOrderDetailPage() {
                   searchPlaceholder="Search locations…"
                   options={[
                     { value: "", label: "Keep current location" },
-                    ...locations.map((l) => ({ value: l.id, label: l.path })),
+                    ...locations
+                      .filter((l) => !l.structural)
+                      .map((l) => ({ value: l.id, label: l.pathString })),
                   ]}
                 />
               </FormField>

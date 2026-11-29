@@ -22,11 +22,20 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  getApiFieldErrors,
+  httpUrlSchema,
   Input,
+  isoCurrencySchema,
+  optionalPhoneSchema,
+  optionalStrictEmailSchema,
+  optionalTrimmed,
   PageSkeleton,
   StatusBadge,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
@@ -139,20 +148,41 @@ export default function CompanyDetailPage() {
   async function handleUpdateCompany(e: React.FormEvent) {
     e.preventDefault();
     if (!company) return;
+    const schema = z
+      .object({
+        name: trimmedRequired("Company Name", 200),
+        code: optionalTrimmed(64),
+        description: optionalTrimmed(500),
+        website: httpUrlSchema({ max: 300 }),
+        email: optionalStrictEmailSchema,
+        phone: optionalPhoneSchema,
+        taxId: optionalTrimmed(100),
+        defaultCurrency: isoCurrencySchema,
+      })
+      .refine(
+        () =>
+          editCompanyForm.supplier ||
+          editCompanyForm.manufacturer ||
+          editCompanyForm.customer ||
+          editCompanyForm.internalCompany,
+        {
+          path: ["_form"],
+          message: "Select at least one company role",
+        }
+      );
+    const parsed = validateWithZod(schema, editCompanyForm);
+    if (!parsed.ok) {
+      setEditCompanyError(parsed.firstError);
+      return;
+    }
+
     setEditCompanyError(null);
     setSavingCompany(true);
     try {
       const updated = await apiFetch<CompanyView>(`/api/v1/companies/${company.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          name: editCompanyForm.name.trim(),
-          code: editCompanyForm.code.trim() || null,
-          description: editCompanyForm.description.trim() || null,
-          website: editCompanyForm.website.trim() || null,
-          email: editCompanyForm.email.trim() || null,
-          phone: editCompanyForm.phone.trim() || null,
-          taxId: editCompanyForm.taxId.trim() || null,
-          defaultCurrency: editCompanyForm.defaultCurrency.trim() || "USD",
+          ...parsed.data,
           supplier: editCompanyForm.supplier,
           manufacturer: editCompanyForm.manufacturer,
           customer: editCompanyForm.customer,
@@ -174,12 +204,23 @@ export default function CompanyDetailPage() {
 
   async function handleAddContact(e: React.FormEvent) {
     e.preventDefault();
+    const schema = z.object({
+      name: trimmedRequired("Contact Name", 150),
+      roleTitle: optionalTrimmed(120),
+      email: optionalStrictEmailSchema,
+      phone: optionalPhoneSchema,
+    });
+    const parsed = validateWithZod(schema, contactForm);
+    if (!parsed.ok) {
+      toast.error("Invalid contact", { description: parsed.firstError });
+      return;
+    }
     try {
       await apiFetch(`/api/v1/companies/${companyId}/contacts`, {
         method: "POST",
-        body: JSON.stringify({ ...contactForm, primaryContact: contacts.length === 0 }),
+        body: JSON.stringify({ ...parsed.data, primaryContact: contacts.length === 0 }),
       });
-      toast.success("Contact added", { description: contactForm.name });
+      toast.success("Contact added", { description: parsed.data.name });
       setContactForm({ name: "", roleTitle: "", email: "", phone: "" });
       await loadAll();
     } catch (err) {
@@ -189,12 +230,23 @@ export default function CompanyDetailPage() {
 
   async function handleAddAddress(e: React.FormEvent) {
     e.preventDefault();
+    const schema = z.object({
+      label: trimmedRequired("Label", 100),
+      line1: trimmedRequired("Street Address", 250),
+      city: optionalTrimmed(120),
+      country: trimmedRequired("Country", 80),
+    });
+    const parsed = validateWithZod(schema, addrForm);
+    if (!parsed.ok) {
+      toast.error("Invalid address", { description: parsed.firstError });
+      return;
+    }
     try {
       await apiFetch(`/api/v1/companies/${companyId}/addresses`, {
         method: "POST",
-        body: JSON.stringify({ ...addrForm, primaryShipping: true }),
+        body: JSON.stringify({ ...parsed.data, primaryShipping: addresses.length === 0 }),
       });
-      toast.success("Address added", { description: addrForm.label });
+      toast.success("Address added", { description: parsed.data.label });
       setAddrForm({ label: "Warehouse", line1: "", city: "", country: "US" });
       await loadAll();
     } catch (err) {
@@ -353,22 +405,32 @@ export default function CompanyDetailPage() {
         <Card>
           <h2 className="text-[15px] font-semibold text-foreground">Contacts ({contacts.length})</h2>
           {hasPermission("COMPANY:UPDATE") && (
-            <form onSubmit={handleAddContact} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+            <form onSubmit={handleAddContact} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
               <Input
                 type="text"
+                maxLength={150}
                 required
                 value={contactForm.name}
                 onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
                 placeholder="Contact Name"
               />
               <Input
+                type="email"
+                maxLength={255}
+                value={contactForm.email}
+                onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                placeholder="Email"
+              />
+              <Input
                 type="tel"
+                maxLength={80}
                 value={contactForm.phone}
                 onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
                 placeholder="Phone"
               />
               <Input
                 type="text"
+                maxLength={120}
                 value={contactForm.roleTitle}
                 onChange={(e) => setContactForm({ ...contactForm, roleTitle: e.target.value })}
                 placeholder="Role / Title"

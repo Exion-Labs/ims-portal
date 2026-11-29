@@ -2,12 +2,54 @@ import { NextRequest, NextResponse } from "next/server";
 import { attachAuthCookies, BACKEND_URL, SpringAuthTokensResponse } from "@/lib/bff";
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const upstream = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("host");
+  if (origin && host && new URL(origin).host !== host) {
+    return NextResponse.json(
+      { code: "CSRF_ORIGIN_MISMATCH", message: "Origin header mismatch" },
+      { status: 403 }
+    );
+  }
+
+  let body: { email?: unknown; password?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { code: "INVALID_PAYLOAD", message: "Invalid JSON payload" },
+      { status: 400 }
+    );
+  }
+
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!email || !password.trim()) {
+    return NextResponse.json(
+      {
+        code: "VALIDATION_ERROR",
+        message: "Email and password are required",
+        fields: {
+          ...(!email ? { email: "Email is required" } : {}),
+          ...(!password.trim() ? { password: "Password is required" } : {}),
+        },
+      },
+      { status: 400 }
+    );
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    return NextResponse.json(
+      { code: "BAD_GATEWAY", message: "Authentication service is unavailable" },
+      { status: 502 }
+    );
+  }
 
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) {

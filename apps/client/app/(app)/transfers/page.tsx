@@ -23,7 +23,9 @@ import {
   FormModal,
   Input,
   NotInPlan,
+  optionalTrimmed,
   PageSkeleton,
+  positiveQtySchema,
   Select,
   SelectContent,
   SelectItem,
@@ -34,6 +36,8 @@ import {
   TabsTrigger,
   toast,
   toastApiError,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import {
   fetchCompanyOptions,
@@ -63,6 +67,11 @@ export default function TransfersAndReturnsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [acting, setActing] = useState(false);
+  const [trfFieldErrors, setTrfFieldErrors] = useState<Record<string, string>>({});
+  const [createdTransferId, setCreatedTransferId] = useState<string | null>(null);
+  const [rmaFieldErrors, setRmaFieldErrors] = useState<Record<string, string>>({});
+  const [createdReturnId, setCreatedReturnId] = useState<string | null>(null);
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
   const fetchShippedStock = useMemo(() => fetchStockItemOptions({ shippedOnly: true }), []);
@@ -144,6 +153,9 @@ export default function TransfersAndReturnsPage() {
   }, [loadData]);
 
   function openCreateTransferModal() {
+    setActionError(null);
+    setTrfFieldErrors({});
+    setCreatedTransferId(null);
     setTrfForm({
       sourceLocationId: "",
       destinationLocationId: "",
@@ -155,6 +167,9 @@ export default function TransfersAndReturnsPage() {
   }
 
   function openCreateReturnModal() {
+    setActionError(null);
+    setRmaFieldErrors({});
+    setCreatedReturnId(null);
     setRmaForm({
       customerId: "",
       stockItemId: "",
@@ -165,6 +180,7 @@ export default function TransfersAndReturnsPage() {
 
   async function runAction(fn: () => Promise<unknown>, successTitle?: string) {
     setActionError(null);
+    setActing(true);
     try {
       await fn();
       if (successTitle) toast.success(successTitle);
@@ -172,49 +188,92 @@ export default function TransfersAndReturnsPage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Action failed");
       toastApiError(err, "Action failed");
+    } finally {
+      setActing(false);
     }
   }
 
   async function handleCreateTransfer(e: React.FormEvent) {
     e.preventDefault();
-    await runAction(async () => {
-      const created = await apiFetch<TransferOrderView>("/api/v1/transfer-orders", {
-        method: "POST",
-        body: JSON.stringify({
-          sourceLocationId: trfForm.sourceLocationId,
-          destinationLocationId: trfForm.destinationLocationId,
-          description: trfForm.description || null,
-        }),
+    const schema = z
+      .object({
+        sourceLocationId: z.string().min(1, "Source location is required"),
+        destinationLocationId: z.string().min(1, "Destination location is required"),
+        stockItemId: z.string().min(1, "Stock item is required"),
+        quantity: positiveQtySchema("Quantity"),
+        description: optionalTrimmed(500),
+      })
+      .refine((d) => d.sourceLocationId !== d.destinationLocationId, {
+        path: ["destinationLocationId"],
+        message: "Source and destination locations must differ",
       });
-      if (trfForm.stockItemId) {
-        await apiFetch(`/api/v1/transfer-orders/${created.id}/lines`, {
+    const parsed = validateWithZod(schema, trfForm);
+    if (!parsed.ok) {
+      setTrfFieldErrors(parsed.fieldErrors);
+      setActionError(parsed.firstError);
+      return;
+    }
+    setTrfFieldErrors({});
+
+    await runAction(async () => {
+      let transferId = createdTransferId;
+      if (!transferId) {
+        const created = await apiFetch<TransferOrderView>("/api/v1/transfer-orders", {
           method: "POST",
           body: JSON.stringify({
-            stockItemId: trfForm.stockItemId,
-            quantity: Number(trfForm.quantity),
+            sourceLocationId: parsed.data.sourceLocationId,
+            destinationLocationId: parsed.data.destinationLocationId,
+            description: parsed.data.description,
           }),
         });
+        transferId = created.id;
+        setCreatedTransferId(transferId);
       }
+      await apiFetch(`/api/v1/transfer-orders/${transferId}/lines`, {
+        method: "POST",
+        body: JSON.stringify({
+          stockItemId: parsed.data.stockItemId,
+          quantity: parsed.data.quantity,
+        }),
+      });
+      setCreatedTransferId(null);
       setShowCreateTransfer(false);
     }, "Transfer order created");
   }
 
   async function handleCreateReturn(e: React.FormEvent) {
     e.preventDefault();
+    const schema = z.object({
+      customerId: z.string().min(1, "Customer is required"),
+      stockItemId: z.string().min(1, "Shipped stock item is required"),
+      description: optionalTrimmed(500),
+    });
+    const parsed = validateWithZod(schema, rmaForm);
+    if (!parsed.ok) {
+      setRmaFieldErrors(parsed.fieldErrors);
+      setActionError(parsed.firstError);
+      return;
+    }
+    setRmaFieldErrors({});
+
     await runAction(async () => {
-      const created = await apiFetch<ReturnOrderView>("/api/v1/return-orders", {
-        method: "POST",
-        body: JSON.stringify({
-          customerId: rmaForm.customerId,
-          description: rmaForm.description || null,
-        }),
-      });
-      if (rmaForm.stockItemId) {
-        await apiFetch(`/api/v1/return-orders/${created.id}/lines`, {
+      let returnId = createdReturnId;
+      if (!returnId) {
+        const created = await apiFetch<ReturnOrderView>("/api/v1/return-orders", {
           method: "POST",
-          body: JSON.stringify({ stockItemId: rmaForm.stockItemId }),
+          body: JSON.stringify({
+            customerId: parsed.data.customerId,
+            description: parsed.data.description,
+          }),
         });
+        returnId = created.id;
+        setCreatedReturnId(returnId);
       }
+      await apiFetch(`/api/v1/return-orders/${returnId}/lines`, {
+        method: "POST",
+        body: JSON.stringify({ stockItemId: parsed.data.stockItemId }),
+      });
+      setCreatedReturnId(null);
       setShowCreateReturn(false);
     }, "Return order created");
   }
@@ -579,64 +638,79 @@ export default function TransfersAndReturnsPage() {
         onOpenChange={setShowCreateTransfer}
         title="Create Transfer Order"
         maxWidthClass="sm:max-w-md"
+        error={actionError}
+        busy={acting}
         submitDisabled={
           !trfForm.sourceLocationId ||
           !trfForm.destinationLocationId ||
           !trfForm.stockItemId
         }
-        submitLabel="Create Transfer"
+        submitLabel={acting ? "Creating…" : "Create Transfer"}
         onSubmit={handleCreateTransfer}
       >
-        <FormField label="Source Location" required>
+        <FormField label="Source Location" required error={trfFieldErrors.sourceLocationId}>
           <AsyncCombobox
             title="Select Source Location"
             value={trfForm.sourceLocationId}
             fetchOptions={fetchLocationOptions}
             resolveSelected={resolveLocationOption}
-            onValueChange={(val) =>
-              setTrfForm({ ...trfForm, sourceLocationId: val, stockItemId: "" })
-            }
+            onValueChange={(val) => {
+              setTrfFieldErrors((p) => ({ ...p, sourceLocationId: "" }));
+              setTrfForm({ ...trfForm, sourceLocationId: val, stockItemId: "" });
+            }}
             placeholder="Select source…"
             searchPlaceholder="Search locations…"
           />
         </FormField>
-        <FormField label="Destination Location" required>
+        <FormField
+          label="Destination Location"
+          required
+          error={trfFieldErrors.destinationLocationId}
+        >
           <AsyncCombobox
             title="Select Destination Location"
             value={trfForm.destinationLocationId}
             fetchOptions={fetchLocationOptions}
             resolveSelected={resolveLocationOption}
-            onValueChange={(val) =>
-              setTrfForm({ ...trfForm, destinationLocationId: val })
-            }
+            onValueChange={(val) => {
+              setTrfFieldErrors((p) => ({ ...p, destinationLocationId: "" }));
+              setTrfForm({ ...trfForm, destinationLocationId: val });
+            }}
             placeholder="Select destination…"
             searchPlaceholder="Search locations…"
           />
         </FormField>
-        <FormField label="Stock Item" required>
+        <FormField label="Stock Item" required error={trfFieldErrors.stockItemId}>
           <AsyncCombobox
             title="Select Stock Item"
             value={trfForm.stockItemId}
             fetchOptions={fetchTransferableStock}
             resolveSelected={resolveStockItemOption}
-            onValueChange={(val) => setTrfForm({ ...trfForm, stockItemId: val })}
+            onValueChange={(val) => {
+              setTrfFieldErrors((p) => ({ ...p, stockItemId: "" }));
+              setTrfForm({ ...trfForm, stockItemId: val });
+            }}
             placeholder="Select stock item…"
             searchPlaceholder="Search stock items…"
           />
         </FormField>
-        <FormField label="Quantity" required>
+        <FormField label="Quantity" required error={trfFieldErrors.quantity}>
           <Input
             type="number"
             step="any"
             min="0.0001"
             required
             value={trfForm.quantity}
-            onChange={(e) => setTrfForm({ ...trfForm, quantity: e.target.value })}
+            onChange={(e) => {
+              setTrfFieldErrors((p) => ({ ...p, quantity: "" }));
+              setTrfForm({ ...trfForm, quantity: e.target.value });
+            }}
           />
         </FormField>
-        <FormField label="Description">
+        <FormField label="Description" error={trfFieldErrors.description}>
           <Input
             type="text"
+            maxLength={500}
             value={trfForm.description}
             onChange={(e) => setTrfForm({ ...trfForm, description: e.target.value })}
             placeholder="Optional transfer notes…"
@@ -649,35 +723,44 @@ export default function TransfersAndReturnsPage() {
         onOpenChange={setShowCreateReturn}
         title="Create Return Order (RMA)"
         maxWidthClass="sm:max-w-md"
+        error={actionError}
+        busy={acting}
         submitDisabled={!rmaForm.customerId || !rmaForm.stockItemId}
-        submitLabel="Create RMA"
+        submitLabel={acting ? "Creating…" : "Create RMA"}
         onSubmit={handleCreateReturn}
       >
-        <FormField label="Customer" required>
+        <FormField label="Customer" required error={rmaFieldErrors.customerId}>
           <AsyncCombobox
             title="Select Customer"
             value={rmaForm.customerId}
             fetchOptions={fetchCustomers}
             resolveSelected={resolveCompanyOption}
-            onValueChange={(val) => setRmaForm({ ...rmaForm, customerId: val })}
+            onValueChange={(val) => {
+              setRmaFieldErrors((p) => ({ ...p, customerId: "" }));
+              setRmaForm({ ...rmaForm, customerId: val, stockItemId: "" });
+            }}
             placeholder="Select customer…"
             searchPlaceholder="Search customers…"
           />
         </FormField>
-        <FormField label="Shipped Stock Item" required>
+        <FormField label="Shipped Stock Item" required error={rmaFieldErrors.stockItemId}>
           <AsyncCombobox
             title="Select Shipped Stock Item"
             value={rmaForm.stockItemId}
             fetchOptions={fetchShippedStock}
             resolveSelected={resolveStockItemOption}
-            onValueChange={(val) => setRmaForm({ ...rmaForm, stockItemId: val })}
+            onValueChange={(val) => {
+              setRmaFieldErrors((p) => ({ ...p, stockItemId: "" }));
+              setRmaForm({ ...rmaForm, stockItemId: val });
+            }}
             placeholder="Select shipped stock item…"
             searchPlaceholder="Search shipped items…"
           />
         </FormField>
-        <FormField label="Description">
+        <FormField label="Description" error={rmaFieldErrors.description}>
           <Input
             type="text"
+            maxLength={500}
             value={rmaForm.description}
             onChange={(e) => setRmaForm({ ...rmaForm, description: e.target.value })}
             placeholder="Optional RMA reason…"
@@ -690,8 +773,10 @@ export default function TransfersAndReturnsPage() {
         onOpenChange={(open) => !open && setReceivingRma(null)}
         title="Receive & Disposition Return"
         maxWidthClass="sm:max-w-md"
+        error={actionError}
+        busy={acting}
         submitVariant="success"
-        submitLabel="Confirm Receipt"
+        submitLabel={acting ? "Confirming…" : "Confirm Receipt"}
         onSubmit={(e) => {
           e.preventDefault();
           if (!receivingRma) return;

@@ -22,6 +22,7 @@ export interface ComboboxOption {
 }
 
 export function Combobox({
+  id,
   options,
   value,
   onValueChange,
@@ -30,7 +31,9 @@ export function Combobox({
   emptyText = "No matching option.",
   disabled = false,
   className,
+  "aria-invalid": ariaInvalid,
 }: {
+  id?: string;
   options: ComboboxOption[];
   value: string;
   onValueChange: (value: string) => void;
@@ -39,6 +42,7 @@ export function Combobox({
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  "aria-invalid"?: boolean | "true" | "false";
 }) {
   const [open, setOpen] = React.useState(false);
   const selected = options.find((o) => o.value === value);
@@ -47,13 +51,15 @@ export function Combobox({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-invalid={ariaInvalid}
           disabled={disabled}
           className={cn(
-            "h-10 w-full justify-between px-3 font-normal sm:h-9",
+            "h-10 w-full justify-between px-3 font-normal aria-invalid:border-[var(--status-danger-fg)] aria-invalid:ring-2 aria-invalid:ring-[var(--status-danger-fg)]/20 sm:h-9",
             !selected && "text-muted-foreground",
             className
           )}

@@ -8,30 +8,40 @@ import {
   Button,
   Card,
   type ColumnDef,
+  Combobox,
+  ConfirmDialog,
   CurrencySelect,
   DataTable,
-  EmptyState,
   FormField,
   FormModal,
+  ianaTimezoneSchema,
   Input,
-  Label,
+  isoCurrencySchema,
+  passwordSchema,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   StatusBadge,
+  strictEmailSchema,
   Switch,
   Tabs,
   TabsList,
   TabsTrigger,
+  tenantSlugSchema,
+  Textarea,
   toast,
+  trimmedRequired,
   useDebouncedValue,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import type { PageResponse } from "@ims/api-client";
 import { Shield } from "lucide-react";
 
 const PLATFORM_API_BASE = "/platform/api/platform/v1";
+const isDev = process.env.NODE_ENV !== "production";
 
 interface TenantSummary {
   id: string;
@@ -71,11 +81,47 @@ interface PlatformAuditItem {
   occurredAt: string;
 }
 
+const platformLoginSchema = z.object({
+  email: strictEmailSchema,
+  password: trimmedRequired("Password", 72),
+});
+
+const registerTenantSchema = z
+  .object({
+    tenantName: trimmedRequired("Organization Name", 200),
+    tenantSlug: tenantSlugSchema,
+    baseCurrency: isoCurrencySchema,
+    planCode: trimmedRequired("Plan", 32),
+    timezone: ianaTimezoneSchema,
+    adminFullName: trimmedRequired("Administrator Name", 200),
+    adminEmail: strictEmailSchema,
+    adminPassword: passwordSchema,
+    confirmPassword: z.string().min(1, "Please confirm the administrator password"),
+  })
+  .refine((d) => d.adminPassword === d.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
+const supportSessionSchema = z.object({
+  reason: trimmedRequired("Support Reason", 500),
+});
+
+function deriveSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63);
+}
+
 export default function PlatformConsolePage() {
   const [authed, setAuthed] = useState(false);
-  const [email, setEmail] = useState("platform@ims.dev");
-  const [password, setPassword] = useState("Password123!");
+  const [email, setEmail] = useState(isDev ? "platform@ims.dev" : "");
+  const [password, setPassword] = useState(isDev ? "Password123!" : "");
+  const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginFieldErrors, setLoginFieldErrors] = useState<Record<string, string>>({});
 
   const [tab, setTab] = useState<"tenants" | "plans" | "outbox" | "audit">("tenants");
   const [tenantsPage, setTenantsPage] = useState<PageResponse<TenantSummary> | null>(null);
@@ -94,19 +140,55 @@ export default function PlatformConsolePage() {
   const [auditPageIndex, setAuditPageIndex] = useState(0);
   const [auditPageSize, setAuditPageSize] = useState(25);
   const [message, setMessage] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [registerFieldErrors, setRegisterFieldErrors] = useState<Record<string, string>>({});
   const [registering, setRegistering] = useState(false);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [tenantForm, setTenantForm] = useState({
     tenantName: "",
     tenantSlug: "",
     baseCurrency: "USD",
     planCode: "TRIAL",
+    timezone:
+      typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+        : "UTC",
     adminFullName: "",
     adminEmail: "",
     adminPassword: "",
+    confirmPassword: "",
   });
+
+  const [statusTarget, setStatusTarget] = useState<{
+    tenant: TenantSummary;
+    nextStatus: "ACTIVE" | "SUSPENDED";
+  } | null>(null);
+  const [planTarget, setPlanTarget] = useState<{
+    tenant: TenantSummary;
+    planCode: string;
+  } | null>(null);
+  const [supportTarget, setSupportTarget] = useState<TenantSummary | null>(null);
+  const [supportReason, setSupportReason] = useState("");
+  const [supportError, setSupportError] = useState<string | null>(null);
+  const [supportFieldErrors, setSupportFieldErrors] = useState<Record<string, string>>({});
+
+  const timezoneOptions = useMemo(() => {
+    try {
+      const supported =
+        (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ??
+        [];
+      const list = supported.includes("UTC") ? supported : ["UTC", ...supported];
+      if (tenantForm.timezone && !list.includes(tenantForm.timezone)) {
+        list.unshift(tenantForm.timezone);
+      }
+      return list.map((tz) => ({ value: tz, label: tz }));
+    } catch {
+      return [{ value: "UTC", label: "UTC" }];
+    }
+  }, [tenantForm.timezone]);
 
   const loadTenants = useCallback(async () => {
     try {
@@ -178,16 +260,27 @@ export default function PlatformConsolePage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(platformLoginSchema, { email, password });
+    if (!parsed.ok) {
+      setLoginFieldErrors(parsed.fieldErrors);
+      setLoginError(parsed.firstError);
+      return;
+    }
+
+    setLoggingIn(true);
     setLoginError(null);
+    setLoginFieldErrors({});
     try {
       const res = await fetch(`${PLATFORM_API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(parsed.data),
       });
       if (!res.ok) {
-        setLoginError("Invalid platform operator credentials");
-        toast.error("Invalid platform operator credentials");
+        const d = await res.json().catch(() => ({}));
+        const msg = d.message ?? "Invalid platform operator credentials";
+        setLoginError(msg);
+        toast.error(msg);
         return;
       }
       setAuthed(true);
@@ -196,44 +289,61 @@ export default function PlatformConsolePage() {
     } catch {
       setLoginError("Unable to reach platform authentication server");
       toast.error("Unable to reach platform authentication server");
+    } finally {
+      setLoggingIn(false);
     }
   }
 
   async function handleRegisterTenant(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(registerTenantSchema, tenantForm);
+    if (!parsed.ok) {
+      setRegisterFieldErrors(parsed.fieldErrors);
+      setRegisterError(parsed.firstError);
+      return;
+    }
+
     setRegisterError(null);
+    setRegisterFieldErrors({});
     setRegistering(true);
     try {
       const res = await fetch(`${PLATFORM_API_BASE}/tenants`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tenantName: tenantForm.tenantName,
-          tenantSlug: tenantForm.tenantSlug,
-          baseCurrency: tenantForm.baseCurrency,
-          planCode: tenantForm.planCode,
-          adminFullName: tenantForm.adminFullName,
-          adminEmail: tenantForm.adminEmail,
-          adminPassword: tenantForm.adminPassword,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+          tenantName: parsed.data.tenantName,
+          tenantSlug: parsed.data.tenantSlug,
+          baseCurrency: parsed.data.baseCurrency,
+          planCode: parsed.data.planCode,
+          timezone: parsed.data.timezone,
+          adminFullName: parsed.data.adminFullName,
+          adminEmail: parsed.data.adminEmail,
+          adminPassword: parsed.data.adminPassword,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.message ?? "Failed to register tenant";
+        setRegisterFieldErrors(data.fields ?? {});
         setRegisterError(msg);
         toast.error("Failed to register tenant", { description: msg });
         return;
       }
       setShowRegisterModal(false);
+      setSlugManuallyEdited(false);
       setTenantForm({
         tenantName: "",
         tenantSlug: "",
         baseCurrency: "USD",
         planCode: "TRIAL",
+        timezone:
+          typeof Intl !== "undefined"
+            ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+            : "UTC",
         adminFullName: "",
         adminEmail: "",
         adminPassword: "",
+        confirmPassword: "",
       });
       setMessage(`Registered tenant ${data.name} (${data.slug})`);
       toast.success("Tenant provisioned", { description: `${data.name} (${data.slug})` });
@@ -245,6 +355,40 @@ export default function PlatformConsolePage() {
     } finally {
       setRegistering(false);
     }
+  }
+
+  async function handleStartSupportSession(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supportTarget) return;
+    const parsed = validateWithZod(supportSessionSchema, { reason: supportReason });
+    if (!parsed.ok) {
+      setSupportFieldErrors(parsed.fieldErrors);
+      setSupportError(parsed.firstError);
+      return;
+    }
+
+    setSupportError(null);
+    setSupportFieldErrors({});
+    const target = supportTarget;
+    const res = await fetch(`${PLATFORM_API_BASE}/tenants/${target.id}/support-sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: parsed.data.reason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.message ?? "Failed to start support session";
+      setSupportError(msg);
+      toast.error(msg);
+      return;
+    }
+    setSupportTarget(null);
+    setSupportReason("");
+    setMessage(`Started support session ${data.sessionId} for ${target.slug}`);
+    toast.warning("Support session started", {
+      description: `Session ${data.sessionId} for ${target.slug} (audited)`,
+    });
+    await loadAll();
   }
 
   const tenantColumns = useMemo<ColumnDef<TenantSummary, unknown>[]>(
@@ -277,23 +421,10 @@ export default function PlatformConsolePage() {
           return (
             <Select
               value={t.planCode}
-              onValueChange={async (planCode) => {
-                try {
-                  const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/plan`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ planCode }),
-                  });
-                  if (!res.ok) {
-                    const err = await res.json().catch(() => ({}));
-                    toast.error("Failed to update plan", { description: err.message });
-                    return;
-                  }
-                  setMessage(`Updated ${t.slug} plan to ${planCode}`);
-                  toast.success(`Updated ${t.slug} plan to ${planCode}`);
-                  await loadAll();
-                } catch {
-                  toast.error("Failed to update plan");
+              disabled={busyKey === `plan-${t.id}`}
+              onValueChange={(planCode) => {
+                if (planCode !== t.planCode) {
+                  setPlanTarget({ tenant: t, planCode });
                 }
               }}
             >
@@ -321,30 +452,15 @@ export default function PlatformConsolePage() {
         header: () => <div className="text-right">Actions</div>,
         cell: ({ row }) => {
           const t = row.original;
+          const nextStatus = t.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
           return (
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
-                onClick={async () => {
-                  const next = t.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
-                  try {
-                    const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/status`, {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ status: next }),
-                    });
-                    if (!res.ok) {
-                      toast.error("Failed to update tenant status");
-                      return;
-                    }
-                    toast.success(`Tenant ${t.slug} is now ${next}`);
-                    await loadAll();
-                  } catch {
-                    toast.error("Failed to update tenant status");
-                  }
-                }}
+                disabled={busyKey === `status-${t.id}`}
+                onClick={() => setStatusTarget({ tenant: t, nextStatus })}
               >
                 {t.status === "ACTIVE" ? "Suspend" : "Activate"}
               </Button>
@@ -352,7 +468,9 @@ export default function PlatformConsolePage() {
                 type="button"
                 variant="outline"
                 size="xs"
+                disabled={busyKey === `snap-${t.id}`}
                 onClick={async () => {
+                  setBusyKey(`snap-${t.id}`);
                   try {
                     const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/usage-snapshots`, {
                       method: "POST",
@@ -367,6 +485,8 @@ export default function PlatformConsolePage() {
                     toast.success(`Snapshot for ${t.slug}`, { description: msg });
                   } catch {
                     toast.error("Failed to capture usage snapshot");
+                  } finally {
+                    setBusyKey(null);
                   }
                 }}
               >
@@ -377,26 +497,11 @@ export default function PlatformConsolePage() {
                 variant="outline"
                 size="xs"
                 className="border-[var(--border-warning)] bg-[var(--status-warning-bg)]/50 text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-bg)]"
-                onClick={async () => {
-                  try {
-                    const res = await fetch(`${PLATFORM_API_BASE}/tenants/${t.id}/support-sessions`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ reason: "Platform Console support check" }),
-                    });
-                    if (!res.ok) {
-                      toast.error("Failed to start support session");
-                      return;
-                    }
-                    const sess = await res.json();
-                    setMessage(`Started support session ${sess.sessionId} for ${t.slug}`);
-                    toast.warning("Support session started", {
-                      description: `Session ${sess.sessionId} for ${t.slug} (audited)`,
-                    });
-                    await loadAll();
-                  } catch {
-                    toast.error("Failed to start support session");
-                  }
+                onClick={() => {
+                  setSupportReason("");
+                  setSupportError(null);
+                  setSupportFieldErrors({});
+                  setSupportTarget(t);
                 }}
               >
                 Support Session
@@ -406,7 +511,7 @@ export default function PlatformConsolePage() {
         },
       },
     ],
-    [plans, loadAll]
+    [plans, busyKey]
   );
 
   if (!authed) {
@@ -414,28 +519,47 @@ export default function PlatformConsolePage() {
       <AuthCardLayout
         icon={<Shield className="h-5 w-5" />}
         title="IMS Platform Admin Console"
-        subtitle="Sign in with your operator account (platform@ims.dev)."
+        subtitle="Sign in with your operator account."
         error={loginError}
       >
-        <form onSubmit={handleLogin} className="space-y-4">
-          <FormField label="Email" required>
+        <form onSubmit={handleLogin} noValidate className="space-y-4">
+          <FormField label="Email" htmlFor="platform-email" required error={loginFieldErrors.email}>
             <Input
+              id="platform-email"
               type="email"
+              autoComplete="email"
+              maxLength={255}
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setLoginError(null);
+                setLoginFieldErrors((p) => ({ ...p, email: "" }));
+              }}
             />
           </FormField>
-          <FormField label="Password" required>
+          <FormField
+            label="Password"
+            htmlFor="platform-password"
+            required
+            error={loginFieldErrors.password}
+          >
             <Input
+              id="platform-password"
               type="password"
+              autoComplete="current-password"
+              maxLength={72}
               required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setLoginError(null);
+                setLoginFieldErrors((p) => ({ ...p, password: "" }));
+              }}
             />
           </FormField>
-          <Button type="submit" className="w-full">
-            Sign In
+          <Button type="submit" disabled={loggingIn} className="w-full">
+            {loggingIn ? "Signing In…" : "Sign In"}
           </Button>
         </form>
       </AuthCardLayout>
@@ -499,6 +623,8 @@ export default function PlatformConsolePage() {
                   size="sm"
                   onClick={() => {
                     setRegisterError(null);
+                    setRegisterFieldErrors({});
+                    setSlugManuallyEdited(false);
                     setShowRegisterModal(true);
                   }}
                 >
@@ -538,40 +664,100 @@ export default function PlatformConsolePage() {
                   <div className="text-xs text-muted-foreground">{p.description}</div>
                 </div>
                 <div className="max-h-96 space-y-1.5 overflow-y-auto">
-                  {p.features.map((f) => (
-                    <label
-                      key={f.featureKey}
-                      className="flex items-center justify-between border-b border-border/60 py-1 text-xs"
-                    >
-                      <span className="font-mono">{f.featureKey}</span>
-                      <Switch
-                        checked={f.enabled}
-                        onCheckedChange={async (checked) => {
-                          try {
-                            const res = await fetch(
-                              `${PLATFORM_API_BASE}/plans/${p.id}/features/${f.featureKey}`,
-                              {
-                                method: "PUT",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ enabled: checked, limitValue: f.limitValue }),
+                  {p.features.map((f) => {
+                    const featureBusy = busyKey === `feat-${p.id}-${f.featureKey}`;
+                    return (
+                      <div
+                        key={f.featureKey}
+                        className="flex items-center justify-between gap-2 border-b border-border/60 py-1 text-xs"
+                      >
+                        <span className="truncate font-mono">{f.featureKey}</span>
+                        <div className="flex items-center gap-2">
+                          {f.limitValue !== null && (
+                            <Input
+                              type="number"
+                              min={0}
+                              step={1}
+                              disabled={featureBusy}
+                              defaultValue={f.limitValue}
+                              aria-label={`${p.code} ${f.featureKey} limit`}
+                              className="h-6 w-20 px-1.5 text-right font-mono text-[11px]"
+                              onBlur={async (e) => {
+                                const raw = e.target.value.trim();
+                                const parsedVal = Number(raw);
+                                if (
+                                  raw === "" ||
+                                  !Number.isInteger(parsedVal) ||
+                                  parsedVal < 0 ||
+                                  parsedVal === f.limitValue
+                                ) {
+                                  e.target.value = String(f.limitValue);
+                                  return;
+                                }
+                                setBusyKey(`feat-${p.id}-${f.featureKey}`);
+                                try {
+                                  const res = await fetch(
+                                    `${PLATFORM_API_BASE}/plans/${p.id}/features/${f.featureKey}`,
+                                    {
+                                      method: "PUT",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({
+                                        enabled: f.enabled,
+                                        limitValue: parsedVal,
+                                      }),
+                                    }
+                                  );
+                                  if (!res.ok) {
+                                    const err = await res.json().catch(() => ({}));
+                                    toast.error(err.message ?? "Failed to update limit");
+                                    e.target.value = String(f.limitValue);
+                                    return;
+                                  }
+                                  toast.success(`Updated ${p.code} · ${f.featureKey} limit`);
+                                  await loadAll();
+                                } finally {
+                                  setBusyKey(null);
+                                }
+                              }}
+                            />
+                          )}
+                          <Switch
+                            checked={f.enabled}
+                            disabled={featureBusy}
+                            onCheckedChange={async (checked) => {
+                              setBusyKey(`feat-${p.id}-${f.featureKey}`);
+                              try {
+                                const res = await fetch(
+                                  `${PLATFORM_API_BASE}/plans/${p.id}/features/${f.featureKey}`,
+                                  {
+                                    method: "PUT",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      enabled: checked,
+                                      limitValue: f.limitValue,
+                                    }),
+                                  }
+                                );
+                                if (!res.ok) {
+                                  const err = await res.json().catch(() => ({}));
+                                  const msg = err.message ?? "Feature dependency conflict";
+                                  setMessage(msg);
+                                  toast.error("Feature dependency conflict", { description: msg });
+                                  return;
+                                }
+                                toast.success(`Updated ${p.code} · ${f.featureKey}`);
+                                await loadAll();
+                              } catch {
+                                toast.error("Failed to update feature");
+                              } finally {
+                                setBusyKey(null);
                               }
-                            );
-                            if (!res.ok) {
-                              const err = await res.json().catch(() => ({}));
-                              const msg = err.message ?? "Feature dependency conflict";
-                              setMessage(msg);
-                              toast.error("Feature dependency conflict", { description: msg });
-                              return;
-                            }
-                            toast.success(`Updated ${p.code} · ${f.featureKey}`);
-                            await loadAll();
-                          } catch {
-                            toast.error("Failed to update feature");
-                          }
-                        }}
-                      />
-                    </label>
-                  ))}
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </Card>
             ))}
@@ -605,19 +791,26 @@ export default function PlatformConsolePage() {
                     <Button
                       type="button"
                       size="xs"
+                      disabled={busyKey === `outbox-${row.original.id}`}
                       onClick={async () => {
+                        setBusyKey(`outbox-${row.original.id}`);
                         try {
-                          const res = await fetch(`${PLATFORM_API_BASE}/outbox/${row.original.id}/retry`, {
-                            method: "POST",
-                          });
+                          const res = await fetch(
+                            `${PLATFORM_API_BASE}/outbox/${row.original.id}/retry`,
+                            { method: "POST" }
+                          );
                           if (!res.ok) {
                             toast.error("Failed to retry outbox event");
                             return;
                           }
-                          toast.success("Outbox retry queued", { description: row.original.eventType });
+                          toast.success("Outbox retry queued", {
+                            description: row.original.eventType,
+                          });
                           await loadOutbox();
                         } catch {
                           toast.error("Failed to retry outbox event");
+                        } finally {
+                          setBusyKey(null);
                         }
                       }}
                     >
@@ -651,7 +844,9 @@ export default function PlatformConsolePage() {
                 <Button
                   type="button"
                   size="xs"
+                  disabled={busyKey === `outbox-${ev.id}`}
                   onClick={async () => {
+                    setBusyKey(`outbox-${ev.id}`);
                     try {
                       const res = await fetch(`${PLATFORM_API_BASE}/outbox/${ev.id}/retry`, {
                         method: "POST",
@@ -664,6 +859,8 @@ export default function PlatformConsolePage() {
                       await loadOutbox();
                     } catch {
                       toast.error("Failed to retry outbox event");
+                    } finally {
+                      setBusyKey(null);
                     }
                   }}
                 >
@@ -739,22 +936,29 @@ export default function PlatformConsolePage() {
         submitLabel={registering ? "Provisioning…" : "Register Tenant"}
         onSubmit={handleRegisterTenant}
       >
-        <FormField label="Organization Name" required>
+        <FormField
+          label="Organization Name"
+          htmlFor="reg-org-name"
+          required
+          error={registerFieldErrors.tenantName}
+        >
           <Input
+            id="reg-org-name"
             type="text"
+            maxLength={200}
             required
             value={tenantForm.tenantName}
             onChange={(e) => {
               const name = e.target.value;
+              setRegisterFieldErrors((p) => ({
+                ...p,
+                tenantName: "",
+                ...(!slugManuallyEdited ? { tenantSlug: "" } : {}),
+              }));
               setTenantForm((prev) => ({
                 ...prev,
                 tenantName: name,
-                tenantSlug: prev.tenantSlug
-                  ? prev.tenantSlug
-                  : name
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, "-")
-                      .replace(/^-|-$/g, ""),
+                tenantSlug: slugManuallyEdited ? prev.tenantSlug : deriveSlug(name),
               }));
             }}
             placeholder="Apex Precision Systems"
@@ -762,17 +966,29 @@ export default function PlatformConsolePage() {
         </FormField>
 
         <div className="grid grid-cols-3 gap-2">
-          <FormField label="Tenant Slug" required className="col-span-2">
+          <FormField
+            label="Tenant Slug"
+            htmlFor="reg-slug"
+            required
+            className="col-span-2"
+            error={registerFieldErrors.tenantSlug}
+          >
             <Input
+              id="reg-slug"
               type="text"
+              maxLength={63}
               required
               value={tenantForm.tenantSlug}
-              onChange={(e) => setTenantForm({ ...tenantForm, tenantSlug: e.target.value })}
+              onChange={(e) => {
+                setSlugManuallyEdited(true);
+                setRegisterFieldErrors((p) => ({ ...p, tenantSlug: "" }));
+                setTenantForm({ ...tenantForm, tenantSlug: e.target.value.toLowerCase() });
+              }}
               placeholder="apex-precision"
               className="font-mono"
             />
           </FormField>
-          <FormField label="Currency">
+          <FormField label="Currency" error={registerFieldErrors.baseCurrency}>
             <CurrencySelect
               compact
               value={tenantForm.baseCurrency}
@@ -781,55 +997,221 @@ export default function PlatformConsolePage() {
           </FormField>
         </div>
 
-        <FormField label="Plan">
-          <Select
-            value={tenantForm.planCode}
-            onValueChange={(val) => setTenantForm({ ...tenantForm, planCode: val })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {plans.length === 0 ? (
-                <SelectItem value="TRIAL">TRIAL</SelectItem>
-              ) : (
-                plans.map((p) => (
-                  <SelectItem key={p.id} value={p.code}>
-                    {p.name} ({p.code})
-                  </SelectItem>
-                ))
-              )}
-            </SelectContent>
-          </Select>
-        </FormField>
+        <div className="grid grid-cols-2 gap-2">
+          <FormField label="Plan" error={registerFieldErrors.planCode}>
+            <Select
+              value={tenantForm.planCode}
+              onValueChange={(val) => setTenantForm({ ...tenantForm, planCode: val })}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {plans.length === 0 ? (
+                  <SelectItem value="TRIAL">TRIAL</SelectItem>
+                ) : (
+                  plans.map((p) => (
+                    <SelectItem key={p.id} value={p.code}>
+                      {p.name} ({p.code})
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label="Timezone" required error={registerFieldErrors.timezone}>
+            <Combobox
+              value={tenantForm.timezone}
+              onValueChange={(val) => {
+                setRegisterFieldErrors((p) => ({ ...p, timezone: "" }));
+                setTenantForm({ ...tenantForm, timezone: val });
+              }}
+              placeholder="Select timezone…"
+              searchPlaceholder="Search IANA timezones…"
+              options={timezoneOptions}
+            />
+          </FormField>
+        </div>
 
-        <FormField label="Administrator Name" required>
+        <FormField
+          label="Administrator Name"
+          htmlFor="reg-admin-name"
+          required
+          error={registerFieldErrors.adminFullName}
+        >
           <Input
+            id="reg-admin-name"
             type="text"
+            maxLength={200}
             required
             value={tenantForm.adminFullName}
-            onChange={(e) => setTenantForm({ ...tenantForm, adminFullName: e.target.value })}
+            onChange={(e) => {
+              setRegisterFieldErrors((p) => ({ ...p, adminFullName: "" }));
+              setTenantForm({ ...tenantForm, adminFullName: e.target.value });
+            }}
             placeholder="Jordan Chen"
           />
         </FormField>
 
-        <FormField label="Administrator Email" required>
+        <FormField
+          label="Administrator Email"
+          htmlFor="reg-admin-email"
+          required
+          error={registerFieldErrors.adminEmail}
+        >
           <Input
+            id="reg-admin-email"
             type="email"
+            maxLength={255}
             required
             value={tenantForm.adminEmail}
-            onChange={(e) => setTenantForm({ ...tenantForm, adminEmail: e.target.value })}
+            onChange={(e) => {
+              setRegisterFieldErrors((p) => ({ ...p, adminEmail: "" }));
+              setTenantForm({ ...tenantForm, adminEmail: e.target.value });
+            }}
             placeholder="jordan@apex-precision.com"
           />
         </FormField>
 
-        <FormField label="Password (min 8 chars)" required>
-          <Input
-            type="password"
+        <div className="grid grid-cols-2 gap-2">
+          <FormField
+            label="Password"
+            htmlFor="reg-admin-password"
             required
-            minLength={8}
-            value={tenantForm.adminPassword}
-            onChange={(e) => setTenantForm({ ...tenantForm, adminPassword: e.target.value })}
+            hint="8–72 chars"
+            error={registerFieldErrors.adminPassword}
+          >
+            <Input
+              id="reg-admin-password"
+              type="password"
+              minLength={8}
+              maxLength={72}
+              required
+              value={tenantForm.adminPassword}
+              onChange={(e) => {
+                setRegisterFieldErrors((p) => ({ ...p, adminPassword: "" }));
+                setTenantForm({ ...tenantForm, adminPassword: e.target.value });
+              }}
+            />
+          </FormField>
+          <FormField
+            label="Confirm Password"
+            htmlFor="reg-admin-confirm"
+            required
+            error={registerFieldErrors.confirmPassword}
+          >
+            <Input
+              id="reg-admin-confirm"
+              type="password"
+              minLength={8}
+              maxLength={72}
+              required
+              value={tenantForm.confirmPassword}
+              onChange={(e) => {
+                setRegisterFieldErrors((p) => ({ ...p, confirmPassword: "" }));
+                setTenantForm({ ...tenantForm, confirmPassword: e.target.value });
+              }}
+            />
+          </FormField>
+        </div>
+      </FormModal>
+
+      <ConfirmDialog
+        open={Boolean(statusTarget)}
+        onOpenChange={(open) => !open && setStatusTarget(null)}
+        title={`${statusTarget?.nextStatus === "SUSPENDED" ? "Suspend" : "Activate"} tenant ${statusTarget?.tenant.slug ?? ""}?`}
+        description={
+          statusTarget?.nextStatus === "SUSPENDED"
+            ? "Users in this tenant will immediately lose access until reactivated."
+            : "Users in this tenant will regain access to their workspace."
+        }
+        variant={statusTarget?.nextStatus === "SUSPENDED" ? "destructive" : "default"}
+        confirmLabel={statusTarget?.nextStatus === "SUSPENDED" ? "Suspend Tenant" : "Activate Tenant"}
+        onConfirm={async () => {
+          if (!statusTarget) return;
+          const { tenant, nextStatus } = statusTarget;
+          setBusyKey(`status-${tenant.id}`);
+          try {
+            const res = await fetch(`${PLATFORM_API_BASE}/tenants/${tenant.id}/status`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: nextStatus }),
+            });
+            if (!res.ok) {
+              toast.error("Failed to update tenant status");
+              return;
+            }
+            toast.success(`Tenant ${tenant.slug} is now ${nextStatus}`);
+            await loadAll();
+          } catch {
+            toast.error("Failed to update tenant status");
+          } finally {
+            setBusyKey(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(planTarget)}
+        onOpenChange={(open) => !open && setPlanTarget(null)}
+        title={`Change plan for ${planTarget?.tenant.slug ?? ""} to ${planTarget?.planCode ?? ""}?`}
+        description="Feature entitlements and usage quotas will be updated immediately."
+        variant="default"
+        confirmLabel="Update Plan"
+        onConfirm={async () => {
+          if (!planTarget) return;
+          const { tenant, planCode } = planTarget;
+          setBusyKey(`plan-${tenant.id}`);
+          try {
+            const res = await fetch(`${PLATFORM_API_BASE}/tenants/${tenant.id}/plan`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ planCode }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              toast.error("Failed to update plan", { description: err.message });
+              return;
+            }
+            setMessage(`Updated ${tenant.slug} plan to ${planCode}`);
+            toast.success(`Updated ${tenant.slug} plan to ${planCode}`);
+            await loadAll();
+          } catch {
+            toast.error("Failed to update plan");
+          } finally {
+            setBusyKey(null);
+          }
+        }}
+      />
+
+      <FormModal
+        open={Boolean(supportTarget)}
+        onOpenChange={(open) => !open && setSupportTarget(null)}
+        title={`Start Support Session · ${supportTarget?.slug ?? ""}`}
+        description="Provide an audited support reason before impersonating this tenant."
+        maxWidthClass="sm:max-w-md"
+        error={supportError}
+        submitLabel="Start Session"
+        onSubmit={handleStartSupportSession}
+      >
+        <FormField
+          label="Audit Reason"
+          htmlFor="support-reason"
+          required
+          error={supportFieldErrors.reason}
+        >
+          <Textarea
+            id="support-reason"
+            rows={3}
+            maxLength={500}
+            required
+            value={supportReason}
+            onChange={(e) => {
+              setSupportReason(e.target.value);
+              setSupportError(null);
+              setSupportFieldErrors({});
+            }}
+            placeholder="e.g. Investigating ticket #1428 stock sync discrepancy"
           />
         </FormField>
       </FormModal>

@@ -2,31 +2,63 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { AuthCardLayout, Button, Input, Label, toast } from "@ims/ui";
+import {
+  AuthCardLayout,
+  Button,
+  FormField,
+  Input,
+  strictEmailSchema,
+  toast,
+  validateWithZod,
+  z,
+} from "@ims/ui";
+
+const forgotSchema = z.object({
+  email: strictEmailSchema,
+});
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(forgotSchema, { email });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      setError(parsed.firstError);
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    setFieldErrors({});
     try {
       const res = await fetch("/api/v1/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(parsed.data),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        toast.error("Failed to request password reset", { description: d.message });
+        const msg = d.message ?? "Failed to request password reset";
+        setFieldErrors(d.fields ?? {});
+        setError(msg);
+        toast.error("Failed to request password reset", { description: msg });
         return;
       }
+      setEmail(parsed.data.email);
       setSent(true);
-      toast.success("Recovery link requested", { description: email });
+      toast.success("Recovery link requested", { description: parsed.data.email });
     } catch (err) {
-      toast.error("Failed to request password reset", {
-        description: err instanceof Error ? err.message : "Network error",
-      });
+      const msg = err instanceof Error ? err.message : "Network error";
+      setError(msg);
+      toast.error("Failed to request password reset", { description: msg });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -34,6 +66,7 @@ export default function ForgotPasswordPage() {
     <AuthCardLayout
       title="Reset Password"
       subtitle="Enter your work email and we will send recovery instructions."
+      error={error}
       successMessage={
         sent ? (
           <>
@@ -48,19 +81,24 @@ export default function ForgotPasswordPage() {
       }
     >
       {!sent && (
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="forgot-email">Work Email</Label>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <FormField label="Work Email" htmlFor="forgot-email" required error={fieldErrors.email}>
             <Input
               id="forgot-email"
               type="email"
+              autoComplete="email"
+              maxLength={255}
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError(null);
+                setFieldErrors({});
+              }}
             />
-          </div>
-          <Button type="submit" className="w-full">
-            Send Reset Link
+          </FormField>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? "Sending…" : "Send Reset Link"}
           </Button>
         </form>
       )}

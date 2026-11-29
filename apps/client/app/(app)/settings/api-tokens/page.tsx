@@ -14,17 +14,35 @@ import {
   Card,
   ConfirmDialog,
   DataTable,
+  FormField,
+  getApiFieldErrors,
   Input,
   StatusBadge,
   toast,
   toastApiError,
+  todayIsoDate,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate } from "@/lib/entitlements";
 import { CopySecretBanner } from "@/components/copy-secret-banner";
 import { KeyRound, Trash2 } from "lucide-react";
 
+const tokenSchema = z.object({
+  name: trimmedRequired("Token Description", 150),
+  expiresAt: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || v > todayIsoDate(), "Expiration date must be in the future")
+    .transform((v) => (v === "" ? undefined : new Date(`${v}T23:59:59Z`).toISOString())),
+});
+
 export default function ApiTokensSettingsPage() {
   const [name, setName] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<ApiTokenView | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
@@ -40,18 +58,33 @@ export default function ApiTokensSettingsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(tokenSchema, { name, expiresAt });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      return;
+    }
+
+    setCreating(true);
+    setFieldErrors({});
     try {
       const res = await apiFetch<CreatedApiTokenResponse>("/api/v1/settings/api-tokens", {
         method: "POST",
-        body: JSON.stringify({ name, scopes: [] }),
+        body: JSON.stringify({
+          name: parsed.data.name,
+          scopes: [],
+          expiresAt: parsed.data.expiresAt,
+        }),
       });
-      const tokenName = name;
       setName("");
+      setExpiresAt("");
       setCreatedSecret(res.rawToken);
-      toast.success("API token generated", { description: tokenName });
+      toast.success("API token generated", { description: parsed.data.name });
       refetch();
     } catch (err) {
+      setFieldErrors(getApiFieldErrors(err));
       toastApiError(err, "Failed to generate API token");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -122,7 +155,7 @@ export default function ApiTokensSettingsPage() {
     <FeatureGate feature="API_ACCESS" fallback="not-in-plan">
       <div className="space-y-6">
         <Card>
-          <form onSubmit={handleCreate}>
+          <form onSubmit={handleCreate} noValidate>
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-primary" />
               <h2 className="text-[15px] font-semibold text-foreground">
@@ -141,16 +174,46 @@ export default function ApiTokensSettingsPage() {
               />
             )}
 
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <Input
-                type="text"
+            <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
+              <FormField
+                label="Token Description"
+                htmlFor="token-name"
                 required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Token description (e.g. ERP Sync Worker)"
-                className="flex-1"
-              />
-              <Button type="submit" className="w-full sm:w-auto">Generate Token</Button>
+                error={fieldErrors.name}
+                className="sm:col-span-2"
+              >
+                <Input
+                  id="token-name"
+                  type="text"
+                  maxLength={150}
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setFieldErrors((p) => ({ ...p, name: "" }));
+                  }}
+                  placeholder="Token description (e.g. ERP Sync Worker)"
+                />
+              </FormField>
+              <FormField
+                label="Expires On (Optional)"
+                htmlFor="token-expires"
+                error={fieldErrors.expiresAt}
+              >
+                <Input
+                  id="token-expires"
+                  type="date"
+                  min={todayIsoDate()}
+                  value={expiresAt}
+                  onChange={(e) => {
+                    setExpiresAt(e.target.value);
+                    setFieldErrors((p) => ({ ...p, expiresAt: "" }));
+                  }}
+                />
+              </FormField>
+              <Button type="submit" disabled={creating} className="w-full sm:w-auto">
+                {creating ? "Generating…" : "Generate Token"}
+              </Button>
             </div>
           </form>
         </Card>
@@ -215,10 +278,9 @@ export default function ApiTokensSettingsPage() {
             </>
           }
           confirmLabel="Revoke Token"
-          onConfirm={() => {
+          onConfirm={async () => {
             if (revokeTarget) {
-              handleRevoke(revokeTarget.id);
-              setRevokeTarget(null);
+              await handleRevoke(revokeTarget.id);
             }
           }}
         />

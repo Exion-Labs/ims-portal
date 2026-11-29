@@ -186,16 +186,20 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Phase 0 Generic Import Wizard Demo (Desktop/Tablet) */}
+      {/* Generic Catalog Import Wizard (Desktop/Tablet) */}
       <div className="hidden md:block">
         <FeatureGate feature="IMPORT_EXPORT">
           <ImportWizard
-            targetType="PartCatalogPreview"
+            targetType="PARTS"
             targetFields={[
               { key: "ipn", label: "Internal Part Number (IPN)", required: true },
               { key: "name", label: "Part Name", required: true },
+              { key: "description", label: "Description", required: false },
               { key: "category", label: "Category Path", required: false },
               { key: "unit", label: "Unit of Measure", required: false },
+              { key: "minimumStock", label: "Minimum Stock", required: false },
+              { key: "purchaseable", label: "Purchaseable (true/false)", required: false },
+              { key: "salable", label: "Salable (true/false)", required: false },
             ]}
           />
         </FeatureGate>

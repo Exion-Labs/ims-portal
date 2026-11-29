@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@ims/api-client";
 import {
   Alert,
@@ -8,14 +8,21 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  FormField,
+  getApiFieldErrors,
+  httpUrlSchema,
   Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Textarea,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { FileText, Plus, Radio, Trash2, Webhook } from "lucide-react";
@@ -39,6 +46,28 @@ interface WebhookSubscriptionView {
   failureCount: number;
 }
 
+const DEFAULT_TPL_HTML = "<h1>{{name}}</h1><p>IPN: {{ipn}}</p>";
+
+const templateSchema = z.object({
+  name: trimmedRequired("Template Name", 150),
+  entityType: z.enum(["PART", "PURCHASE_ORDER", "BUILD_ORDER", "SALES_ORDER"]),
+  templateHtml: trimmedRequired("Handlebars XHTML", 50000).superRefine((html, ctx) => {
+    if (typeof DOMParser === "undefined") return;
+    const doc = new DOMParser().parseFromString(`<root>${html}</root>`, "application/xhtml+xml");
+    if (doc.querySelector("parsererror")) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Template must be well-formed XHTML (check unclosed tags or entities)",
+      });
+    }
+  }),
+});
+
+const webhookSchema = z.object({
+  name: trimmedRequired("Webhook Name", 150),
+  targetUrl: httpUrlSchema({ required: true, disallowLocal: true, max: 1024 }),
+});
+
 export default function IntegrationsSettingsPage() {
   const { hasFeature, hasPermission } = useEntitlements();
 
@@ -46,18 +75,20 @@ export default function IntegrationsSettingsPage() {
   const [webhooks, setWebhooks] = useState<WebhookSubscriptionView[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // New report template
   const [tplName, setTplName] = useState("");
   const [tplEntity, setTplEntity] = useState("PART");
-  const [tplHtml, setTplHtml] = useState("<h1>{{name}}</h1><p>IPN: {{ipn}}</p>");
+  const [tplHtml, setTplHtml] = useState(DEFAULT_TPL_HTML);
+  const [savingTpl, setSavingTpl] = useState(false);
+  const [tplErrors, setTplErrors] = useState<Record<string, string>>({});
 
-  // New webhook
   const [hookName, setHookName] = useState("");
   const [hookUrl, setHookUrl] = useState("");
+  const [savingHook, setSavingHook] = useState(false);
+  const [hookErrors, setHookErrors] = useState<Record<string, string>>({});
 
-  // SSE status
   const [sseStatus, setSseStatus] = useState<string>("Disconnected");
   const [sseEvents, setSseEvents] = useState<string[]>([]);
+  const esRef = useRef<EventSource | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<
     null | { type: "template" | "webhook"; id: string; name: string }
   >(null);
@@ -78,14 +109,20 @@ export default function IntegrationsSettingsPage() {
 
   useEffect(() => {
     loadData();
+    return () => {
+      esRef.current?.close();
+    };
   }, [loadData]);
 
   async function handleConnectSse() {
+    if (sseStatus === "Connecting...") return;
+    esRef.current?.close();
     setSseStatus("Connecting...");
     try {
       const { ticket } = await apiFetch<{ ticket: string }>("/api/v1/events/ticket", { method: "POST" });
       const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8080";
       const es = new EventSource(`${baseUrl}/api/v1/events?ticket=${encodeURIComponent(ticket)}`);
+      esRef.current = es;
       es.addEventListener("connected", (e) => {
         setSseStatus("Connected");
         setSseEvents((prev) => [`connected: ${(e as MessageEvent).data}`, ...prev.slice(0, 9)]);
@@ -95,9 +132,12 @@ export default function IntegrationsSettingsPage() {
         setSseStatus("Error / Closed");
         toast.error("Live event stream disconnected");
         es.close();
+        if (esRef.current === es) {
+          esRef.current = null;
+        }
       };
     } catch (err) {
-      setSseStatus(err instanceof Error ? err.message : "Failed to connect");
+      setSseStatus("Disconnected");
       toastApiError(err, "Failed to connect live stream");
     }
   }
@@ -124,50 +164,90 @@ export default function IntegrationsSettingsPage() {
           </h2>
           {hasPermission("ADMIN:CREATE") && (
             <form
+              noValidate
               onSubmit={async (e) => {
                 e.preventDefault();
+                const parsed = validateWithZod(templateSchema, {
+                  name: tplName,
+                  entityType: tplEntity,
+                  templateHtml: tplHtml,
+                });
+                if (!parsed.ok) {
+                  setTplErrors(parsed.fieldErrors);
+                  return;
+                }
+                setSavingTpl(true);
+                setTplErrors({});
                 try {
                   await apiFetch("/api/v1/reports/templates", {
                     method: "POST",
-                    body: JSON.stringify({ name: tplName, entityType: tplEntity, templateHtml: tplHtml, pageSize: "A4" }),
+                    body: JSON.stringify({ ...parsed.data, pageSize: "A4" }),
                   });
-                  const createdName = tplName;
                   setTplName("");
-                  toast.success("Report template created", { description: createdName });
+                  setTplHtml(DEFAULT_TPL_HTML);
+                  toast.success("Report template created", { description: parsed.data.name });
                   await loadData();
                 } catch (err) {
+                  setTplErrors(getApiFieldErrors(err));
                   toastApiError(err, "Failed to create report template");
+                } finally {
+                  setSavingTpl(false);
                 }
               }}
-              className="grid grid-cols-1 gap-3 md:grid-cols-4"
+              className="space-y-3"
             >
-              <Input
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <FormField label="Template Name" htmlFor="tpl-name" required error={tplErrors.name}>
+                  <Input
+                    id="tpl-name"
+                    maxLength={150}
+                    required
+                    value={tplName}
+                    onChange={(e) => {
+                      setTplName(e.target.value);
+                      setTplErrors((p) => ({ ...p, name: "" }));
+                    }}
+                    placeholder="Template name"
+                  />
+                </FormField>
+                <FormField label="Entity Type" required error={tplErrors.entityType}>
+                  <Select value={tplEntity} onValueChange={setTplEntity}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PART">PART</SelectItem>
+                      <SelectItem value="PURCHASE_ORDER">PURCHASE_ORDER</SelectItem>
+                      <SelectItem value="BUILD_ORDER">BUILD_ORDER</SelectItem>
+                      <SelectItem value="SALES_ORDER">SALES_ORDER</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              </div>
+              <FormField
+                label="Handlebars XHTML"
+                htmlFor="tpl-html"
                 required
-                value={tplName}
-                onChange={(e) => setTplName(e.target.value)}
-                placeholder="Template name"
-              />
-              <Select value={tplEntity} onValueChange={setTplEntity}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="PART">PART</SelectItem>
-                  <SelectItem value="PURCHASE_ORDER">PURCHASE_ORDER</SelectItem>
-                  <SelectItem value="BUILD_ORDER">BUILD_ORDER</SelectItem>
-                  <SelectItem value="SALES_ORDER">SALES_ORDER</SelectItem>
-                </SelectContent>
-              </Select>
-              <Input
-                required
-                value={tplHtml}
-                onChange={(e) => setTplHtml(e.target.value)}
-                placeholder="Handlebars XHTML"
-                className="font-mono"
-              />
-              <Button type="submit">
-                <Plus className="h-4 w-4" /> Add Template
-              </Button>
+                error={tplErrors.templateHtml}
+              >
+                <Textarea
+                  id="tpl-html"
+                  rows={2}
+                  required
+                  value={tplHtml}
+                  onChange={(e) => {
+                    setTplHtml(e.target.value);
+                    setTplErrors((p) => ({ ...p, templateHtml: "" }));
+                  }}
+                  placeholder="Handlebars XHTML"
+                  className="font-mono text-[12px]"
+                />
+              </FormField>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={savingTpl}>
+                  <Plus className="h-4 w-4" /> {savingTpl ? "Adding…" : "Add Template"}
+                </Button>
+              </div>
             </form>
           )}
           <div className="divide-y">
@@ -203,42 +283,73 @@ export default function IntegrationsSettingsPage() {
           </h2>
           {hasPermission("ADMIN:CREATE") && (
             <form
+              noValidate
               onSubmit={async (e) => {
                 e.preventDefault();
+                const parsed = validateWithZod(webhookSchema, {
+                  name: hookName,
+                  targetUrl: hookUrl,
+                });
+                if (!parsed.ok) {
+                  setHookErrors(parsed.fieldErrors);
+                  return;
+                }
+                setSavingHook(true);
                 setError(null);
+                setHookErrors({});
                 try {
                   await apiFetch("/api/v1/webhooks", {
                     method: "POST",
-                    body: JSON.stringify({ name: hookName, targetUrl: hookUrl, eventTypes: ["*"] }),
+                    body: JSON.stringify({
+                      name: parsed.data.name,
+                      targetUrl: parsed.data.targetUrl,
+                      eventTypes: ["*"],
+                    }),
                   });
-                  const createdName = hookName;
                   setHookName("");
                   setHookUrl("");
-                  toast.success("Webhook subscribed", { description: createdName });
+                  toast.success("Webhook subscribed", { description: parsed.data.name });
                   await loadData();
                 } catch (err) {
+                  setHookErrors(getApiFieldErrors(err));
                   setError(err instanceof Error ? err.message : "Failed to create webhook");
                   toastApiError(err, "Failed to create webhook");
+                } finally {
+                  setSavingHook(false);
                 }
               }}
-              className="grid grid-cols-1 gap-3 md:grid-cols-3"
+              className="grid grid-cols-1 items-end gap-3 md:grid-cols-3"
             >
-              <Input
-                required
-                value={hookName}
-                onChange={(e) => setHookName(e.target.value)}
-                placeholder="Webhook name"
-              />
-              <Input
-                required
-                type="url"
-                value={hookUrl}
-                onChange={(e) => setHookUrl(e.target.value)}
-                placeholder="https://hooks.example.com/ims"
-                className="font-mono"
-              />
-              <Button type="submit">
-                <Plus className="h-4 w-4" /> Subscribe
+              <FormField label="Webhook Name" htmlFor="hook-name" required error={hookErrors.name}>
+                <Input
+                  id="hook-name"
+                  maxLength={150}
+                  required
+                  value={hookName}
+                  onChange={(e) => {
+                    setHookName(e.target.value);
+                    setHookErrors((p) => ({ ...p, name: "" }));
+                  }}
+                  placeholder="Webhook name"
+                />
+              </FormField>
+              <FormField label="Target URL" htmlFor="hook-url" required error={hookErrors.targetUrl}>
+                <Input
+                  id="hook-url"
+                  type="url"
+                  maxLength={1024}
+                  required
+                  value={hookUrl}
+                  onChange={(e) => {
+                    setHookUrl(e.target.value);
+                    setHookErrors((p) => ({ ...p, targetUrl: "" }));
+                  }}
+                  placeholder="https://hooks.example.com/ims"
+                  className="font-mono"
+                />
+              </FormField>
+              <Button type="submit" disabled={savingHook}>
+                <Plus className="h-4 w-4" /> {savingHook ? "Subscribing…" : "Subscribe"}
               </Button>
             </form>
           )}
@@ -274,8 +385,14 @@ export default function IntegrationsSettingsPage() {
             <h2 className="flex items-center gap-2 text-base font-semibold">
               <Radio className="h-4 w-4 text-emerald-500" /> Real-Time SSE Stream ({sseStatus})
             </h2>
-            <Button type="button" variant="outline" size="sm" onClick={handleConnectSse}>
-              Connect Live Stream
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={sseStatus === "Connecting..."}
+              onClick={handleConnectSse}
+            >
+              {sseStatus === "Connecting..." ? "Connecting…" : "Connect Live Stream"}
             </Button>
           </div>
           {sseEvents.length > 0 && (
@@ -297,7 +414,6 @@ export default function IntegrationsSettingsPage() {
         onConfirm={async () => {
           if (!deleteTarget) return;
           const target = deleteTarget;
-          setDeleteTarget(null);
           try {
             if (target.type === "template") {
               await apiFetch(`/api/v1/reports/templates/${target.id}`, { method: "DELETE" });

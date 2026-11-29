@@ -24,6 +24,9 @@ import {
   TabsTrigger,
   toast,
   toastApiError,
+  todayIsoDate,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import {
   fetchCompanyOptions,
@@ -67,6 +70,7 @@ function SalesOrdersPageContent() {
     notes: "",
   });
   const [rmaError, setRmaError] = useState<string | null>(null);
+  const [creatingRma, setCreatingRma] = useState(false);
   const fetchCustomerSalesOrders = useMemo(
     () => fetchSalesOrderOptions(rmaForm.customerId || undefined),
     [rmaForm.customerId]
@@ -80,6 +84,7 @@ function SalesOrdersPageContent() {
     notes: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [creatingOrder, setCreatingOrder] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -118,18 +123,30 @@ function SalesOrdersPageContent() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    const today = todayIsoDate();
+    const schema = z.object({
+      customerId: z.string().min(1, "Customer is required"),
+      customerReference: z.string().trim().max(128).transform((v) => v || null),
+      description: z.string().trim().max(500).transform((v) => v || null),
+      currency: z.string().trim().transform((v) => v || "USD"),
+      targetDate: z
+        .string()
+        .refine((v) => v === "" || v >= today, "Target ship date cannot be in the past")
+        .transform((v) => v || null),
+      notes: z.string().trim().max(2000).transform((v) => v || null),
+    });
+    const parsed = validateWithZod(schema, form);
+    if (!parsed.ok) {
+      setFormError(parsed.firstError);
+      return;
+    }
+
     setFormError(null);
+    setCreatingOrder(true);
     try {
       const created = await apiFetch<SalesOrderView>("/api/v1/sales-orders", {
         method: "POST",
-        body: JSON.stringify({
-          customerId: form.customerId,
-          customerReference: form.customerReference || null,
-          description: form.description || null,
-          currency: form.currency || "USD",
-          targetDate: form.targetDate || null,
-          notes: form.notes || null,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       setShowCreate(false);
       toast.success("Sales order created", { description: created.reference });
@@ -137,22 +154,36 @@ function SalesOrdersPageContent() {
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to create sales order");
       toastApiError(err, "Failed to create sales order");
+    } finally {
+      setCreatingOrder(false);
     }
   }
 
   async function handleCreateRma(e: React.FormEvent) {
     e.preventDefault();
+    const today = todayIsoDate();
+    const schema = z.object({
+      customerId: z.string().min(1, "Customer is required"),
+      salesOrderId: z.string().transform((v) => v || null),
+      description: z.string().trim().max(500).transform((v) => v || null),
+      targetDate: z
+        .string()
+        .refine((v) => v === "" || v >= today, "Target return date cannot be in the past")
+        .transform((v) => v || null),
+      notes: z.string().trim().max(2000).transform((v) => v || null),
+    });
+    const parsed = validateWithZod(schema, rmaForm);
+    if (!parsed.ok) {
+      setRmaError(parsed.firstError);
+      return;
+    }
+
     setRmaError(null);
+    setCreatingRma(true);
     try {
       const created = await apiFetch<ReturnOrderView>("/api/v1/return-orders", {
         method: "POST",
-        body: JSON.stringify({
-          customerId: rmaForm.customerId,
-          salesOrderId: rmaForm.salesOrderId || null,
-          description: rmaForm.description || null,
-          targetDate: rmaForm.targetDate || null,
-          notes: rmaForm.notes || null,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       setShowCreateRma(false);
       toast.success("Return order created", { description: created.reference });
@@ -160,6 +191,8 @@ function SalesOrdersPageContent() {
     } catch (err) {
       setRmaError(err instanceof Error ? err.message : "Failed to create return order");
       toastApiError(err, "Failed to create return order");
+    } finally {
+      setCreatingRma(false);
     }
   }
 
@@ -426,8 +459,9 @@ function SalesOrdersPageContent() {
           onOpenChange={setShowCreate}
           title="Create Sales Order"
           error={formError}
+          busy={creatingOrder}
           submitDisabled={!form.customerId}
-          submitLabel="Create Order"
+          submitLabel={creatingOrder ? "Creating…" : "Create Order"}
           onSubmit={handleCreate}
         >
           <FormField label="Customer" required>
@@ -464,6 +498,7 @@ function SalesOrdersPageContent() {
           <FormField label="Target Ship Date">
             <Input
               type="date"
+              min={todayIsoDate()}
               value={form.targetDate}
               onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
             />
@@ -475,8 +510,9 @@ function SalesOrdersPageContent() {
           onOpenChange={setShowCreateRma}
           title="Create Return Order (RMA)"
           error={rmaError}
+          busy={creatingRma}
           submitDisabled={!rmaForm.customerId}
-          submitLabel="Create RMA"
+          submitLabel={creatingRma ? "Creating…" : "Create RMA"}
           onSubmit={handleCreateRma}
         >
           <FormField label="Customer" required>

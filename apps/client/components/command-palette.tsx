@@ -43,21 +43,35 @@ export function CommandPalette({
   }, [open, onOpenChange]);
 
   useEffect(() => {
-    if (!open || query.trim().length < 2) {
+    if (!open) {
+      setQuery("");
       setRemoteResults([]);
       return;
     }
+    if (query.trim().length < 2) {
+      setRemoteResults([]);
+      return;
+    }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const res = await apiFetch<SearchResultItem[]>(
-          `/api/v1/search?q=${encodeURIComponent(query.trim())}`
+          `/api/v1/search?q=${encodeURIComponent(query.trim())}`,
+          { signal: controller.signal }
         );
-        setRemoteResults(res);
+        if (!controller.signal.aborted) {
+          setRemoteResults(res);
+        }
       } catch {
-        setRemoteResults([]);
+        if (!controller.signal.aborted) {
+          setRemoteResults([]);
+        }
       }
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, open]);
 
   function renderCommandItem(item: SearchResultItem) {
@@ -89,6 +103,7 @@ export function CommandPalette({
     <CommandDialog open={open} onOpenChange={onOpenChange} title="Quick Jump" shouldFilter={false}>
       <CommandInput
         value={query}
+        maxLength={120}
         onValueChange={setQuery}
         placeholder="Jump to any part, stock item, setting, or search notes (pg_trgm)…"
       />

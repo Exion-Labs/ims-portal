@@ -20,7 +20,9 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  getApiFieldErrors,
   Input,
+  optionalTrimmed,
   Select,
   SelectContent,
   SelectItem,
@@ -29,6 +31,9 @@ import {
   StatGrid,
   toast,
   toastApiError,
+  todayIsoDate,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import {
   fetchCompanyOptions,
@@ -67,6 +72,8 @@ export default function PurchaseOrdersPage() {
     notes: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
+  const [creatingPo, setCreatingPo] = useState(false);
 
   const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
 
@@ -100,36 +107,58 @@ export default function PurchaseOrdersPage() {
 
   function openCreateModal() {
     setFormError(null);
-    setForm((prev) => ({
-      ...prev,
+    setFormFieldErrors({});
+    setForm({
       supplierId: "",
+      description: "",
+      supplierReference: "",
       currency: me?.baseCurrency ?? "USD",
-    }));
+      destinationLocationId: "",
+      targetDate: "",
+      notes: "",
+    });
     setShowCreate(true);
   }
 
   async function handleCreatePo(e: React.FormEvent) {
     e.preventDefault();
+    const today = todayIsoDate();
+    const schema = z.object({
+      supplierId: z.string().min(1, "Supplier is required"),
+      description: optionalTrimmed(500),
+      supplierReference: optionalTrimmed(120),
+      currency: z.string().transform((v) => v || null),
+      destinationLocationId: z.string().transform((v) => v || null),
+      targetDate: z
+        .string()
+        .refine((v) => v === "" || v >= today, "Target date cannot be in the past")
+        .transform((v) => v || null),
+      notes: optionalTrimmed(2000),
+    });
+    const parsed = validateWithZod(schema, form);
+    if (!parsed.ok) {
+      setFormFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.firstError);
+      return;
+    }
+
     setFormError(null);
+    setFormFieldErrors({});
+    setCreatingPo(true);
     try {
       const created = await apiFetch<PurchaseOrderView>("/api/v1/purchase-orders", {
         method: "POST",
-        body: JSON.stringify({
-          supplierId: form.supplierId,
-          description: form.description || null,
-          supplierReference: form.supplierReference || null,
-          currency: form.currency || null,
-          destinationLocationId: form.destinationLocationId || null,
-          targetDate: form.targetDate || null,
-          notes: form.notes || null,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       setShowCreate(false);
       toast.success("Purchase order created", { description: created.reference });
       router.push(`/purchasing/${created.id}`);
     } catch (err) {
+      setFormFieldErrors(getApiFieldErrors(err));
       setFormError(err instanceof Error ? err.message : "Failed to create purchase order");
       toastApiError(err, "Failed to create purchase order");
+    } finally {
+      setCreatingPo(false);
     }
   }
 
@@ -358,11 +387,12 @@ export default function PurchaseOrdersPage() {
           onOpenChange={setShowCreate}
           title="New Purchase Order"
           error={formError}
+          busy={creatingPo}
           submitDisabled={!form.supplierId}
-          submitLabel="Create PO"
+          submitLabel={creatingPo ? "Creating…" : "Create PO"}
           onSubmit={handleCreatePo}
         >
-          <FormField label="Supplier" required>
+          <FormField label="Supplier" required error={formFieldErrors.supplierId}>
             <AsyncCombobox
               title="Select Supplier"
               value={form.supplierId}
@@ -405,9 +435,33 @@ export default function PurchaseOrdersPage() {
             </FormField>
           </div>
 
-          <FormField label="Description">
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Supplier Reference" error={formFieldErrors.supplierReference}>
+              <Input
+                type="text"
+                maxLength={120}
+                value={form.supplierReference}
+                onChange={(e) => setForm({ ...form, supplierReference: e.target.value })}
+                placeholder="Vendor quote / ref #"
+              />
+            </FormField>
+            <FormField label="Target Delivery Date" error={formFieldErrors.targetDate}>
+              <Input
+                type="date"
+                min={todayIsoDate()}
+                value={form.targetDate}
+                onChange={(e) => {
+                  setForm({ ...form, targetDate: e.target.value });
+                  setFormFieldErrors((p) => ({ ...p, targetDate: "" }));
+                }}
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Description" error={formFieldErrors.description}>
             <Input
               type="text"
+              maxLength={500}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Monthly component replenishment"

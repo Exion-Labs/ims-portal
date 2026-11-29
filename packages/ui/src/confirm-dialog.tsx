@@ -38,23 +38,38 @@ export function ConfirmDialog({
   busy = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const [internalBusy, setInternalBusy] = React.useState(false);
+  const isBusy = busy || internalBusy;
+
+  async function handleConfirm(e: React.MouseEvent) {
+    e.preventDefault();
+    if (isBusy) return;
+    setInternalBusy(true);
+    try {
+      await onConfirm();
+      onOpenChange(false);
+    } finally {
+      setInternalBusy(false);
+    }
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={(next) => !isBusy && onOpenChange(next)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isBusy}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={busy}
+            disabled={isBusy}
             className={
               variant === "destructive"
                 ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 : undefined
             }
-            onClick={() => onConfirm()}
+            onClick={handleConfirm}
           >
             {confirmLabel}
           </AlertDialogAction>

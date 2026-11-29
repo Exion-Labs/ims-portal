@@ -26,11 +26,16 @@ import {
   FormField,
   FormModal,
   Input,
+  optionalNonNegativeDecimalSchema,
+  optionalTrimmed,
   PageSkeleton,
+  positiveQtySchema,
   ResponsiveSubTable,
   StatGrid,
   toast,
   toastApiError,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
@@ -62,6 +67,7 @@ export default function PurchaseOrderDetailPage() {
   const [selectedSpId, setSelectedSpId] = useState("");
   const [lineQty, setLineQty] = useState("1");
   const [linePrice, setLinePrice] = useState("");
+  const [addingLine, setAddingLine] = useState(false);
 
   // Receive modal state
   const [receiveLine, setReceiveLine] = useState<PurchaseOrderLineView | null>(null);
@@ -70,6 +76,7 @@ export default function PurchaseOrderDetailPage() {
   const [recvBatchCode, setRecvBatchCode] = useState("");
   const [recvNotes, setRecvNotes] = useState("");
   const [recvError, setRecvError] = useState<string | null>(null);
+  const [receiving, setReceiving] = useState(false);
 
   // Printable Document preview
   const [docHtml, setDocHtml] = useState<string | null>(null);
@@ -104,8 +111,22 @@ export default function PurchaseOrderDetailPage() {
 
   async function handleAddLine(e: React.FormEvent) {
     e.preventDefault();
-    if (!po || !selectedSpId) return;
+    if (!po || !selectedSpId) {
+      setActionError("Select a supplier SKU first.");
+      return;
+    }
+    const schema = z.object({
+      quantity: positiveQtySchema("Quantity (Packs)"),
+      unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 6 }),
+    });
+    const parsed = validateWithZod(schema, { quantity: lineQty, unitPrice: linePrice });
+    if (!parsed.ok) {
+      setActionError(parsed.firstError);
+      return;
+    }
+
     setActionError(null);
+    setAddingLine(true);
     try {
       const updated = await apiFetch<PurchaseOrderView>(
         `/api/v1/purchase-orders/${po.id}/lines`,
@@ -113,8 +134,8 @@ export default function PurchaseOrderDetailPage() {
           method: "POST",
           body: JSON.stringify({
             supplierPartId: selectedSpId,
-            quantity: Number(lineQty),
-            unitPrice: linePrice.trim() ? Number(linePrice) : null,
+            quantity: parsed.data.quantity,
+            unitPrice: parsed.data.unitPrice,
           }),
         }
       );
@@ -125,6 +146,8 @@ export default function PurchaseOrderDetailPage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to add line item");
       toastApiError(err, "Failed to add line item");
+    } finally {
+      setAddingLine(false);
     }
   }
 
@@ -165,7 +188,27 @@ export default function PurchaseOrderDetailPage() {
   async function handleReceiveSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!po || !receiveLine) return;
+    if (!recvLocationId) {
+      setRecvError("Select a destination warehouse bin.");
+      return;
+    }
+    const schema = z.object({
+      quantityPacks: positiveQtySchema("Quantity (Packs)", { max: receiveLine.remaining }),
+      batchCode: optionalTrimmed(100),
+      notes: optionalTrimmed(500),
+    });
+    const parsed = validateWithZod(schema, {
+      quantityPacks: recvQtyPacks,
+      batchCode: recvBatchCode,
+      notes: recvNotes,
+    });
+    if (!parsed.ok) {
+      setRecvError(parsed.firstError);
+      return;
+    }
+
     setRecvError(null);
+    setReceiving(true);
     try {
       await apiFetch(`/api/v1/purchase-orders/${po.id}/receive`, {
         method: "POST",
@@ -173,10 +216,10 @@ export default function PurchaseOrderDetailPage() {
           lines: [
             {
               lineItemId: receiveLine.id,
-              quantityPacks: Number(recvQtyPacks),
-              locationId: recvLocationId || null,
-              batchCode: recvBatchCode || null,
-              notes: recvNotes || null,
+              quantityPacks: parsed.data.quantityPacks,
+              locationId: recvLocationId,
+              batchCode: parsed.data.batchCode,
+              notes: parsed.data.notes,
             },
           ],
         }),
@@ -188,6 +231,8 @@ export default function PurchaseOrderDetailPage() {
     } catch (err) {
       setRecvError(err instanceof Error ? err.message : "Receiving failed");
       toastApiError(err, "Receiving failed");
+    } finally {
+      setReceiving(false);
     }
   }
 
@@ -253,6 +298,7 @@ export default function PurchaseOrderDetailPage() {
                   <Button
                     type="button"
                     size="sm"
+                    disabled={po.lines.length === 0}
                     onClick={() => handleTransition("place")}
                     className="flex-1 lg:flex-initial"
                   >
@@ -337,6 +383,7 @@ export default function PurchaseOrderDetailPage() {
                 type="number"
                 inputMode="decimal"
                 step="any"
+                min="0.0001"
                 required
                 value={lineQty}
                 onChange={(e) => setLineQty(e.target.value)}
@@ -348,15 +395,16 @@ export default function PurchaseOrderDetailPage() {
                 type="number"
                 inputMode="decimal"
                 step="any"
+                min="0"
                 value={linePrice}
                 onChange={(e) => setLinePrice(e.target.value)}
                 placeholder={`Auto (${po.currency}/pack)`}
                 className="min-w-[120px] flex-1 bg-card font-mono sm:w-36 sm:flex-none"
               />
 
-              <Button type="submit" disabled={!selectedSpId} className="ml-auto">
+              <Button type="submit" disabled={addingLine || !selectedSpId} className="ml-auto">
                 <Plus className="h-4 w-4" />
-                <span>Add Line</span>
+                <span>{addingLine ? "Adding…" : "Add Line"}</span>
               </Button>
             </form>
           )}
@@ -529,9 +577,10 @@ export default function PurchaseOrderDetailPage() {
           title={`Receive into Stock · ${receiveLine?.partIpn ?? ""}`}
           maxWidthClass="sm:max-w-md"
           error={recvError}
+          busy={receiving}
           submitVariant="success"
           submitDisabled={!recvLocationId}
-          submitLabel="Confirm Receipt"
+          submitLabel={receiving ? "Receiving…" : "Confirm Receipt"}
           onSubmit={handleReceiveSubmit}
         >
           {receiveLine && (
@@ -551,6 +600,8 @@ export default function PurchaseOrderDetailPage() {
                 <Input
                   type="number"
                   step="any"
+                  min="0.0001"
+                  max={receiveLine.remaining}
                   required
                   value={recvQtyPacks}
                   onChange={(e) => setRecvQtyPacks(e.target.value)}
@@ -573,6 +624,7 @@ export default function PurchaseOrderDetailPage() {
               <FormField label="Batch / Lot Code">
                 <Input
                   type="text"
+                  maxLength={100}
                   value={recvBatchCode}
                   onChange={(e) => setRecvBatchCode(e.target.value)}
                   placeholder="LOT-RECV-01"

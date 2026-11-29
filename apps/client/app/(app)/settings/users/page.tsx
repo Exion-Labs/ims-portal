@@ -15,6 +15,8 @@ import {
   Button,
   Card,
   DataTable,
+  FormField,
+  getApiFieldErrors,
   Input,
   Select,
   SelectContent,
@@ -22,19 +24,31 @@ import {
   SelectTrigger,
   SelectValue,
   StatusBadge,
+  strictEmailSchema,
   toast,
   toastApiError,
+  trimmedRequired,
   useDebouncedValue,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { CopySecretBanner } from "@/components/copy-secret-banner";
 import { UserPlus } from "lucide-react";
+
+const inviteSchema = z.object({
+  fullName: trimmedRequired("Full Name", 200),
+  email: strictEmailSchema,
+  roleId: z.string().min(1, "Select a role"),
+});
 
 export default function UsersSettingsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [inviting, setInviting] = useState(false);
   const [lastInviteToken, setLastInviteToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedQuery = useDebouncedValue(searchQuery, 250);
   const [pageIndex, setPageIndex] = useState(0);
@@ -58,7 +72,30 @@ export default function UsersSettingsPage() {
 
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(inviteSchema, {
+      fullName: inviteName,
+      email: inviteEmail,
+      roleId: selectedRoleId,
+    });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      setError(parsed.firstError);
+      return;
+    }
+
+    const duplicate = (usersPage?.content ?? []).some(
+      (u) => u.email.toLowerCase() === parsed.data.email.toLowerCase()
+    );
+    if (duplicate) {
+      const msg = "A user with this email already exists in your workspace.";
+      setFieldErrors({ email: msg });
+      setError(msg);
+      return;
+    }
+
+    setInviting(true);
     setError(null);
+    setFieldErrors({});
     setLastInviteToken(null);
     try {
       const res = await apiFetch<{ user: UserWithRolesView; inviteToken: string }>(
@@ -66,21 +103,24 @@ export default function UsersSettingsPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            email: inviteEmail,
-            fullName: inviteName,
-            roleIds: selectedRoleId ? [selectedRoleId] : [],
+            email: parsed.data.email,
+            fullName: parsed.data.fullName,
+            roleIds: [parsed.data.roleId],
           }),
         }
       );
-      const invitedEmail = inviteEmail;
       setInviteEmail("");
       setInviteName("");
+      setSelectedRoleId("");
       setLastInviteToken(res.inviteToken);
-      toast.success("Invitation created", { description: invitedEmail });
+      toast.success("Invitation created", { description: parsed.data.email });
       refetch();
     } catch (err: any) {
+      setFieldErrors(getApiFieldErrors(err));
       setError(err.message ?? "Failed to invite user");
       toastApiError(err, "Failed to invite user");
+    } finally {
+      setInviting(false);
     }
   }
 
@@ -134,9 +174,8 @@ export default function UsersSettingsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Invite Form */}
       <Card>
-        <form onSubmit={handleInvite}>
+        <form onSubmit={handleInvite} noValidate>
           <div className="flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-primary" />
             <h2 className="text-[15px] font-semibold text-foreground">
@@ -158,38 +197,59 @@ export default function UsersSettingsPage() {
             />
           )}
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-4">
-            <Input
-              type="text"
-              required
-              value={inviteName}
-              onChange={(e) => setInviteName(e.target.value)}
-              placeholder="Full Name"
-            />
-            <Input
-              type="email"
-              required
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="colleague@company.com"
-            />
-            <Select
-              value={selectedRoleId || "__none__"}
-              onValueChange={(val) => setSelectedRoleId(val === "__none__" ? "" : val)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select Role…" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">Select Role…</SelectItem>
-                {(roles ?? []).map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="submit">Send Invite</Button>
+          <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
+            <FormField label="Full Name" htmlFor="invite-full-name" required error={fieldErrors.fullName}>
+              <Input
+                id="invite-full-name"
+                type="text"
+                maxLength={200}
+                required
+                value={inviteName}
+                onChange={(e) => {
+                  setInviteName(e.target.value);
+                  setFieldErrors((p) => ({ ...p, fullName: "" }));
+                }}
+                placeholder="Full Name"
+              />
+            </FormField>
+            <FormField label="Work Email" htmlFor="invite-email" required error={fieldErrors.email}>
+              <Input
+                id="invite-email"
+                type="email"
+                maxLength={255}
+                required
+                value={inviteEmail}
+                onChange={(e) => {
+                  setInviteEmail(e.target.value);
+                  setFieldErrors((p) => ({ ...p, email: "" }));
+                }}
+                placeholder="colleague@company.com"
+              />
+            </FormField>
+            <FormField label="Role" required error={fieldErrors.roleId}>
+              <Select
+                value={selectedRoleId || "__none__"}
+                onValueChange={(val) => {
+                  setSelectedRoleId(val === "__none__" ? "" : val);
+                  setFieldErrors((p) => ({ ...p, roleId: "" }));
+                }}
+              >
+                <SelectTrigger aria-invalid={Boolean(fieldErrors.roleId)}>
+                  <SelectValue placeholder="Select Role…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Select Role…</SelectItem>
+                  {(roles ?? []).map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <Button type="submit" disabled={inviting}>
+              {inviting ? "Sending…" : "Send Invite"}
+            </Button>
           </div>
         </form>
       </Card>

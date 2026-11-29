@@ -31,12 +31,18 @@ import {
   FilterChipGroup,
   FormField,
   FormModal,
+  getApiFieldErrors,
   ImportWizard,
   Input,
+  nonNegativeDecimalSchema,
+  optionalTrimmed,
   StatusBadge,
   TreeExplorerPane,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
@@ -96,6 +102,7 @@ function PartsCatalogPageContent() {
     trackable: false,
   });
   const [partFormError, setPartFormError] = useState<string | null>(null);
+  const [partFieldErrors, setPartFieldErrors] = useState<Record<string, string>>({});
   const [submittingPart, setSubmittingPart] = useState(false);
 
   // Category form state
@@ -103,6 +110,8 @@ function PartsCatalogPageContent() {
   const [catDesc, setCatDesc] = useState("");
   const [catParentId, setCatParentId] = useState("");
   const [catFormError, setCatFormError] = useState<string | null>(null);
+  const [catFieldErrors, setCatFieldErrors] = useState<Record<string, string>>({});
+  const [submittingCat, setSubmittingCat] = useState(false);
 
   const loadMetadata = useCallback(async () => {
     try {
@@ -182,19 +191,42 @@ function PartsCatalogPageContent() {
 
   async function handleCreatePart(e: React.FormEvent) {
     e.preventDefault();
+    const schema = z.object({
+      ipn: trimmedRequired("SKU / Item Code", 100),
+      name: trimmedRequired("Item Name", 200),
+      description: optionalTrimmed(2000),
+      categoryId: z.string().transform((v) => v || null),
+      unit: z
+        .string()
+        .trim()
+        .max(32, "Unit must be at most 32 characters")
+        .transform((v) => v || "pcs"),
+      minimumStock: nonNegativeDecimalSchema("Low Stock Alert Threshold", {
+        integer: partForm.trackable,
+        maxDecimals: 4,
+      }),
+    });
+    const parsed = validateWithZod(schema, partForm);
+    if (!parsed.ok) {
+      setPartFieldErrors(parsed.fieldErrors);
+      setPartFormError(parsed.firstError);
+      return;
+    }
+
     setPartFormError(null);
+    setPartFieldErrors({});
     setSubmittingPart(true);
     try {
-      await apiFetch<PartView>("/api/v1/parts", {
+      const created = await apiFetch<PartView>("/api/v1/parts", {
         method: "POST",
         body: JSON.stringify({
-          ipn: partForm.ipn,
-          name: partForm.name,
-          description: partForm.description || null,
-          categoryId: partForm.categoryId || null,
+          ipn: parsed.data.ipn,
+          name: parsed.data.name,
+          description: parsed.data.description,
+          categoryId: parsed.data.categoryId,
           revision: "A",
-          unit: partForm.unit || "pcs",
-          minimumStock: Number(partForm.minimumStock || 0),
+          unit: parsed.data.unit,
+          minimumStock: parsed.data.minimumStock,
           assembly: false,
           component: true,
           trackable: partForm.trackable,
@@ -205,7 +237,7 @@ function PartsCatalogPageContent() {
       });
       setShowCreatePart(false);
       toast.success("Item created", {
-        description: `${partForm.ipn} — ${partForm.name}`,
+        description: `${created.ipn} — ${created.name}`,
       });
       setPartForm({
         ipn: "",
@@ -221,6 +253,7 @@ function PartsCatalogPageContent() {
       await Promise.all([loadParts(), loadMetadata()]);
       refetch();
     } catch (err) {
+      setPartFieldErrors(getApiFieldErrors(err));
       setPartFormError(err instanceof Error ? err.message : "Failed to create item");
       toastApiError(err, "Failed to create item");
     } finally {
@@ -231,15 +264,41 @@ function PartsCatalogPageContent() {
   async function handleSaveCategory(e: React.FormEvent) {
     e.preventDefault();
     if (!showCategoryModal) return;
-    setCatFormError(null);
     const mode = showCategoryModal.mode;
+
+    if (mode !== "move") {
+      const catSchema = z.object({
+        name: trimmedRequired("Category Name", 150),
+        description: optionalTrimmed(500),
+      });
+      const parsed = validateWithZod(catSchema, { name: catName, description: catDesc });
+      if (!parsed.ok) {
+        setCatFieldErrors(parsed.fieldErrors);
+        setCatFormError(parsed.firstError);
+        return;
+      }
+    } else if (
+      showCategoryModal.category &&
+      (catParentId || null) === (showCategoryModal.category.parentId ?? null)
+    ) {
+      const msg = "Select a different parent category to move.";
+      setCatFieldErrors({ parentId: msg });
+      setCatFormError(msg);
+      return;
+    }
+
+    setCatFormError(null);
+    setCatFieldErrors({});
+    setSubmittingCat(true);
     try {
+      const trimmedName = catName.trim();
+      const trimmedDesc = catDesc.trim();
       if (mode === "create") {
         await apiFetch<CategoryView>("/api/v1/part-categories", {
           method: "POST",
           body: JSON.stringify({
-            name: catName,
-            description: catDesc || null,
+            name: trimmedName,
+            description: trimmedDesc || null,
             parentId: catParentId || null,
             structural: false,
           }),
@@ -248,8 +307,8 @@ function PartsCatalogPageContent() {
         await apiFetch<CategoryView>(`/api/v1/part-categories/${showCategoryModal.category.id}`, {
           method: "PUT",
           body: JSON.stringify({
-            name: catName,
-            description: catDesc || null,
+            name: trimmedName,
+            description: trimmedDesc,
             structural: showCategoryModal.category.structural,
           }),
         });
@@ -271,12 +330,15 @@ function PartsCatalogPageContent() {
           : mode === "edit"
             ? "Category renamed"
             : "Category moved",
-        { description: mode === "move" ? showCategoryModal.category?.name : catName }
+        { description: mode === "move" ? showCategoryModal.category?.name : trimmedName }
       );
       await Promise.all([loadMetadata(), loadParts()]);
     } catch (err) {
+      setCatFieldErrors(getApiFieldErrors(err));
       setCatFormError(err instanceof Error ? err.message : "Category operation failed");
       toastApiError(err, "Category operation failed");
+    } finally {
+      setSubmittingCat(false);
     }
   }
 
@@ -684,17 +746,21 @@ function PartsCatalogPageContent() {
         onSubmit={handleCreatePart}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="SKU / Item Code" required>
+          <FormField label="SKU / Item Code" required error={partFieldErrors.ipn}>
             <Input
               type="text"
+              maxLength={100}
               required
               value={partForm.ipn}
-              onChange={(e) => setPartForm({ ...partForm, ipn: e.target.value })}
+              onChange={(e) => {
+                setPartForm({ ...partForm, ipn: e.target.value });
+                setPartFieldErrors((p) => ({ ...p, ipn: "" }));
+              }}
               placeholder="ITEM-001"
               className="font-mono"
             />
           </FormField>
-          <FormField label="Category">
+          <FormField label="Category" error={partFieldErrors.categoryId}>
             <Combobox
               value={partForm.categoryId}
               onValueChange={(val) => setPartForm({ ...partForm, categoryId: val })}
@@ -710,41 +776,53 @@ function PartsCatalogPageContent() {
           </FormField>
         </div>
 
-        <FormField label="Item Name" required>
+        <FormField label="Item Name" required error={partFieldErrors.name}>
           <Input
             type="text"
+            maxLength={200}
             required
             value={partForm.name}
-            onChange={(e) => setPartForm({ ...partForm, name: e.target.value })}
+            onChange={(e) => {
+              setPartForm({ ...partForm, name: e.target.value });
+              setPartFieldErrors((p) => ({ ...p, name: "" }));
+            }}
             placeholder="e.g. Wireless Barcode Scanner"
           />
         </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Unit of Measure">
+          <FormField label="Unit of Measure" error={partFieldErrors.unit}>
             <Input
               type="text"
+              maxLength={32}
               value={partForm.unit}
-              onChange={(e) => setPartForm({ ...partForm, unit: e.target.value })}
+              onChange={(e) => {
+                setPartForm({ ...partForm, unit: e.target.value });
+                setPartFieldErrors((p) => ({ ...p, unit: "" }));
+              }}
               placeholder="pcs, box, kg, L"
               className="font-mono"
             />
           </FormField>
-          <FormField label="Low Stock Alert Threshold">
+          <FormField label="Low Stock Alert Threshold" error={partFieldErrors.minimumStock}>
             <Input
               type="number"
-              step="any"
+              step={partForm.trackable ? "1" : "any"}
               min="0"
               value={partForm.minimumStock}
-              onChange={(e) => setPartForm({ ...partForm, minimumStock: e.target.value })}
+              onChange={(e) => {
+                setPartForm({ ...partForm, minimumStock: e.target.value });
+                setPartFieldErrors((p) => ({ ...p, minimumStock: "" }));
+              }}
               className="font-mono"
             />
           </FormField>
         </div>
 
-        <FormField label="Description (Optional)">
+        <FormField label="Description (Optional)" error={partFieldErrors.description}>
           <Input
             type="text"
+            maxLength={2000}
             value={partForm.description}
             onChange={(e) => setPartForm({ ...partForm, description: e.target.value })}
             placeholder="Short notes or product details"
@@ -800,23 +878,29 @@ function PartsCatalogPageContent() {
         }
         maxWidthClass="sm:max-w-md"
         error={catFormError}
-        submitLabel="Save"
+        busy={submittingCat}
+        submitLabel={submittingCat ? "Saving…" : "Save"}
         onSubmit={handleSaveCategory}
       >
         {showCategoryModal?.mode !== "move" && (
           <>
-            <FormField label="Category Name" required>
+            <FormField label="Category Name" required error={catFieldErrors.name}>
               <Input
                 type="text"
+                maxLength={150}
                 required
                 value={catName}
-                onChange={(e) => setCatName(e.target.value)}
+                onChange={(e) => {
+                  setCatName(e.target.value);
+                  setCatFieldErrors((p) => ({ ...p, name: "" }));
+                }}
                 placeholder="e.g. Beverages, Electronics, Packaging"
               />
             </FormField>
-            <FormField label="Description (Optional)">
+            <FormField label="Description (Optional)" error={catFieldErrors.description}>
               <Input
                 type="text"
+                maxLength={500}
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="Optional notes about this category"
@@ -826,16 +910,25 @@ function PartsCatalogPageContent() {
         )}
 
         {(showCategoryModal?.mode === "create" || showCategoryModal?.mode === "move") && (
-          <FormField label="Parent Category">
+          <FormField label="Parent Category" error={catFieldErrors.parentId}>
             <Combobox
               value={catParentId}
-              onValueChange={setCatParentId}
+              onValueChange={(val) => {
+                setCatParentId(val);
+                setCatFieldErrors((p) => ({ ...p, parentId: "" }));
+              }}
               placeholder="(Top-level category)"
               searchPlaceholder="Search parent categories…"
               options={[
                 { value: "", label: "(Top-level category)" },
                 ...categories
-                  .filter((c) => c.id !== showCategoryModal?.category?.id)
+                  .filter((c) => {
+                    const target = showCategoryModal?.category;
+                    if (!target) return true;
+                    if (c.id === target.id) return false;
+                    if (target.path && c.path?.startsWith(`${target.path}.`)) return false;
+                    return true;
+                  })
                   .map((c) => ({ value: c.id, label: c.pathString })),
               ]}
             />
