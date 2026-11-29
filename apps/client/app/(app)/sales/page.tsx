@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
-import { apiFetch, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
+import { apiFetch, OrderDiscountType, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
 import {
   AsyncCombobox,
   Button,
@@ -36,6 +36,12 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
+import {
+  isValidOrderDiscountPercent,
+  ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
+  OrderDiscountFields,
+  orderDiscountFieldsSchema,
+} from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Package, Plus, RotateCcw } from "lucide-react";
 
@@ -65,6 +71,8 @@ function SalesOrdersPageContent() {
   const [rmaForm, setRmaForm] = useState({
     customerId: "",
     salesOrderId: "",
+    resolutionType: "REFUND" as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT",
+    currency: me?.baseCurrency ?? "USD",
     description: "",
     targetDate: "",
     notes: "",
@@ -82,6 +90,8 @@ function SalesOrdersPageContent() {
     currency: me?.baseCurrency ?? "USD",
     targetDate: "",
     notes: "",
+    discountType: "NONE" as OrderDiscountType,
+    discountValue: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
@@ -134,7 +144,8 @@ function SalesOrdersPageContent() {
         .refine((v) => v === "" || v >= today, "Target ship date cannot be in the past")
         .transform((v) => v || null),
       notes: z.string().trim().max(2000).transform((v) => v || null),
-    });
+      ...orderDiscountFieldsSchema,
+    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormError(parsed.firstError);
@@ -165,6 +176,8 @@ function SalesOrdersPageContent() {
     const schema = z.object({
       customerId: z.string().min(1, "Customer is required"),
       salesOrderId: z.string().transform((v) => v || null),
+      resolutionType: z.enum(["REFUND", "EXCHANGE", "MIXED", "STORE_CREDIT"]),
+      currency: z.string().trim().transform((v) => v || "USD"),
       description: z.string().trim().max(500).transform((v) => v || null),
       targetDate: z
         .string()
@@ -230,9 +243,20 @@ function SalesOrdersPageContent() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
-        accessorKey: "currency",
-        header: "Currency",
-        cell: ({ row }) => <span className="font-mono text-xs">{row.original.currency}</span>,
+        accessorKey: "totalAmount",
+        header: () => <div className="text-right">Order Total</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs">
+            <div className="font-semibold">
+              {Number(row.original.totalAmount ?? 0).toLocaleString()} {row.original.currency}
+            </div>
+            {row.original.totalDiscountAmount > 0 && (
+              <div className="text-[11px] text-[var(--status-success-fg)]">
+                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
+              </div>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "targetDate",
@@ -268,6 +292,34 @@ function SalesOrdersPageContent() {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+      },
+      {
+        accessorKey: "resolutionType",
+        header: "Resolution",
+        cell: ({ row }) => (
+          <div className="text-xs">
+            <span className="font-medium">{row.original.resolutionType}</span>
+            {row.original.replacementSalesOrderReference && (
+              <div className="font-mono text-[11px] text-primary">
+                → {row.original.replacementSalesOrderReference}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "returnCreditTotal",
+        header: () => <div className="text-right">Credit Total</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs">
+            <div className="font-semibold">
+              {Number(row.original.returnCreditTotal ?? 0).toLocaleString()} {row.original.currency}
+            </div>
+            <div className="mt-0.5">
+              <OrderStatusBadge status={row.original.settlementStatus} showDot={false} />
+            </div>
+          </div>
+        ),
       },
       {
         accessorKey: "targetDate",
@@ -444,8 +496,8 @@ function SalesOrdersPageContent() {
                   <div className="truncate text-[12px] text-muted-foreground">{so.description}</div>
                 )}
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
-                  <span className="font-mono">
-                    {so.customerReference ? `Ref: ${so.customerReference}` : so.currency}
+                  <span className="font-mono font-semibold text-foreground">
+                    {Number(so.totalAmount ?? 0).toLocaleString()} {so.currency}
                   </span>
                   <span>{so.targetDate ? `Ship by ${so.targetDate}` : "No target date"}</span>
                 </div>
@@ -503,6 +555,15 @@ function SalesOrdersPageContent() {
               onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
             />
           </FormField>
+          <OrderDiscountFields
+            discountType={form.discountType}
+            discountValue={form.discountValue}
+            currency={form.currency}
+            placeholder="0"
+            onChange={({ discountType, discountValue }) =>
+              setForm({ ...form, discountType, discountValue })
+            }
+          />
         </FormModal>
 
         <FormModal
@@ -536,6 +597,32 @@ function SalesOrdersPageContent() {
               searchPlaceholder="Search sales orders…"
             />
           </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Resolution Type">
+              <Select
+                value={rmaForm.resolutionType}
+                onValueChange={(val) =>
+                  setRmaForm({ ...rmaForm, resolutionType: val as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT" })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="REFUND">Money Refund</SelectItem>
+                  <SelectItem value="EXCHANGE">Stock Replacement (Exchange)</SelectItem>
+                  <SelectItem value="MIXED">Mixed (Exchange + Refund/Top-Up)</SelectItem>
+                  <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label="Currency">
+              <CurrencySelect
+                value={rmaForm.currency}
+                onValueChange={(val) => setRmaForm({ ...rmaForm, currency: val })}
+              />
+            </FormField>
+          </div>
           <FormField label="Description">
             <Input
               value={rmaForm.description}

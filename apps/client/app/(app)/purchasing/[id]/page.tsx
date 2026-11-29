@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   apiFetch,
   LocationView,
+  OrderDiscountType,
   PurchaseOrderLineView,
   PurchaseOrderView,
+  PurchaseReturnOrderView,
 } from "@ims/api-client";
 import {
   Alert,
@@ -38,13 +40,17 @@ import {
   z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
 import { fetchSupplierPartOptions } from "@/lib/async-pickers";
 import {
   ArrowLeft,
   FileText,
   PackageCheck,
+  Pencil,
+  Percent,
   Plus,
+  RotateCcw,
   Send,
   Trash2,
   XCircle,
@@ -54,6 +60,7 @@ const STATUS_STEPS = ["PENDING", "PLACED", "IN_PROGRESS", "COMPLETE"] as const;
 
 export default function PurchaseOrderDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const poId = params.id;
   const { hasPermission } = useEntitlements();
 
@@ -67,7 +74,21 @@ export default function PurchaseOrderDetailPage() {
   const [selectedSpId, setSelectedSpId] = useState("");
   const [lineQty, setLineQty] = useState("1");
   const [linePrice, setLinePrice] = useState("");
+  const [lineDiscountPct, setLineDiscountPct] = useState("");
   const [addingLine, setAddingLine] = useState(false);
+
+  // Edit line state
+  const [editLine, setEditLine] = useState<PurchaseOrderLineView | null>(null);
+  const [editLineQty, setEditLineQty] = useState("1");
+  const [editLinePrice, setEditLinePrice] = useState("");
+  const [editLineDiscountPct, setEditLineDiscountPct] = useState("0");
+  const [savingEditLine, setSavingEditLine] = useState(false);
+
+  // Order-level discount modal state
+  const [showOrderDiscountModal, setShowOrderDiscountModal] = useState(false);
+  const [orderDiscountType, setOrderDiscountType] = useState<OrderDiscountType>("PERCENT");
+  const [orderDiscountValue, setOrderDiscountValue] = useState("0");
+  const [savingOrderDiscount, setSavingOrderDiscount] = useState(false);
 
   // Receive modal state
   const [receiveLine, setReceiveLine] = useState<PurchaseOrderLineView | null>(null);
@@ -118,8 +139,13 @@ export default function PurchaseOrderDetailPage() {
     const schema = z.object({
       quantity: positiveQtySchema("Quantity (Packs)"),
       unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 6 }),
+      discountPercent: optionalNonNegativeDecimalSchema("Discount %", { max: 100, maxDecimals: 4 }),
     });
-    const parsed = validateWithZod(schema, { quantity: lineQty, unitPrice: linePrice });
+    const parsed = validateWithZod(schema, {
+      quantity: lineQty,
+      unitPrice: linePrice,
+      discountPercent: lineDiscountPct,
+    });
     if (!parsed.ok) {
       setActionError(parsed.firstError);
       return;
@@ -136,18 +162,98 @@ export default function PurchaseOrderDetailPage() {
             supplierPartId: selectedSpId,
             quantity: parsed.data.quantity,
             unitPrice: parsed.data.unitPrice,
+            discountPercent: parsed.data.discountPercent ?? 0,
           }),
         }
       );
       setPo(updated);
       setLineQty("1");
       setLinePrice("");
+      setLineDiscountPct("");
       toast.success("Line item added");
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to add line item");
       toastApiError(err, "Failed to add line item");
     } finally {
       setAddingLine(false);
+    }
+  }
+
+  async function handleEditLineSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!po || !editLine) return;
+    const schema = z.object({
+      quantity: positiveQtySchema("Quantity (Packs)"),
+      unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 6 }),
+      discountPercent: optionalNonNegativeDecimalSchema("Discount %", { max: 100, maxDecimals: 4 }),
+    });
+    const parsed = validateWithZod(schema, {
+      quantity: editLineQty,
+      unitPrice: editLinePrice,
+      discountPercent: editLineDiscountPct,
+    });
+    if (!parsed.ok) {
+      setActionError(parsed.firstError);
+      return;
+    }
+    setActionError(null);
+    setSavingEditLine(true);
+    try {
+      const updated = await apiFetch<PurchaseOrderView>(
+        `/api/v1/purchase-orders/${po.id}/lines/${editLine.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            quantity: parsed.data.quantity,
+            unitPrice: parsed.data.unitPrice,
+            discountPercent: parsed.data.discountPercent ?? 0,
+          }),
+        }
+      );
+      setPo(updated);
+      setEditLine(null);
+      toast.success("Line item updated");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update line item");
+      toastApiError(err, "Failed to update line item");
+    } finally {
+      setSavingEditLine(false);
+    }
+  }
+
+  async function handleOrderDiscountSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!po) return;
+    const numVal = orderDiscountType === "NONE" ? 0 : Number(orderDiscountValue || 0);
+    if (!Number.isFinite(numVal) || numVal < 0) {
+      setActionError("Discount value must be >= 0");
+      return;
+    }
+    if (orderDiscountType === "PERCENT" && numVal > 100) {
+      setActionError("Percentage discount must be <= 100%");
+      return;
+    }
+    setActionError(null);
+    setSavingOrderDiscount(true);
+    try {
+      const updated = await apiFetch<PurchaseOrderView>(
+        `/api/v1/purchase-orders/${po.id}/discount`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            discountType: orderDiscountType,
+            discountValue: numVal,
+          }),
+        }
+      );
+      setPo(updated);
+      setShowOrderDiscountModal(false);
+      toast.success("Order discount updated");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update order discount");
+      toastApiError(err, "Failed to update order discount");
+    } finally {
+      setSavingOrderDiscount(false);
     }
   }
 
@@ -260,6 +366,8 @@ export default function PurchaseOrderDetailPage() {
 
   const canEditLines =
     hasPermission("ORDER:UPDATE") && po.status !== "COMPLETE" && po.status !== "CANCELLED";
+  const canEditOrderDiscount =
+    canEditLines && po.lines.every((l) => Number(l.received) === 0);
   const canReceive =
     hasPermission("ORDER:UPDATE") && (po.status === "PLACED" || po.status === "IN_PROGRESS");
 
@@ -292,6 +400,36 @@ export default function PurchaseOrderDetailPage() {
                 <FileText className="h-4 w-4 text-primary" />
                 <span>PO Document</span>
               </Button>
+              {hasPermission("ORDER:CREATE") &&
+                (po.status === "IN_PROGRESS" || po.status === "COMPLETE") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        const created = await apiFetch<PurchaseReturnOrderView>("/api/v1/purchase-return-orders", {
+                          method: "POST",
+                          body: JSON.stringify({
+                            supplierId: po.supplierId,
+                            purchaseOrderId: po.id,
+                            resolutionType: "REPLACEMENT",
+                            currency: po.currency,
+                            description: `Supplier return for ${po.reference}`,
+                          }),
+                        });
+                        toast.success("Supplier return created", { description: created.reference });
+                        router.push(`/purchasing/returns/${created.id}`);
+                      } catch (err) {
+                        toastApiError(err, "Failed to create supplier return");
+                      }
+                    }}
+                    className="flex-1 lg:flex-initial"
+                  >
+                    <RotateCcw className="h-4 w-4 text-primary" />
+                    <span>Create Return (RTV)</span>
+                  </Button>
+                )}
 
               {hasPermission("ORDER:UPDATE") &&
                 (po.status === "PENDING" || po.status === "ON_HOLD") && (
@@ -402,6 +540,18 @@ export default function PurchaseOrderDetailPage() {
                 className="min-w-[120px] flex-1 bg-card font-mono sm:w-36 sm:flex-none"
               />
 
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                max="100"
+                value={lineDiscountPct}
+                onChange={(e) => setLineDiscountPct(e.target.value)}
+                placeholder="Disc %"
+                className="w-24 bg-card font-mono"
+              />
+
               <Button type="submit" disabled={addingLine || !selectedSpId} className="ml-auto">
                 <Plus className="h-4 w-4" />
                 <span>{addingLine ? "Adding…" : "Add Line"}</span>
@@ -454,8 +604,31 @@ export default function PurchaseOrderDetailPage() {
                 header: "Unit Price",
                 align: "right",
                 cell: (l) => (
-                  <span className="font-mono text-[12px]">
-                    {l.unitPrice} {l.currency}
+                  <div className="font-mono text-[12px]">
+                    {l.discountPercent > 0 ? (
+                      <>
+                        <div className="text-[11px] text-muted-foreground line-through">
+                          {l.unitPrice} {l.currency}
+                        </div>
+                        <div>
+                          {l.netUnitPrice} {l.currency}
+                        </div>
+                      </>
+                    ) : (
+                      <span>
+                        {l.unitPrice} {l.currency}
+                      </span>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: "discount",
+                header: "Disc %",
+                align: "right",
+                cell: (l) => (
+                  <span className="font-mono text-[12px] text-muted-foreground">
+                    {l.discountPercent > 0 ? `${Number(l.discountPercent)}%` : "—"}
                   </span>
                 ),
               },
@@ -496,15 +669,31 @@ export default function PurchaseOrderDetailPage() {
                       </Button>
                     )}
                     {canEditLines && l.received === 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setRemoveLineTarget(l)}
-                        className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          title="Edit line"
+                          onClick={() => {
+                            setEditLine(l);
+                            setEditLineQty(String(l.quantity));
+                            setEditLinePrice(String(l.unitPrice));
+                            setEditLineDiscountPct(String(l.discountPercent ?? 0));
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => setRemoveLineTarget(l)}
+                          className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 ),
@@ -568,7 +757,133 @@ export default function PurchaseOrderDetailPage() {
               </div>
             )}
           />
+
+          <div className="flex flex-col items-end gap-2 border-t border-border pt-4 text-[13px]">
+            <div className="w-full max-w-xs space-y-1.5">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Merchandise Subtotal</span>
+                <span className="font-mono">{Number(po.subtotal).toLocaleString()} {po.currency}</span>
+              </div>
+              {po.lineDiscountTotal > 0 && (
+                <div className="flex justify-between text-[var(--status-success-fg)]">
+                  <span>Line Discounts Included</span>
+                  <span className="font-mono">-{Number(po.lineDiscountTotal).toLocaleString()} {po.currency}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">
+                  Order Discount
+                  {po.discountType === "PERCENT" && po.discountValue > 0 ? ` (${Number(po.discountValue)}%)` : ""}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[var(--status-success-fg)]">
+                    {po.orderDiscountAmount > 0
+                      ? `-${Number(po.orderDiscountAmount).toLocaleString()} ${po.currency}`
+                      : "—"}
+                  </span>
+                  {canEditOrderDiscount && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setOrderDiscountType(po.discountType === "NONE" ? "PERCENT" : po.discountType);
+                        setOrderDiscountValue(po.discountType === "NONE" ? "0" : String(po.discountValue));
+                        setShowOrderDiscountModal(true);
+                      }}
+                    >
+                      <Percent className="h-3 w-3" />
+                      <span>Edit</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {po.extraLinesTotal > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Extra Charges</span>
+                  <span className="font-mono">+{Number(po.extraLinesTotal).toLocaleString()} {po.currency}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
+                <span>Net Total</span>
+                <span className="font-mono">{Number(po.totalAmount).toLocaleString()} {po.currency}</span>
+              </div>
+            </div>
+          </div>
         </Card>
+
+        {/* Dialog: Edit PO Line */}
+        <FormModal
+          open={Boolean(editLine)}
+          onOpenChange={(open) => !open && setEditLine(null)}
+          title={`Edit Line · ${editLine?.supplierSku ?? ""}`}
+          maxWidthClass="sm:max-w-md"
+          busy={savingEditLine}
+          submitLabel={savingEditLine ? "Saving…" : "Save Changes"}
+          onSubmit={handleEditLineSubmit}
+        >
+          {editLine && (
+            <div className="grid grid-cols-3 gap-3">
+              <FormField label="Qty (Packs)" required>
+                <Input
+                  type="number"
+                  step="any"
+                  min="0.0001"
+                  required
+                  value={editLineQty}
+                  onChange={(e) => setEditLineQty(e.target.value)}
+                  className="font-mono"
+                />
+              </FormField>
+              <FormField label={`Unit Price (${po.currency})`}>
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={editLinePrice}
+                  onChange={(e) => setEditLinePrice(e.target.value)}
+                  className="font-mono"
+                />
+              </FormField>
+              <FormField label="Disc %">
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="100"
+                  value={editLineDiscountPct}
+                  onChange={(e) => setEditLineDiscountPct(e.target.value)}
+                  className="font-mono"
+                />
+              </FormField>
+            </div>
+          )}
+        </FormModal>
+
+        {/* Dialog: Order-Level Discount */}
+        <FormModal
+          open={showOrderDiscountModal}
+          onOpenChange={setShowOrderDiscountModal}
+          title={`Order Discount · ${po.reference}`}
+          maxWidthClass="sm:max-w-sm"
+          busy={savingOrderDiscount}
+          submitLabel={savingOrderDiscount ? "Saving…" : "Apply Discount"}
+          onSubmit={handleOrderDiscountSubmit}
+        >
+          <OrderDiscountFields
+            discountType={orderDiscountType}
+            discountValue={orderDiscountValue}
+            currency={po.currency}
+            typeLabel="Discount Type"
+            percentValueLabel="Percent (%)"
+            fixedValueLabel={`Amount (${po.currency})`}
+            resetValueOnNone="0"
+            onChange={({ discountType, discountValue }) => {
+              setOrderDiscountType(discountType);
+              setOrderDiscountValue(discountValue);
+            }}
+          />
+        </FormModal>
 
         {/* Dialog: Receive Items into Stock */}
         <FormModal
