@@ -478,7 +478,7 @@ export default function PurchaseReturnDetailPage() {
           submitLabel="Add Line"
           onSubmit={(e) => {
             e.preventDefault();
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/purchase-return-orders/${rtvId}/lines`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -547,7 +547,7 @@ export default function PurchaseReturnDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!editLine) return;
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/purchase-return-orders/${rtvId}/lines/${editLine.id}`, {
                 method: "PUT",
                 body: JSON.stringify({
@@ -587,7 +587,7 @@ export default function PurchaseReturnDetailPage() {
           submitLabel="Confirm Outbound Shipment"
           onSubmit={(e) => {
             e.preventDefault();
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/purchase-return-orders/${rtvId}/ship`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -627,7 +627,7 @@ export default function PurchaseReturnDetailPage() {
               .split(/[\n,]+/)
               .map((s) => s.trim())
               .filter(Boolean);
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/purchase-return-orders/${rtvId}/receive-replacements`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -686,7 +686,7 @@ export default function PurchaseReturnDetailPage() {
           submitLabel="Record Settlement"
           onSubmit={(e) => {
             e.preventDefault();
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/purchase-return-orders/${rtvId}/settlements`, {
                 method: "POST",
                 body: JSON.stringify({

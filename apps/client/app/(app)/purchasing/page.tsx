@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
+  OrderDiscountType,
   PageResponse,
   PurchaseOrderView,
   PurchaseReturnOrderView,
@@ -48,6 +49,12 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
+import {
+  isValidOrderDiscountPercent,
+  ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
+  OrderDiscountFields,
+  orderDiscountFieldsSchema,
+} from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { MoreVertical, Package, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
@@ -79,7 +86,7 @@ function PurchaseOrdersPageContent() {
     destinationLocationId: "",
     targetDate: "",
     notes: "",
-    discountType: "NONE" as "NONE" | "PERCENT" | "FIXED",
+    discountType: "NONE" as OrderDiscountType,
     discountValue: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
@@ -165,16 +172,8 @@ function PurchaseOrdersPageContent() {
         .refine((v) => v === "" || v >= today, "Target date cannot be in the past")
         .transform((v) => v || null),
       notes: optionalTrimmed(2000),
-      discountType: z.enum(["NONE", "PERCENT", "FIXED"]),
-      discountValue: z
-        .string()
-        .trim()
-        .transform((v) => (v === "" ? 0 : Number(v)))
-        .refine((v) => Number.isFinite(v) && v >= 0, "Discount value must be >= 0"),
-    }).refine(
-      (d) => d.discountType !== "PERCENT" || d.discountValue <= 100,
-      { path: ["discountValue"], message: "Percentage discount must be <= 100%" }
-    );
+      ...orderDiscountFieldsSchema,
+    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormFieldErrors(parsed.fieldErrors);
@@ -646,42 +645,17 @@ function PurchaseOrdersPageContent() {
             />
           </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Order Discount Type">
-              <Select
-                value={form.discountType}
-                onValueChange={(val) =>
-                  setForm({
-                    ...form,
-                    discountType: val as "NONE" | "PERCENT" | "FIXED",
-                    discountValue: val === "NONE" ? "" : form.discountValue,
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="NONE">No Discount</SelectItem>
-                  <SelectItem value="PERCENT">Percentage (%)</SelectItem>
-                  <SelectItem value="FIXED">Fixed Amount ({form.currency})</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label={form.discountType === "PERCENT" ? "Discount (%)" : `Discount (${form.currency})`} error={formFieldErrors.discountValue}>
-              <Input
-                type="number"
-                step="any"
-                min="0"
-                max={form.discountType === "PERCENT" ? "100" : undefined}
-                disabled={form.discountType === "NONE"}
-                value={form.discountValue}
-                onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
-                placeholder="0"
-                className="font-mono"
-              />
-            </FormField>
-          </div>
+          <OrderDiscountFields
+            discountType={form.discountType}
+            discountValue={form.discountValue}
+            currency={form.currency}
+            fixedOptionLabel={`Fixed Amount (${form.currency})`}
+            error={formFieldErrors.discountValue}
+            placeholder="0"
+            onChange={({ discountType, discountValue }) =>
+              setForm({ ...form, discountType, discountValue })
+            }
+          />
         </FormModal>
 
         <FormModal

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
+  OrderDiscountType,
   SalesOrderLineView,
   SalesOrderShipmentView,
   SalesOrderView,
@@ -41,6 +42,7 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
@@ -75,7 +77,7 @@ export default function SalesOrderDetailPage() {
 
   // Order-level discount modal
   const [showOrderDiscountModal, setShowOrderDiscountModal] = useState(false);
-  const [orderDiscountType, setOrderDiscountType] = useState<"NONE" | "PERCENT" | "FIXED">("PERCENT");
+  const [orderDiscountType, setOrderDiscountType] = useState<OrderDiscountType>("PERCENT");
   const [orderDiscountValue, setOrderDiscountValue] = useState("0");
 
   // Shipment create / complete modals
@@ -1096,7 +1098,7 @@ export default function SalesOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             const val = orderDiscountType === "NONE" ? 0 : Number(orderDiscountValue || 0);
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/sales-orders/${soId}/discount`, {
                 method: "PATCH",
                 body: JSON.stringify({
@@ -1108,39 +1110,19 @@ export default function SalesOrderDetailPage() {
             }, "Order discount updated");
           }}
         >
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Discount Type">
-              <Select
-                value={orderDiscountType}
-                onValueChange={(val) => {
-                  const next = val as "NONE" | "PERCENT" | "FIXED";
-                  setOrderDiscountType(next);
-                  if (next === "NONE") setOrderDiscountValue("0");
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="NONE">No Discount</SelectItem>
-                  <SelectItem value="PERCENT">Percentage (%)</SelectItem>
-                  <SelectItem value="FIXED">Fixed ({so.currency})</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label={orderDiscountType === "PERCENT" ? "Percent (%)" : `Amount (${so.currency})`}>
-              <Input
-                type="number"
-                step="any"
-                min="0"
-                max={orderDiscountType === "PERCENT" ? "100" : undefined}
-                disabled={orderDiscountType === "NONE"}
-                value={orderDiscountValue}
-                onChange={(e) => setOrderDiscountValue(e.target.value)}
-                className="font-mono"
-              />
-            </FormField>
-          </div>
+          <OrderDiscountFields
+            discountType={orderDiscountType}
+            discountValue={orderDiscountValue}
+            currency={so.currency}
+            typeLabel="Discount Type"
+            percentValueLabel="Percent (%)"
+            fixedValueLabel={`Amount (${so.currency})`}
+            resetValueOnNone="0"
+            onChange={({ discountType, discountValue }) => {
+              setOrderDiscountType(discountType);
+              setOrderDiscountValue(discountValue);
+            }}
+          />
         </FormModal>
       </div>
     </FeatureGate>

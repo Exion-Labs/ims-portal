@@ -11,71 +11,40 @@ import {
   DialogTitle,
 } from "@ims/ui";
 import { Printer } from "lucide-react";
+import { printA4HtmlElement } from "@/lib/print-html";
 
 export interface ReturnCreditNoteDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  rma: ReturnOrderView;
-  sellerName: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly rma: ReturnOrderView;
+  readonly sellerName: string;
 }
+
+const CREDIT_NOTE_EXTRA_CSS = `
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 18px; }
+  .seller { font-size: 20px; font-weight: 700; }
+  .title { font-size: 20px; font-weight: 700; text-align: right; }
+  .meta { text-align: right; font-size: 12px; color: #4b5563; margin-top: 4px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .totals { margin-top: 18px; margin-left: auto; width: 320px; font-size: 13px; }
+  .totals-row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .totals-grand { border-top: 2px solid #111827; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; }
+`;
 
 export function ReturnCreditNoteDialog({
   open,
   onOpenChange,
   rma,
   sellerName,
-}: ReturnCreditNoteDialogProps) {
+}: Readonly<ReturnCreditNoteDialogProps>) {
   const printRef = useRef<HTMLDivElement>(null);
 
   function handlePrint() {
-    if (!printRef.current) return;
-    const html = printRef.current.innerHTML;
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-
-    doc.open();
-    doc.write(`<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>Return Credit Note - ${rma.reference}</title>
-    <style>
-      @page { size: A4; margin: 16mm; }
-      * { box-sizing: border-box; }
-      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 0; font-size: 13px; line-height: 1.45; }
-      .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 18px; }
-      .seller { font-size: 20px; font-weight: 700; }
-      .title { font-size: 20px; font-weight: 700; text-align: right; }
-      .meta { text-align: right; font-size: 12px; color: #4b5563; margin-top: 4px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-      th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #4b5563; border-bottom: 1px solid #d1d5db; padding: 8px 6px; }
-      td { padding: 8px 6px; border-bottom: 1px solid #f3f4f6; }
-      .num { text-align: right; font-variant-numeric: tabular-nums; }
-      .totals { margin-top: 18px; margin-left: auto; width: 320px; font-size: 13px; }
-      .totals-row { display: flex; justify-content: space-between; padding: 4px 0; }
-      .totals-grand { border-top: 2px solid #111827; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; }
-    </style>
-  </head>
-  <body>${html}</body>
-</html>`);
-    doc.close();
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    setTimeout(() => {
-      if (document.body.contains(iframe)) document.body.removeChild(iframe);
-    }, 500);
+    printA4HtmlElement(
+      printRef.current,
+      `Return Credit Note - ${rma.reference}`,
+      CREDIT_NOTE_EXTRA_CSS
+    );
   }
 
   return (

@@ -571,7 +571,7 @@ export default function ReturnOrderDetailPage() {
               toast.error("Quantity must be greater than 0");
               return;
             }
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/lines`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -670,7 +670,7 @@ export default function ReturnOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!editLine) return;
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/lines/${editLine.id}`, {
                 method: "PUT",
                 body: JSON.stringify({
@@ -708,7 +708,7 @@ export default function ReturnOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!receiveTarget) return;
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/lines/${receiveTarget.id}/receive`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -763,7 +763,7 @@ export default function ReturnOrderDetailPage() {
           submitLabel={replacementMode === "create" ? "Create Replacement SO" : "Link Replacement SO"}
           onSubmit={(e) => {
             e.preventDefault();
-            runAction(async () => {
+            void runAction(async () => {
               const updated = await apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rmaId}/replacement-order`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -828,7 +828,7 @@ export default function ReturnOrderDetailPage() {
           submitLabel="Record Settlement"
           onSubmit={(e) => {
             e.preventDefault();
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/settlements`, {
                 method: "POST",
                 body: JSON.stringify({
@@ -911,7 +911,7 @@ export default function ReturnOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!rtvSourceLine || !rtvSourceLine.stockItemId) return;
-            runAction(async () => {
+            void runAction(async () => {
               const created = await apiFetch<PurchaseReturnOrderView>("/api/v1/purchase-return-orders", {
                 method: "POST",
                 body: JSON.stringify({
