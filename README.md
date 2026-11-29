@@ -51,6 +51,7 @@ pnpm build            # Builds all apps
 2. [02 — BFF Auth & Security Model](docs/architecture/02-bff-auth-and-security.md)
 3. [03 — Data Fetching, Entitlements & UI Patterns](docs/architecture/03-data-fetching-and-ui-patterns.md)
 4. [04 — Developer Playbook & Gotchas](docs/architecture/04-developer-playbook.md)
+5. [05 — Release, Branching & Deployment Runbook](docs/architecture/05-release-and-deployment.md)
 
 ### Suite 2 — Portal Functional & UX Workflows
 1. [01 — Tenant Portal Workflows (`@ims/client`)](docs/domains/01-tenant-portal-workflows.md)
