@@ -82,6 +82,8 @@ function SalesOrdersPageContent() {
     currency: me?.baseCurrency ?? "USD",
     targetDate: "",
     notes: "",
+    discountType: "NONE" as "NONE" | "PERCENT" | "FIXED",
+    discountValue: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
@@ -134,7 +136,16 @@ function SalesOrdersPageContent() {
         .refine((v) => v === "" || v >= today, "Target ship date cannot be in the past")
         .transform((v) => v || null),
       notes: z.string().trim().max(2000).transform((v) => v || null),
-    });
+      discountType: z.enum(["NONE", "PERCENT", "FIXED"]),
+      discountValue: z
+        .string()
+        .trim()
+        .transform((v) => (v === "" ? 0 : Number(v)))
+        .refine((v) => Number.isFinite(v) && v >= 0, "Discount value must be >= 0"),
+    }).refine(
+      (d) => d.discountType !== "PERCENT" || d.discountValue <= 100,
+      { path: ["discountValue"], message: "Percentage discount must be <= 100%" }
+    );
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormError(parsed.firstError);
@@ -230,9 +241,20 @@ function SalesOrdersPageContent() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
-        accessorKey: "currency",
-        header: "Currency",
-        cell: ({ row }) => <span className="font-mono text-xs">{row.original.currency}</span>,
+        accessorKey: "totalAmount",
+        header: () => <div className="text-right">Order Total</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs">
+            <div className="font-semibold">
+              {Number(row.original.totalAmount ?? 0).toLocaleString()} {row.original.currency}
+            </div>
+            {row.original.totalDiscountAmount > 0 && (
+              <div className="text-[11px] text-[var(--status-success-fg)]">
+                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
+              </div>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "targetDate",
@@ -444,8 +466,8 @@ function SalesOrdersPageContent() {
                   <div className="truncate text-[12px] text-muted-foreground">{so.description}</div>
                 )}
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
-                  <span className="font-mono">
-                    {so.customerReference ? `Ref: ${so.customerReference}` : so.currency}
+                  <span className="font-mono font-semibold text-foreground">
+                    {Number(so.totalAmount ?? 0).toLocaleString()} {so.currency}
                   </span>
                   <span>{so.targetDate ? `Ship by ${so.targetDate}` : "No target date"}</span>
                 </div>
@@ -503,6 +525,42 @@ function SalesOrdersPageContent() {
               onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
             />
           </FormField>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Order Discount Type">
+              <Select
+                value={form.discountType}
+                onValueChange={(val) =>
+                  setForm({
+                    ...form,
+                    discountType: val as "NONE" | "PERCENT" | "FIXED",
+                    discountValue: val === "NONE" ? "" : form.discountValue,
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">No Discount</SelectItem>
+                  <SelectItem value="PERCENT">Percentage (%)</SelectItem>
+                  <SelectItem value="FIXED">Fixed ({form.currency})</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label={form.discountType === "PERCENT" ? "Discount (%)" : `Discount (${form.currency})`}>
+              <Input
+                type="number"
+                step="any"
+                min="0"
+                max={form.discountType === "PERCENT" ? "100" : undefined}
+                disabled={form.discountType === "NONE"}
+                value={form.discountValue}
+                onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
+                placeholder="0"
+                className="font-mono"
+              />
+            </FormField>
+          </div>
         </FormModal>
 
         <FormModal

@@ -1,5 +1,7 @@
 export type FeatureType = "BOOLEAN" | "LIMIT";
 
+export type OrderDiscountType = "NONE" | "PERCENT" | "FIXED";
+
 export interface EffectiveFeature {
   featureKey: string;
   type: FeatureType;
@@ -79,6 +81,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -105,6 +113,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -317,6 +335,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -343,6 +367,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -489,6 +523,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -515,6 +555,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -649,6 +699,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -675,6 +731,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -807,6 +873,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -833,6 +905,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -1003,6 +1085,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -1029,6 +1117,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -1187,6 +1285,12 @@ export interface PurchaseOrderLineView {
   packQuantity: number;
   internalQuantityTotal: number;
   unitPrice: number;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netUnitPrice: number;
+  effectiveUnitPrice: number;
+  effectiveInternalUnitCost: number;
   currency: string;
   lineTotal: number;
   lineTotalInBase: number;
@@ -1219,6 +1323,14 @@ export interface PurchaseOrderView {
   status: "PENDING" | "PLACED" | "IN_PROGRESS" | "COMPLETE" | "ON_HOLD" | "CANCELLED";
   currency: string;
   tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  extraLinesTotal: number;
+  totalDiscountAmount: number;
   totalAmount: number;
   totalAmountInBase: number;
   destinationLocationId: string | null;
@@ -1256,6 +1368,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -1282,6 +1400,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
@@ -1463,6 +1591,12 @@ export interface SalesOrderLineView {
   allocated: number;
   salePrice: number | null;
   salePriceCurrency: string | null;
+  discountPercent: number;
+  grossLineTotal: number;
+  lineDiscountAmount: number;
+  netSalePrice: number | null;
+  lineTotal: number;
+  effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
 }
@@ -1489,6 +1623,16 @@ export interface SalesOrderView {
   description: string | null;
   status: string;
   currency: string;
+  tenantBaseCurrency: string;
+  grossSubtotal: number;
+  lineDiscountTotal: number;
+  subtotal: number;
+  discountType: OrderDiscountType;
+  discountValue: number;
+  orderDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+  totalAmountInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;

@@ -45,7 +45,7 @@ import { OrderStatusBadge } from "@/components/order-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
-import { ArrowLeft, CheckCircle2, Package, Pencil, Plus, Printer, Send, Trash2, Truck, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, XCircle } from "lucide-react";
 
 export default function SalesOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -63,13 +63,20 @@ export default function SalesOrderDetailPage() {
   const [linePartId, setLinePartId] = useState("");
   const [lineQty, setLineQty] = useState("1");
   const [linePrice, setLinePrice] = useState("");
+  const [lineDiscountPct, setLineDiscountPct] = useState("0");
 
   // Edit / Delete / Deallocate line
   const [editLine, setEditLine] = useState<SalesOrderLineView | null>(null);
   const [editLineQty, setEditLineQty] = useState("1");
   const [editLinePrice, setEditLinePrice] = useState("");
+  const [editLineDiscountPct, setEditLineDiscountPct] = useState("0");
   const [deleteLineTarget, setDeleteLineTarget] = useState<SalesOrderLineView | null>(null);
   const [deallocLine, setDeallocLine] = useState<SalesOrderLineView | null>(null);
+
+  // Order-level discount modal
+  const [showOrderDiscountModal, setShowOrderDiscountModal] = useState(false);
+  const [orderDiscountType, setOrderDiscountType] = useState<"NONE" | "PERCENT" | "FIXED">("PERCENT");
+  const [orderDiscountValue, setOrderDiscountValue] = useState("0");
 
   // Shipment create / complete modals
   const [showCreateShipment, setShowCreateShipment] = useState(false);
@@ -143,10 +150,8 @@ export default function SalesOrderDetailPage() {
 
   const canUpdate = hasPermission("ORDER:UPDATE");
   const isOpen = so.status === "PENDING" || so.status === "IN_PROGRESS";
-  const orderTotal = so.lines.reduce(
-    (sum, line) => sum + Number(line.quantity) * Number(line.salePrice ?? 0),
-    0
-  );
+  const canEditOrderDiscount = canUpdate && isOpen && so.lines.every((l) => Number(l.shipped) === 0);
+  const orderTotal = Number(so.totalAmount ?? 0);
 
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
@@ -280,8 +285,35 @@ export default function SalesOrderDetailPage() {
                 header: "Unit Price",
                 align: "right",
                 cell: (line) => (
-                  <span className="font-mono">
-                    {line.salePrice != null ? `${Number(line.salePrice).toLocaleString()} ${line.salePriceCurrency ?? so.currency}` : "—"}
+                  <div className="font-mono">
+                    {line.salePrice != null ? (
+                      line.discountPercent > 0 ? (
+                        <>
+                          <div className="text-[11px] text-muted-foreground line-through">
+                            {Number(line.salePrice).toLocaleString()} {line.salePriceCurrency ?? so.currency}
+                          </div>
+                          <div>
+                            {Number(line.netSalePrice ?? line.salePrice).toLocaleString()} {so.currency}
+                          </div>
+                        </>
+                      ) : (
+                        <span>
+                          {Number(line.salePrice).toLocaleString()} {line.salePriceCurrency ?? so.currency}
+                        </span>
+                      )
+                    ) : (
+                      "—"
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: "discount",
+                header: "Disc %",
+                align: "right",
+                cell: (line) => (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {line.discountPercent > 0 ? `${Number(line.discountPercent)}%` : "—"}
                   </span>
                 ),
               },
@@ -292,7 +324,7 @@ export default function SalesOrderDetailPage() {
                 cell: (line) => (
                   <span className="font-mono font-semibold">
                     {line.salePrice != null
-                      ? `${(Number(line.quantity) * Number(line.salePrice)).toLocaleString()} ${line.salePriceCurrency ?? so.currency}`
+                      ? `${Number(line.lineTotal).toLocaleString()} ${so.currency}`
                       : "—"}
                   </span>
                 ),
@@ -331,6 +363,7 @@ export default function SalesOrderDetailPage() {
                               setEditLine(line);
                               setEditLineQty(String(line.quantity));
                               setEditLinePrice(line.salePrice != null ? String(line.salePrice) : "");
+                              setEditLineDiscountPct(String(line.discountPercent ?? 0));
                             }}
                             title="Edit line"
                           >
@@ -360,7 +393,7 @@ export default function SalesOrderDetailPage() {
                   </Link>
                   <span className="shrink-0 font-mono text-xs font-semibold">
                     {line.salePrice != null
-                      ? `${(Number(line.quantity) * Number(line.salePrice)).toLocaleString()} ${line.salePriceCurrency ?? so.currency}`
+                      ? `${Number(line.lineTotal).toLocaleString()} ${so.currency}`
                       : "—"}
                   </span>
                 </div>
@@ -425,6 +458,53 @@ export default function SalesOrderDetailPage() {
               </div>
             )}
           />
+
+          <div className="flex flex-col items-end gap-2 border-t border-border pt-4 text-[13px]">
+            <div className="w-full max-w-xs space-y-1.5">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Subtotal</span>
+                <span className="font-mono">{Number(so.subtotal ?? 0).toLocaleString()} {so.currency}</span>
+              </div>
+              {so.lineDiscountTotal > 0 && (
+                <div className="flex justify-between text-[var(--status-success-fg)]">
+                  <span>Line Discounts Included</span>
+                  <span className="font-mono">-{Number(so.lineDiscountTotal).toLocaleString()} {so.currency}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">
+                  Order Discount
+                  {so.discountType === "PERCENT" && so.discountValue > 0 ? ` (${Number(so.discountValue)}%)` : ""}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[var(--status-success-fg)]">
+                    {so.orderDiscountAmount > 0
+                      ? `-${Number(so.orderDiscountAmount).toLocaleString()} ${so.currency}`
+                      : "—"}
+                  </span>
+                  {canEditOrderDiscount && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setOrderDiscountType(so.discountType === "NONE" ? "PERCENT" : so.discountType);
+                        setOrderDiscountValue(so.discountType === "NONE" ? "0" : String(so.discountValue));
+                        setShowOrderDiscountModal(true);
+                      }}
+                    >
+                      <Percent className="h-3 w-3" />
+                      <span>Edit</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
+                <span>Grand Total</span>
+                <span className="font-mono">{orderTotal.toLocaleString()} {so.currency}</span>
+              </div>
+            </div>
+          </div>
         </Card>
 
         <Card className="overflow-hidden p-0">
@@ -536,6 +616,7 @@ export default function SalesOrderDetailPage() {
                 body: JSON.stringify({
                   quantity: Number(editLineQty),
                   salePrice: editLinePrice !== "" ? Number(editLinePrice) : null,
+                  discountPercent: editLineDiscountPct !== "" ? Number(editLineDiscountPct) : 0,
                 }),
               });
               setEditLine(null);
@@ -544,7 +625,7 @@ export default function SalesOrderDetailPage() {
         >
           {editLine && (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <FormField label="Quantity" required>
                   <Input
                     type="number"
@@ -562,6 +643,16 @@ export default function SalesOrderDetailPage() {
                     min="0"
                     value={editLinePrice}
                     onChange={(e) => setEditLinePrice(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Disc %">
+                  <Input
+                    type="number"
+                    step="any"
+                    min="0"
+                    max="100"
+                    value={editLineDiscountPct}
+                    onChange={(e) => setEditLineDiscountPct(e.target.value)}
                   />
                 </FormField>
               </div>
@@ -809,8 +900,10 @@ export default function SalesOrderDetailPage() {
                       partId: linePartId,
                       quantity: Number(lineQty),
                       salePrice: linePrice ? Number(linePrice) : null,
+                      discountPercent: lineDiscountPct ? Number(lineDiscountPct) : 0,
                     }),
                   });
+                  setLineDiscountPct("0");
                   setShowAddLine(false);
                 }, "Line item added");
               }}
@@ -843,7 +936,7 @@ export default function SalesOrderDetailPage() {
                   searchPlaceholder="Search salable parts…"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label>Quantity *</Label>
                   <Input
@@ -863,6 +956,17 @@ export default function SalesOrderDetailPage() {
                     min="0"
                     value={linePrice}
                     onChange={(e) => setLinePrice(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Disc %</Label>
+                  <Input
+                    type="number"
+                    step="any"
+                    min="0"
+                    max="100"
+                    value={lineDiscountPct}
+                    onChange={(e) => setLineDiscountPct(e.target.value)}
                   />
                 </div>
               </div>
@@ -980,6 +1084,64 @@ export default function SalesOrderDetailPage() {
           order={so}
           sellerName={me?.tenantName ?? "IMS Store"}
         />
+
+        {/* Dialog: Order-Level Discount */}
+        <FormModal
+          open={showOrderDiscountModal}
+          onOpenChange={setShowOrderDiscountModal}
+          title={`Order Discount · ${so.reference}`}
+          maxWidthClass="sm:max-w-sm"
+          busy={busy}
+          submitLabel={busy ? "Saving…" : "Apply Discount"}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const val = orderDiscountType === "NONE" ? 0 : Number(orderDiscountValue || 0);
+            runAction(async () => {
+              await apiFetch(`/api/v1/sales-orders/${soId}/discount`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                  discountType: orderDiscountType,
+                  discountValue: val,
+                }),
+              });
+              setShowOrderDiscountModal(false);
+            }, "Order discount updated");
+          }}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Discount Type">
+              <Select
+                value={orderDiscountType}
+                onValueChange={(val) => {
+                  const next = val as "NONE" | "PERCENT" | "FIXED";
+                  setOrderDiscountType(next);
+                  if (next === "NONE") setOrderDiscountValue("0");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">No Discount</SelectItem>
+                  <SelectItem value="PERCENT">Percentage (%)</SelectItem>
+                  <SelectItem value="FIXED">Fixed ({so.currency})</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label={orderDiscountType === "PERCENT" ? "Percent (%)" : `Amount (${so.currency})`}>
+              <Input
+                type="number"
+                step="any"
+                min="0"
+                max={orderDiscountType === "PERCENT" ? "100" : undefined}
+                disabled={orderDiscountType === "NONE"}
+                value={orderDiscountValue}
+                onChange={(e) => setOrderDiscountValue(e.target.value)}
+                className="font-mono"
+              />
+            </FormField>
+          </div>
+        </FormModal>
       </div>
     </FeatureGate>
   );

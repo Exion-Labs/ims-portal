@@ -70,6 +70,8 @@ export default function PurchaseOrdersPage() {
     destinationLocationId: "",
     targetDate: "",
     notes: "",
+    discountType: "NONE" as "NONE" | "PERCENT" | "FIXED",
+    discountValue: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
@@ -116,6 +118,8 @@ export default function PurchaseOrdersPage() {
       destinationLocationId: "",
       targetDate: "",
       notes: "",
+      discountType: "NONE",
+      discountValue: "",
     });
     setShowCreate(true);
   }
@@ -134,7 +138,16 @@ export default function PurchaseOrdersPage() {
         .refine((v) => v === "" || v >= today, "Target date cannot be in the past")
         .transform((v) => v || null),
       notes: optionalTrimmed(2000),
-    });
+      discountType: z.enum(["NONE", "PERCENT", "FIXED"]),
+      discountValue: z
+        .string()
+        .trim()
+        .transform((v) => (v === "" ? 0 : Number(v)))
+        .refine((v) => Number.isFinite(v) && v >= 0, "Discount value must be >= 0"),
+    }).refine(
+      (d) => d.discountType !== "PERCENT" || d.discountValue <= 100,
+      { path: ["discountValue"], message: "Percentage discount must be <= 100%" }
+    );
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormFieldErrors(parsed.fieldErrors);
@@ -212,6 +225,11 @@ export default function PurchaseOrdersPage() {
             <div className="font-semibold text-[var(--text-primary)]">
               {Number(row.original.totalAmount).toLocaleString()} {row.original.currency}
             </div>
+            {row.original.totalDiscountAmount > 0 && (
+              <div className="text-[11px] text-[var(--status-success-fg)]">
+                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
+              </div>
+            )}
             {row.original.currency !== row.original.tenantBaseCurrency && (
               <div className="text-[11px] text-[var(--text-muted)]">
                 ≈ {Number(row.original.totalAmountInBase).toLocaleString()}{" "}
@@ -467,6 +485,43 @@ export default function PurchaseOrdersPage() {
               placeholder="Monthly component replenishment"
             />
           </FormField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Order Discount Type">
+              <Select
+                value={form.discountType}
+                onValueChange={(val) =>
+                  setForm({
+                    ...form,
+                    discountType: val as "NONE" | "PERCENT" | "FIXED",
+                    discountValue: val === "NONE" ? "" : form.discountValue,
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">No Discount</SelectItem>
+                  <SelectItem value="PERCENT">Percentage (%)</SelectItem>
+                  <SelectItem value="FIXED">Fixed Amount ({form.currency})</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label={form.discountType === "PERCENT" ? "Discount (%)" : `Discount (${form.currency})`} error={formFieldErrors.discountValue}>
+              <Input
+                type="number"
+                step="any"
+                min="0"
+                max={form.discountType === "PERCENT" ? "100" : undefined}
+                disabled={form.discountType === "NONE"}
+                value={form.discountValue}
+                onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
+                placeholder="0"
+                className="font-mono"
+              />
+            </FormField>
+          </div>
         </FormModal>
       </div>
     </FeatureGate>
