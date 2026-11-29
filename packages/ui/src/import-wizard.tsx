@@ -44,7 +44,32 @@ export function ImportWizard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+  const requiredFieldsMissing = targetFields.some(
+    (tf) => tf.required && !mapping[tf.key]?.trim()
+  );
+
   async function handleFileUpload(file: File) {
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith(".csv") && !lowerName.endsWith(".xlsx")) {
+      const msg = "Only .csv or .xlsx files are supported.";
+      setError(msg);
+      toast.error("Invalid file type", { description: msg });
+      return;
+    }
+    if (file.size === 0) {
+      const msg = "The selected file is empty.";
+      setError(msg);
+      toast.error("Empty file", { description: msg });
+      return;
+    }
+    if (file.size > MAX_IMPORT_BYTES) {
+      const msg = "File exceeds the 10 MB maximum import size.";
+      setError(msg);
+      toast.error("File too large", { description: msg });
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
@@ -56,6 +81,13 @@ export function ImportWizard({
         method: "POST",
         body: formData,
       });
+
+      if (created.totalRows === 0) {
+        const msg = "The uploaded file contains 0 data rows.";
+        setError(msg);
+        toast.error("No data rows", { description: msg });
+        return;
+      }
 
       const autoMap: Record<string, string> = {};
       for (const tf of targetFields) {
@@ -83,16 +115,19 @@ export function ImportWizard({
   }
 
   async function handleDryRun() {
-    if (!session) return;
+    if (!session || requiredFieldsMissing) return;
     setBusy(true);
     setError(null);
     try {
       const requiredFields = targetFields.filter((f) => f.required).map((f) => f.key);
+      const cleanMapping = Object.fromEntries(
+        Object.entries(mapping).filter(([, v]) => Boolean(v && v.trim()))
+      );
       const res = await apiFetch<DryRunReport>(
         `/api/v1/imports/sessions/${session.sessionId}/dry-run`,
         {
           method: "POST",
-          body: JSON.stringify({ columnMapping: mapping, requiredFields }),
+          body: JSON.stringify({ columnMapping: cleanMapping, requiredFields }),
         }
       );
       setReport(res);
@@ -115,16 +150,19 @@ export function ImportWizard({
   }
 
   async function handleCommit() {
-    if (!session) return;
+    if (!session || !report || report.validRows === 0 || report.invalidRows > 0) return;
     setBusy(true);
     setError(null);
     try {
       const requiredFields = targetFields.filter((f) => f.required).map((f) => f.key);
+      const cleanMapping = Object.fromEntries(
+        Object.entries(mapping).filter(([, v]) => Boolean(v && v.trim()))
+      );
       const res = await apiFetch<CommitResult>(
         `/api/v1/imports/sessions/${session.sessionId}/commit`,
         {
           method: "POST",
-          body: JSON.stringify({ columnMapping: mapping, requiredFields }),
+          body: JSON.stringify({ columnMapping: cleanMapping, requiredFields }),
         }
       );
       setCommitResult(res);
@@ -177,6 +215,7 @@ export function ImportWizard({
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
+              e.target.value = "";
               if (f) handleFileUpload(f);
             }}
           />
@@ -226,13 +265,17 @@ export function ImportWizard({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setStep("UPLOAD")}
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                setStep("UPLOAD");
+              }}
             >
               Back
             </Button>
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || requiredFieldsMissing}
               onClick={handleDryRun}
             >
               {busy ? "Validating…" : "Run Dry-Run Validation"}
@@ -284,13 +327,17 @@ export function ImportWizard({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setStep("MAP")}
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                setStep("MAP");
+              }}
             >
               Adjust Mapping
             </Button>
             <Button
               type="button"
-              disabled={busy || report.invalidRows > 0}
+              disabled={busy || report.validRows === 0 || report.invalidRows > 0}
               onClick={handleCommit}
             >
               {busy ? "Committing…" : `Commit ${report.validRows} Rows`}

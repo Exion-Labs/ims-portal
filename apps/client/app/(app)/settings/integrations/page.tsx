@@ -1,25 +1,28 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@ims/api-client";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  Alert,
+  AlertDescription,
   Button,
+  Card,
+  ConfirmDialog,
+  FormField,
+  getApiFieldErrors,
+  httpUrlSchema,
   Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Textarea,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { FileText, Plus, Radio, Trash2, Webhook } from "lucide-react";
@@ -43,6 +46,28 @@ interface WebhookSubscriptionView {
   failureCount: number;
 }
 
+const DEFAULT_TPL_HTML = "<h1>{{name}}</h1><p>IPN: {{ipn}}</p>";
+
+const templateSchema = z.object({
+  name: trimmedRequired("Template Name", 150),
+  entityType: z.enum(["PART", "PURCHASE_ORDER", "BUILD_ORDER", "SALES_ORDER"]),
+  templateHtml: trimmedRequired("Handlebars XHTML", 50000).superRefine((html, ctx) => {
+    if (typeof DOMParser === "undefined") return;
+    const doc = new DOMParser().parseFromString(`<root>${html}</root>`, "application/xhtml+xml");
+    if (doc.querySelector("parsererror")) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Template must be well-formed XHTML (check unclosed tags or entities)",
+      });
+    }
+  }),
+});
+
+const webhookSchema = z.object({
+  name: trimmedRequired("Webhook Name", 150),
+  targetUrl: httpUrlSchema({ required: true, disallowLocal: true, max: 1024 }),
+});
+
 export default function IntegrationsSettingsPage() {
   const { hasFeature, hasPermission } = useEntitlements();
 
@@ -50,18 +75,20 @@ export default function IntegrationsSettingsPage() {
   const [webhooks, setWebhooks] = useState<WebhookSubscriptionView[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // New report template
   const [tplName, setTplName] = useState("");
   const [tplEntity, setTplEntity] = useState("PART");
-  const [tplHtml, setTplHtml] = useState("<h1>{{name}}</h1><p>IPN: {{ipn}}</p>");
+  const [tplHtml, setTplHtml] = useState(DEFAULT_TPL_HTML);
+  const [savingTpl, setSavingTpl] = useState(false);
+  const [tplErrors, setTplErrors] = useState<Record<string, string>>({});
 
-  // New webhook
   const [hookName, setHookName] = useState("");
   const [hookUrl, setHookUrl] = useState("");
+  const [savingHook, setSavingHook] = useState(false);
+  const [hookErrors, setHookErrors] = useState<Record<string, string>>({});
 
-  // SSE status
   const [sseStatus, setSseStatus] = useState<string>("Disconnected");
   const [sseEvents, setSseEvents] = useState<string[]>([]);
+  const esRef = useRef<EventSource | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<
     null | { type: "template" | "webhook"; id: string; name: string }
   >(null);
@@ -82,14 +109,20 @@ export default function IntegrationsSettingsPage() {
 
   useEffect(() => {
     loadData();
+    return () => {
+      esRef.current?.close();
+    };
   }, [loadData]);
 
   async function handleConnectSse() {
+    if (sseStatus === "Connecting...") return;
+    esRef.current?.close();
     setSseStatus("Connecting...");
     try {
       const { ticket } = await apiFetch<{ ticket: string }>("/api/v1/events/ticket", { method: "POST" });
       const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8080";
       const es = new EventSource(`${baseUrl}/api/v1/events?ticket=${encodeURIComponent(ticket)}`);
+      esRef.current = es;
       es.addEventListener("connected", (e) => {
         setSseStatus("Connected");
         setSseEvents((prev) => [`connected: ${(e as MessageEvent).data}`, ...prev.slice(0, 9)]);
@@ -99,9 +132,12 @@ export default function IntegrationsSettingsPage() {
         setSseStatus("Error / Closed");
         toast.error("Live event stream disconnected");
         es.close();
+        if (esRef.current === es) {
+          esRef.current = null;
+        }
       };
     } catch (err) {
-      setSseStatus(err instanceof Error ? err.message : "Failed to connect");
+      setSseStatus("Disconnected");
       toastApiError(err, "Failed to connect live stream");
     }
   }
@@ -115,217 +151,283 @@ export default function IntegrationsSettingsPage() {
         </p>
       </div>
 
-      {error && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
       <FeatureGate feature="CUSTOM_REPORTS">
-        <div className="bg-card border rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            <FileText className="w-4 h-4 text-primary" /> Custom PDF Report Templates ({templates.length})
+        <Card className="space-y-4">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <FileText className="h-4 w-4 text-primary" /> Custom PDF Report Templates ({templates.length})
           </h2>
           {hasPermission("ADMIN:CREATE") && (
             <form
+              noValidate
               onSubmit={async (e) => {
                 e.preventDefault();
+                const parsed = validateWithZod(templateSchema, {
+                  name: tplName,
+                  entityType: tplEntity,
+                  templateHtml: tplHtml,
+                });
+                if (!parsed.ok) {
+                  setTplErrors(parsed.fieldErrors);
+                  return;
+                }
+                setSavingTpl(true);
+                setTplErrors({});
                 try {
                   await apiFetch("/api/v1/reports/templates", {
                     method: "POST",
-                    body: JSON.stringify({ name: tplName, entityType: tplEntity, templateHtml: tplHtml, pageSize: "A4" }),
+                    body: JSON.stringify({ ...parsed.data, pageSize: "A4" }),
                   });
-                  const createdName = tplName;
                   setTplName("");
-                  toast.success("Report template created", { description: createdName });
+                  setTplHtml(DEFAULT_TPL_HTML);
+                  toast.success("Report template created", { description: parsed.data.name });
                   await loadData();
                 } catch (err) {
+                  setTplErrors(getApiFieldErrors(err));
                   toastApiError(err, "Failed to create report template");
+                } finally {
+                  setSavingTpl(false);
                 }
               }}
-              className="grid grid-cols-1 md:grid-cols-4 gap-3"
+              className="space-y-3"
             >
-              <input
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <FormField label="Template Name" htmlFor="tpl-name" required error={tplErrors.name}>
+                  <Input
+                    id="tpl-name"
+                    maxLength={150}
+                    required
+                    value={tplName}
+                    onChange={(e) => {
+                      setTplName(e.target.value);
+                      setTplErrors((p) => ({ ...p, name: "" }));
+                    }}
+                    placeholder="Template name"
+                  />
+                </FormField>
+                <FormField label="Entity Type" required error={tplErrors.entityType}>
+                  <Select value={tplEntity} onValueChange={setTplEntity}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PART">PART</SelectItem>
+                      <SelectItem value="PURCHASE_ORDER">PURCHASE_ORDER</SelectItem>
+                      <SelectItem value="BUILD_ORDER">BUILD_ORDER</SelectItem>
+                      <SelectItem value="SALES_ORDER">SALES_ORDER</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              </div>
+              <FormField
+                label="Handlebars XHTML"
+                htmlFor="tpl-html"
                 required
-                value={tplName}
-                onChange={(e) => setTplName(e.target.value)}
-                placeholder="Template name"
-                className="h-10 rounded-lg border bg-background px-3 py-2 text-base sm:h-9 sm:text-sm"
-              />
-              <Select value={tplEntity} onValueChange={setTplEntity}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="PART">PART</SelectItem>
-                  <SelectItem value="PURCHASE_ORDER">PURCHASE_ORDER</SelectItem>
-                  <SelectItem value="BUILD_ORDER">BUILD_ORDER</SelectItem>
-                  <SelectItem value="SALES_ORDER">SALES_ORDER</SelectItem>
-                </SelectContent>
-              </Select>
-              <input
-                required
-                value={tplHtml}
-                onChange={(e) => setTplHtml(e.target.value)}
-                placeholder="Handlebars XHTML"
-                className="h-10 rounded-lg border bg-background px-3 py-2 font-mono text-base sm:h-9 sm:text-sm"
-              />
-              <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium">
-                <Plus className="w-4 h-4" /> Add Template
-              </button>
+                error={tplErrors.templateHtml}
+              >
+                <Textarea
+                  id="tpl-html"
+                  rows={2}
+                  required
+                  value={tplHtml}
+                  onChange={(e) => {
+                    setTplHtml(e.target.value);
+                    setTplErrors((p) => ({ ...p, templateHtml: "" }));
+                  }}
+                  placeholder="Handlebars XHTML"
+                  className="font-mono text-[12px]"
+                />
+              </FormField>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={savingTpl}>
+                  <Plus className="h-4 w-4" /> {savingTpl ? "Adding…" : "Add Template"}
+                </Button>
+              </div>
             </form>
           )}
           <div className="divide-y">
             {templates.map((t) => (
-              <div key={t.id} className="py-3 flex items-center justify-between">
+              <div key={t.id} className="flex items-center justify-between py-3">
                 <div>
-                  <div className="font-medium text-sm">{t.name}</div>
-                  <div className="text-xs text-muted-foreground font-mono">
+                  <div className="text-sm font-medium">{t.name}</div>
+                  <div className="font-mono text-xs text-muted-foreground">
                     {t.entityType} · {t.pageSize}
                   </div>
                 </div>
                 {hasPermission("ADMIN:DELETE") && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setDeleteTarget({ type: "template", id: t.id, name: t.name })}
-                    className="text-destructive hover:opacity-80"
+                    className="text-destructive hover:text-destructive"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 )}
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       </FeatureGate>
 
       <FeatureGate feature="WEBHOOKS">
-        <div className="bg-card border rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            <Webhook className="w-4 h-4 text-primary" /> Outbound Webhooks ({webhooks.length})
+        <Card className="space-y-4">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <Webhook className="h-4 w-4 text-primary" /> Outbound Webhooks ({webhooks.length})
           </h2>
           {hasPermission("ADMIN:CREATE") && (
             <form
+              noValidate
               onSubmit={async (e) => {
                 e.preventDefault();
+                const parsed = validateWithZod(webhookSchema, {
+                  name: hookName,
+                  targetUrl: hookUrl,
+                });
+                if (!parsed.ok) {
+                  setHookErrors(parsed.fieldErrors);
+                  return;
+                }
+                setSavingHook(true);
                 setError(null);
+                setHookErrors({});
                 try {
                   await apiFetch("/api/v1/webhooks", {
                     method: "POST",
-                    body: JSON.stringify({ name: hookName, targetUrl: hookUrl, eventTypes: ["*"] }),
+                    body: JSON.stringify({
+                      name: parsed.data.name,
+                      targetUrl: parsed.data.targetUrl,
+                      eventTypes: ["*"],
+                    }),
                   });
-                  const createdName = hookName;
                   setHookName("");
                   setHookUrl("");
-                  toast.success("Webhook subscribed", { description: createdName });
+                  toast.success("Webhook subscribed", { description: parsed.data.name });
                   await loadData();
                 } catch (err) {
+                  setHookErrors(getApiFieldErrors(err));
                   setError(err instanceof Error ? err.message : "Failed to create webhook");
                   toastApiError(err, "Failed to create webhook");
+                } finally {
+                  setSavingHook(false);
                 }
               }}
-              className="grid grid-cols-1 md:grid-cols-3 gap-3"
+              className="grid grid-cols-1 items-end gap-3 md:grid-cols-3"
             >
-              <input
-                required
-                value={hookName}
-                onChange={(e) => setHookName(e.target.value)}
-                placeholder="Webhook name"
-                className="h-10 rounded-lg border bg-background px-3 py-2 text-base sm:h-9 sm:text-sm"
-              />
-              <input
-                required
-                type="url"
-                value={hookUrl}
-                onChange={(e) => setHookUrl(e.target.value)}
-                placeholder="https://hooks.example.com/ims"
-                className="h-10 rounded-lg border bg-background px-3 py-2 font-mono text-base sm:h-9 sm:text-sm"
-              />
-              <button type="submit" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground sm:h-9">
-                <Plus className="w-4 h-4" /> Subscribe
-              </button>
+              <FormField label="Webhook Name" htmlFor="hook-name" required error={hookErrors.name}>
+                <Input
+                  id="hook-name"
+                  maxLength={150}
+                  required
+                  value={hookName}
+                  onChange={(e) => {
+                    setHookName(e.target.value);
+                    setHookErrors((p) => ({ ...p, name: "" }));
+                  }}
+                  placeholder="Webhook name"
+                />
+              </FormField>
+              <FormField label="Target URL" htmlFor="hook-url" required error={hookErrors.targetUrl}>
+                <Input
+                  id="hook-url"
+                  type="url"
+                  maxLength={1024}
+                  required
+                  value={hookUrl}
+                  onChange={(e) => {
+                    setHookUrl(e.target.value);
+                    setHookErrors((p) => ({ ...p, targetUrl: "" }));
+                  }}
+                  placeholder="https://hooks.example.com/ims"
+                  className="font-mono"
+                />
+              </FormField>
+              <Button type="submit" disabled={savingHook}>
+                <Plus className="h-4 w-4" /> {savingHook ? "Subscribing…" : "Subscribe"}
+              </Button>
             </form>
           )}
           <div className="divide-y">
             {webhooks.map((w) => (
               <div key={w.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <div className="font-medium text-sm">{w.name}</div>
+                  <div className="text-sm font-medium">{w.name}</div>
                   <div className="break-all font-mono text-xs text-muted-foreground">
                     {w.targetUrl} · Failures: {w.failureCount}
                   </div>
                 </div>
                 {hasPermission("ADMIN:DELETE") && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setDeleteTarget({ type: "webhook", id: w.id, name: w.name })}
-                    className="text-destructive hover:opacity-80"
+                    className="text-destructive hover:text-destructive"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 )}
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       </FeatureGate>
 
       <FeatureGate feature="REALTIME">
-        <div className="bg-card border rounded-xl p-5 space-y-3">
+        <Card className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold flex items-center gap-2">
-              <Radio className="w-4 h-4 text-emerald-500" /> Real-Time SSE Stream ({sseStatus})
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Radio className="h-4 w-4 text-emerald-500" /> Real-Time SSE Stream ({sseStatus})
             </h2>
-            <button onClick={handleConnectSse} className="px-3 py-1.5 rounded-lg border text-xs font-medium hover:bg-muted">
-              Connect Live Stream
-            </button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={sseStatus === "Connecting..."}
+              onClick={handleConnectSse}
+            >
+              {sseStatus === "Connecting..." ? "Connecting…" : "Connect Live Stream"}
+            </Button>
           </div>
           {sseEvents.length > 0 && (
-            <div className="bg-muted/40 rounded-lg p-3 font-mono text-xs space-y-1">
+            <div className="space-y-1 rounded-lg bg-muted/40 p-3 font-mono text-xs">
               {sseEvents.map((ev, idx) => (
                 <div key={idx}>{ev}</div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       </FeatureGate>
-      <AlertDialog
+
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete {deleteTarget?.type === "template" ? "report template" : "webhook"}{" "}
-              {deleteTarget?.name}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                if (!deleteTarget) return;
-                const target = deleteTarget;
-                setDeleteTarget(null);
-                try {
-                  if (target.type === "template") {
-                    await apiFetch(`/api/v1/reports/templates/${target.id}`, { method: "DELETE" });
-                    toast.success("Report template deleted", { description: target.name });
-                  } else {
-                    await apiFetch(`/api/v1/webhooks/${target.id}`, { method: "DELETE" });
-                    toast.success("Webhook deleted", { description: target.name });
-                  }
-                  await loadData();
-                } catch (err) {
-                  toastApiError(err, "Delete failed");
-                }
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`Delete ${deleteTarget?.type === "template" ? "report template" : "webhook"} ${deleteTarget?.name ?? ""}?`}
+        description="This action cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          const target = deleteTarget;
+          try {
+            if (target.type === "template") {
+              await apiFetch(`/api/v1/reports/templates/${target.id}`, { method: "DELETE" });
+              toast.success("Report template deleted", { description: target.name });
+            } else {
+              await apiFetch(`/api/v1/webhooks/${target.id}`, { method: "DELETE" });
+              toast.success("Webhook deleted", { description: target.name });
+            }
+            await loadData();
+          } catch (err) {
+            toastApiError(err, "Delete failed");
+          }
+        }}
+      />
     </div>
   );
 }

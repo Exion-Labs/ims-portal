@@ -2,72 +2,106 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Alert, AlertDescription, Button, Card, Input, Label, toast } from "@ims/ui";
+import {
+  AuthCardLayout,
+  Button,
+  FormField,
+  Input,
+  strictEmailSchema,
+  toast,
+  validateWithZod,
+  z,
+} from "@ims/ui";
+
+const forgotSchema = z.object({
+  email: strictEmailSchema,
+});
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(forgotSchema, { email });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      setError(parsed.firstError);
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    setFieldErrors({});
     try {
       const res = await fetch("/api/v1/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(parsed.data),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        toast.error("Failed to request password reset", { description: d.message });
+        const msg = d.message ?? "Failed to request password reset";
+        setFieldErrors(d.fields ?? {});
+        setError(msg);
+        toast.error("Failed to request password reset", { description: msg });
         return;
       }
+      setEmail(parsed.data.email);
       setSent(true);
-      toast.success("Recovery link requested", { description: email });
+      toast.success("Recovery link requested", { description: parsed.data.email });
     } catch (err) {
-      toast.error("Failed to request password reset", {
-        description: err instanceof Error ? err.message : "Network error",
-      });
+      const msg = err instanceof Error ? err.message : "Network error";
+      setError(msg);
+      toast.error("Failed to request password reset", { description: msg });
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-6">
-      <Card className="w-full max-w-md p-5 sm:p-8">
-        <h1 className="text-[18px] font-semibold text-foreground">Reset Password</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Enter your work email and we will send recovery instructions.
-        </p>
-
-        {sent ? (
-          <Alert variant="success" className="mt-4">
-            <AlertDescription>
-              If an account exists for <strong>{email}</strong>, a recovery link has been dispatched.
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="forgot-email">Work Email</Label>
-              <Input
-                id="forgot-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <Button type="submit" className="w-full">
-              Send Reset Link
-            </Button>
-          </form>
-        )}
-
-        <div className="mt-4 text-center text-[13px]">
-          <Link href="/login" className="text-primary hover:underline">
-            Back to sign in
-          </Link>
-        </div>
-      </Card>
-    </div>
+    <AuthCardLayout
+      title="Reset Password"
+      subtitle="Enter your work email and we will send recovery instructions."
+      error={error}
+      successMessage={
+        sent ? (
+          <>
+            If an account exists for <strong>{email}</strong>, a recovery link has been dispatched.
+          </>
+        ) : undefined
+      }
+      footer={
+        <Link href="/login" className="text-primary hover:underline">
+          Back to sign in
+        </Link>
+      }
+    >
+      {!sent && (
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <FormField label="Work Email" htmlFor="forgot-email" required error={fieldErrors.email}>
+            <Input
+              id="forgot-email"
+              type="email"
+              autoComplete="email"
+              maxLength={255}
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError(null);
+                setFieldErrors({});
+              }}
+            />
+          </FormField>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? "Sending…" : "Send Reset Link"}
+          </Button>
+        </form>
+      )}
+    </AuthCardLayout>
   );
 }

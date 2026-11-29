@@ -21,12 +21,20 @@ export class ApiError extends Error {
   status: number;
   code: string;
   feature?: string;
+  fields?: Record<string, string>;
 
-  constructor(status: number, code: string, message: string, feature?: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    feature?: string,
+    fields?: Record<string, string>
+  ) {
     super(message);
     this.status = status;
     this.code = code;
     this.feature = feature;
+    this.fields = fields;
   }
 }
 
@@ -78,7 +86,12 @@ export async function apiFetch<T>(path: string, init?: ApiFetchOptions): Promise
   }
 
   if (!response.ok) {
-    let payload: { code?: string; message?: string; feature?: string } = {};
+    let payload: {
+      code?: string;
+      message?: string;
+      feature?: string;
+      fields?: Record<string, string>;
+    } = {};
     try {
       payload = await response.json();
     } catch {
@@ -88,7 +101,8 @@ export async function apiFetch<T>(path: string, init?: ApiFetchOptions): Promise
       response.status,
       payload.code ?? `HTTP_${response.status}`,
       payload.message ?? response.statusText,
-      payload.feature
+      payload.feature,
+      payload.fields
     );
   }
 
