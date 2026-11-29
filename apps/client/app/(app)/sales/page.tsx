@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
-import { apiFetch, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
+import { apiFetch, OrderDiscountType, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
 import {
   AsyncCombobox,
   Button,
@@ -36,6 +36,12 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
+import {
+  isValidOrderDiscountPercent,
+  ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
+  OrderDiscountFields,
+  orderDiscountFieldsSchema,
+} from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Package, Plus, RotateCcw } from "lucide-react";
 
@@ -82,6 +88,8 @@ function SalesOrdersPageContent() {
     currency: me?.baseCurrency ?? "USD",
     targetDate: "",
     notes: "",
+    discountType: "NONE" as OrderDiscountType,
+    discountValue: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
@@ -134,7 +142,8 @@ function SalesOrdersPageContent() {
         .refine((v) => v === "" || v >= today, "Target ship date cannot be in the past")
         .transform((v) => v || null),
       notes: z.string().trim().max(2000).transform((v) => v || null),
-    });
+      ...orderDiscountFieldsSchema,
+    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormError(parsed.firstError);
@@ -230,9 +239,20 @@ function SalesOrdersPageContent() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
-        accessorKey: "currency",
-        header: "Currency",
-        cell: ({ row }) => <span className="font-mono text-xs">{row.original.currency}</span>,
+        accessorKey: "totalAmount",
+        header: () => <div className="text-right">Order Total</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs">
+            <div className="font-semibold">
+              {Number(row.original.totalAmount ?? 0).toLocaleString()} {row.original.currency}
+            </div>
+            {row.original.totalDiscountAmount > 0 && (
+              <div className="text-[11px] text-[var(--status-success-fg)]">
+                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
+              </div>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "targetDate",
@@ -444,8 +464,8 @@ function SalesOrdersPageContent() {
                   <div className="truncate text-[12px] text-muted-foreground">{so.description}</div>
                 )}
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
-                  <span className="font-mono">
-                    {so.customerReference ? `Ref: ${so.customerReference}` : so.currency}
+                  <span className="font-mono font-semibold text-foreground">
+                    {Number(so.totalAmount ?? 0).toLocaleString()} {so.currency}
                   </span>
                   <span>{so.targetDate ? `Ship by ${so.targetDate}` : "No target date"}</span>
                 </div>
@@ -503,6 +523,15 @@ function SalesOrdersPageContent() {
               onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
             />
           </FormField>
+          <OrderDiscountFields
+            discountType={form.discountType}
+            discountValue={form.discountValue}
+            currency={form.currency}
+            placeholder="0"
+            onChange={({ discountType, discountValue }) =>
+              setForm({ ...form, discountType, discountValue })
+            }
+          />
         </FormModal>
 
         <FormModal

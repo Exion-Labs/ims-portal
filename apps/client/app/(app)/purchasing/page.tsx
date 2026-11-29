@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
+  OrderDiscountType,
   PageResponse,
   PurchaseOrderView,
 } from "@ims/api-client";
@@ -44,6 +45,12 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
+import {
+  isValidOrderDiscountPercent,
+  ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
+  OrderDiscountFields,
+  orderDiscountFieldsSchema,
+} from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
@@ -70,6 +77,8 @@ export default function PurchaseOrdersPage() {
     destinationLocationId: "",
     targetDate: "",
     notes: "",
+    discountType: "NONE" as OrderDiscountType,
+    discountValue: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
@@ -116,6 +125,8 @@ export default function PurchaseOrdersPage() {
       destinationLocationId: "",
       targetDate: "",
       notes: "",
+      discountType: "NONE",
+      discountValue: "",
     });
     setShowCreate(true);
   }
@@ -134,7 +145,8 @@ export default function PurchaseOrdersPage() {
         .refine((v) => v === "" || v >= today, "Target date cannot be in the past")
         .transform((v) => v || null),
       notes: optionalTrimmed(2000),
-    });
+      ...orderDiscountFieldsSchema,
+    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormFieldErrors(parsed.fieldErrors);
@@ -212,6 +224,11 @@ export default function PurchaseOrdersPage() {
             <div className="font-semibold text-[var(--text-primary)]">
               {Number(row.original.totalAmount).toLocaleString()} {row.original.currency}
             </div>
+            {row.original.totalDiscountAmount > 0 && (
+              <div className="text-[11px] text-[var(--status-success-fg)]">
+                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
+              </div>
+            )}
             {row.original.currency !== row.original.tenantBaseCurrency && (
               <div className="text-[11px] text-[var(--text-muted)]">
                 ≈ {Number(row.original.totalAmountInBase).toLocaleString()}{" "}
@@ -467,6 +484,18 @@ export default function PurchaseOrdersPage() {
               placeholder="Monthly component replenishment"
             />
           </FormField>
+
+          <OrderDiscountFields
+            discountType={form.discountType}
+            discountValue={form.discountValue}
+            currency={form.currency}
+            fixedOptionLabel={`Fixed Amount (${form.currency})`}
+            error={formFieldErrors.discountValue}
+            placeholder="0"
+            onChange={({ discountType, discountValue }) =>
+              setForm({ ...form, discountType, discountValue })
+            }
+          />
         </FormModal>
       </div>
     </FeatureGate>

@@ -73,10 +73,11 @@ export function SalesInvoiceDialog({
     latestShipped?.shipmentDate || order.shipmentDate || order.orderDate || order.createdAt.slice(0, 10);
   const isFinalInvoice = order.status === "SHIPPED" || Boolean(latestShipped?.invoiceNumber);
 
-  const grandTotal = order.lines.reduce(
-    (sum, line) => sum + Number(line.quantity) * Number(line.salePrice ?? 0),
-    0
-  );
+  const hasLineDiscounts = order.lines.some((l) => Number(l.discountPercent ?? 0) > 0);
+  const subtotal = Number(order.subtotal ?? 0);
+  const lineDiscountTotal = Number(order.lineDiscountTotal ?? 0);
+  const orderDiscountAmount = Number(order.orderDiscountAmount ?? 0);
+  const grandTotal = Number(order.totalAmount ?? 0);
 
   function handlePrint() {
     if (!printRef.current) return;
@@ -217,13 +218,16 @@ export function SalesInvoiceDialog({
                   <th className="py-2 px-1.5 text-left">Item</th>
                   <th className="py-2 px-1.5 text-right">Qty</th>
                   <th className="py-2 px-1.5 text-right">Unit Price ({order.currency})</th>
+                  {hasLineDiscounts && (
+                    <th className="py-2 px-1.5 text-right">Disc %</th>
+                  )}
                   <th className="py-2 px-1.5 text-right">Total ({order.currency})</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {order.lines.map((line, idx) => {
                   const unitPrice = Number(line.salePrice ?? 0);
-                  const lineTotal = Number(line.quantity) * unitPrice;
+                  const lineTotal = Number(line.lineTotal ?? Number(line.quantity) * unitPrice);
                   return (
                     <tr key={line.id}>
                       <td className="py-2 px-1.5 text-gray-500">{idx + 1}</td>
@@ -239,6 +243,11 @@ export function SalesInvoiceDialog({
                       <td className="num py-2 px-1.5 text-right font-mono">
                         {line.salePrice != null ? unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
                       </td>
+                      {hasLineDiscounts && (
+                        <td className="num py-2 px-1.5 text-right font-mono">
+                          {line.discountPercent > 0 ? `${Number(line.discountPercent)}%` : "—"}
+                        </td>
+                      )}
                       <td className="num py-2 px-1.5 text-right font-mono font-semibold">
                         {line.salePrice != null ? lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
                       </td>
@@ -249,15 +258,44 @@ export function SalesInvoiceDialog({
             </table>
 
             <div className="totals mt-5 flex justify-end">
-              <div className="totals-box flex min-w-[240px] items-baseline justify-between border-t-2 border-gray-900 pt-2.5 text-base font-bold">
-                <span>Grand Total</span>
-                <span className="font-mono">
-                  {order.currency}{" "}
-                  {grandTotal.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </span>
+              <div className="min-w-[260px] space-y-1.5 text-xs">
+                <div className="flex justify-between text-gray-600">
+                  <span>Subtotal</span>
+                  <span className="font-mono">
+                    {order.currency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                {lineDiscountTotal > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Line Discounts Included</span>
+                    <span className="font-mono">
+                      -{order.currency} {lineDiscountTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+                {orderDiscountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>
+                      Order Discount
+                      {order.discountType === "PERCENT" && order.discountValue > 0
+                        ? ` (${Number(order.discountValue)}%)`
+                        : ""}
+                    </span>
+                    <span className="font-mono">
+                      -{order.currency} {orderDiscountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+                <div className="totals-box flex items-baseline justify-between border-t-2 border-gray-900 pt-2.5 text-base font-bold">
+                  <span>Grand Total</span>
+                  <span className="font-mono">
+                    {order.currency}{" "}
+                    {grandTotal.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
               </div>
             </div>
 
