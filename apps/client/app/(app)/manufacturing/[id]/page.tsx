@@ -12,31 +12,27 @@ import {
   StockItemView,
 } from "@ims/api-client";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  Alert,
+  AlertDescription,
   Button,
+  Card,
   Combobox,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  ConfirmDialog,
+  DetailPageHeader,
   ErrorState,
+  FormField,
+  FormModal,
   Input,
-  Label,
-  StatTile,
-  StatusBadge,
+  PageSkeleton,
+  ResponsiveSubTable,
+  StatGrid,
   Textarea,
   toast,
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { OrderStatusBadge } from "@/components/order-status-badge";
+import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -45,16 +41,8 @@ import {
   PackagePlus,
   Play,
   Sparkles,
-  X,
   XCircle,
 } from "lucide-react";
-
-const STATUS_TONE: Record<string, "neutral" | "primary" | "warning" | "success" | "danger"> = {
-  PENDING: "neutral",
-  PRODUCTION: "warning",
-  COMPLETE: "success",
-  CANCELLED: "danger",
-};
 
 export default function BuildOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -100,9 +88,9 @@ export default function BuildOrderDetailPage() {
       setCompleteLocationId(b.destinationLocationId ?? "");
 
       const stockRes = await apiFetch<PageResponse<StockItemView>>(
-        `/api/v1/stock-items?partId=${b.partId}&size=100`
+        `/api/v1/stock-items?partId=${b.partId}&building=true&size=100`
       );
-      setInProductionOutputs(stockRes.content.filter((s) => s.building));
+      setInProductionOutputs(stockRes.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load build order");
     } finally {
@@ -136,31 +124,28 @@ export default function BuildOrderDetailPage() {
     }
   }
 
-  async function openAllocateModal(line: BuildLineView) {
+  function openAllocateModal(line: BuildLineView) {
     setAllocLine(line);
     setAllocStockId("");
     const remaining = Math.max(0, Number(line.quantity) - Number(line.allocated));
     setAllocQty(String(remaining > 0 ? remaining : line.quantity));
-    try {
-      const res = await apiFetch<PageResponse<StockItemView>>(
-        `/api/v1/stock-items?partId=${line.subPartId}&status=OK&size=100`
-      );
-      setAvailableStock(res.content.filter((s) => !s.building && Number(s.quantity) > 0));
-    } catch {
-      setAvailableStock([]);
-    }
   }
 
   async function handleManualAllocate(e: React.FormEvent) {
     e.preventDefault();
-    if (!allocLine) return;
+    if (!allocLine || !allocStockId) return;
+    const qty = Number(allocQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setActionError("Allocation quantity must be greater than 0.");
+      return;
+    }
     await runAction(async () => {
       await apiFetch(`/api/v1/builds/${buildId}/allocate`, {
         method: "POST",
         body: JSON.stringify({
           buildLineId: allocLine.id,
           stockItemId: allocStockId,
-          quantity: Number(allocQty),
+          quantity: qty,
         }),
       });
       setAllocLine(null);
@@ -169,15 +154,39 @@ export default function BuildOrderDetailPage() {
 
   async function handleCreateOutput(e: React.FormEvent) {
     e.preventDefault();
+    if (!build) return;
+    const qty = Number(outputQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setActionError("Output quantity must be greater than 0.");
+      return;
+    }
     const serialNumbers = outputSerials
       .split(/[\s,]+/)
       .map((s) => s.trim())
       .filter(Boolean);
+    if (build.partTrackable) {
+      if (!Number.isInteger(qty)) {
+        setActionError("Output quantity for a serialized part must be a whole number.");
+        return;
+      }
+      if (new Set(serialNumbers).size !== serialNumbers.length) {
+        setActionError("Duplicate serial numbers are not allowed.");
+        return;
+      }
+      if (serialNumbers.some((s) => s.length > 100)) {
+        setActionError("Each serial number must be at most 100 characters.");
+        return;
+      }
+      if (serialNumbers.length > 0 && serialNumbers.length !== qty) {
+        setActionError(`Entered ${serialNumbers.length} serial(s), expected ${qty}.`);
+        return;
+      }
+    }
     await runAction(async () => {
       await apiFetch(`/api/v1/builds/${buildId}/outputs`, {
         method: "POST",
         body: JSON.stringify({
-          quantity: Number(outputQty),
+          quantity: qty,
           serialNumbers: serialNumbers.length > 0 ? serialNumbers : null,
           locationId: outputLocationId || null,
         }),
@@ -203,136 +212,219 @@ export default function BuildOrderDetailPage() {
     }, "Build output completed");
   }
 
-  if (loading) return <div className="p-8 text-sm text-muted-foreground">Loading build order...</div>;
+  if (loading) return <PageSkeleton variant="detail" />;
   if (error || !build) return <ErrorState message={error ?? "Build order not found"} onRetry={loadData} />;
 
   const canUpdate = hasPermission("BUILD:UPDATE");
   const isEditable = build.status === "PENDING" || build.status === "PRODUCTION";
 
   return (
-    <FeatureGate feature="MANUFACTURING">
+    <FeatureGate feature="MANUFACTURING" fallback="not-in-plan">
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
+        <DetailPageHeader
+          backLink={
             <Link
               href="/manufacturing"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
             >
-              <ArrowLeft className="w-4 h-4" /> Back to Manufacturing
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Manufacturing
             </Link>
-            <div className="flex items-center gap-3">
-              <Factory className="w-6 h-6 text-primary" />
-              <h1 className="text-2xl font-bold font-mono">{build.reference}</h1>
-              <StatusBadge label={build.status} tone={STATUS_TONE[build.status] ?? "neutral"} />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {build.title} · Assembly:{" "}
-              <Link href={`/parts/${build.partId}`} className="text-primary hover:underline font-medium">
+          }
+          icon={<Factory className="h-5 w-5 text-primary" />}
+          code={build.reference}
+          title={build.title || build.partName}
+          badges={<OrderStatusBadge status={build.status} />}
+          subtitle={
+            <>
+              Assembly:{" "}
+              <Link href={`/parts/${build.partId}`} className="font-medium text-primary hover:underline">
                 {build.partIpn ? `${build.partIpn} · ` : ""}
                 {build.partName}
               </Link>
-            </p>
-          </div>
-
-          {canUpdate && isEditable && (
-            <div className="flex flex-wrap items-center gap-2">
-              {build.status === "PENDING" && (
-                <button
+            </>
+          }
+          actions={
+            canUpdate && isEditable ? (
+              <>
+                {build.status === "PENDING" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        () => apiFetch(`/api/v1/builds/${buildId}/start`, { method: "POST" }),
+                        `Build ${build.reference} started`
+                      )
+                    }
+                  >
+                    <Play className="h-4 w-4" /> Start Build
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   disabled={busy}
                   onClick={() =>
                     runAction(
-                      () => apiFetch(`/api/v1/builds/${buildId}/start`, { method: "POST" }),
-                      `Build ${build.reference} started`
+                      () => apiFetch(`/api/v1/builds/${buildId}/auto-allocate`, { method: "POST" }),
+                      "FIFO stock auto-allocated"
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium"
                 >
-                  <Play className="w-4 h-4" /> Start Build
-                </button>
-              )}
-              <button
-                disabled={busy}
-                onClick={() =>
-                  runAction(
-                    () => apiFetch(`/api/v1/builds/${buildId}/auto-allocate`, { method: "POST" }),
-                    "FIFO stock auto-allocated"
-                  )
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium hover:bg-muted"
-              >
-                <Sparkles className="w-4 h-4" /> Auto-Allocate FIFO
-              </button>
-              {build.status === "PRODUCTION" && (
-                <button
+                  <Sparkles className="h-4 w-4" /> Auto-Allocate FIFO
+                </Button>
+                {build.status === "PRODUCTION" && (
+                  <Button
+                    type="button"
+                    variant="success"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setShowOutputModal(true)}
+                  >
+                    <PackagePlus className="h-4 w-4" /> Create Build Output
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="destructive-outline"
+                  size="sm"
                   disabled={busy}
-                  onClick={() => setShowOutputModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700"
+                  onClick={() => setConfirmCancelOpen(true)}
                 >
-                  <PackagePlus className="w-4 h-4" /> Create Build Output
-                </button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setConfirmCancelOpen(true)}
-                className="border-destructive/40 text-destructive hover:bg-destructive/10"
-              >
-                <XCircle className="w-4 h-4" /> Cancel
-              </Button>
-            </div>
-          )}
-        </div>
+                  <XCircle className="h-4 w-4" /> Cancel
+                </Button>
+              </>
+            ) : undefined
+          }
+        />
 
         {actionError && (
-          <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{actionError}</div>
+          <Alert variant="destructive">
+            <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <StatTile label="Target Quantity" value={`${build.quantity} ${build.partUnit ?? ""}`} />
-          <StatTile label="Completed" value={`${build.completed} ${build.partUnit ?? ""}`} />
-          <StatTile label="BOM Lines" value={build.lines.length} />
-          <StatTile label="Destination" value={build.destinationLocationPath ?? "Unassigned"} />
-        </div>
+        <StatGrid
+          columns={4}
+          items={[
+            { label: "Target Quantity", value: `${build.quantity} ${build.partUnit ?? ""}`, mono: true },
+            { label: "Completed", value: `${build.completed} ${build.partUnit ?? ""}`, mono: true },
+            { label: "BOM Lines", value: build.lines.length },
+            { label: "Destination", value: build.destinationLocationPath ?? "Unassigned" },
+          ]}
+        />
 
         {inProductionOutputs.length > 0 && (
-          <div className="bg-card border rounded-xl p-5 space-y-3">
-            <h2 className="text-base font-semibold flex items-center gap-2">
-              <Layers className="w-4 h-4 text-amber-500" /> In-Production Build Outputs
+          <Card className="space-y-3">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Layers className="h-4 w-4 text-amber-500" /> In-Production Build Outputs
             </h2>
             <div className="divide-y">
               {inProductionOutputs.map((out) => (
-                <div key={out.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                <div key={out.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
                     <div className="font-mono text-sm font-medium">
                       {out.serialNumber ? `SN: ${out.serialNumber}` : `Qty: ${out.quantity}`}{" "}
-                      <span className="text-muted-foreground text-xs">({out.locationPathString ?? "No location"})</span>
+                      <span className="text-xs text-muted-foreground">({out.locationPathString ?? "No location"})</span>
                     </div>
                     <div className="text-xs text-muted-foreground">Status: Building in progress</div>
                   </div>
                   {canUpdate && (
-                    <button
+                    <Button
+                      type="button"
+                      variant="success"
+                      size="xs"
                       onClick={() => setCompletingOutput(out)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Complete Output
-                    </button>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Complete Output
+                    </Button>
                   )}
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         )}
 
-        <div className="bg-card border rounded-xl overflow-hidden">
-          <div className="px-4 py-3.5 border-b flex items-center justify-between sm:px-5 sm:py-4">
-            <h2 className="text-base font-semibold">Required Components (BOM Lines)</h2>
-          </div>
+        <Card className="space-y-4">
+          <h2 className="text-base font-semibold">Required Components (BOM Lines)</h2>
 
-          {/* Mobile BOM Component Cards */}
-          <div className="divide-y md:hidden">
-            {build.lines.map((line) => (
-              <div key={line.id} className="space-y-2.5 p-3.5 text-sm">
+          <ResponsiveSubTable
+            data={build.lines}
+            getRowKey={(line) => line.id}
+            emptyTitle="No BOM lines"
+            columns={[
+              {
+                key: "component",
+                header: "Component",
+                cell: (line) => (
+                  <div className="space-y-1">
+                    <Link href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
+                      {line.subPartIpn ? `${line.subPartIpn} · ` : ""}
+                      {line.subPartName}
+                    </Link>
+                    {line.allocations.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 text-xs">
+                        {line.allocations.map((a) => (
+                          <span
+                            key={a.id}
+                            className="inline-flex items-center gap-1 rounded border bg-background px-2 py-0.5 font-mono"
+                          >
+                            {a.serialNumber ? `SN:${a.serialNumber}` : a.batchCode ? `Batch:${a.batchCode}` : "Lot"} ·{" "}
+                            {a.quantity} {a.consumed ? "(Consumed)" : "(Reserved)"}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: "ref",
+                header: "Ref",
+                cell: (line) => <span className="font-mono text-xs text-muted-foreground">{line.reference ?? "—"}</span>,
+              },
+              {
+                key: "req",
+                header: "Required",
+                align: "right",
+                cell: (line) => <span className="font-mono">{line.quantity}</span>,
+              },
+              {
+                key: "alloc",
+                header: "Allocated",
+                align: "right",
+                cell: (line) => <span className="font-mono">{line.allocated}</span>,
+              },
+              {
+                key: "consumed",
+                header: "Consumed",
+                align: "right",
+                cell: (line) => <span className="font-mono">{line.consumed}</span>,
+              },
+              ...(canUpdate && isEditable
+                ? [
+                    {
+                      key: "actions",
+                      header: "Actions",
+                      align: "right" as const,
+                      cell: (line: BuildLineView) => (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => openAllocateModal(line)}
+                        >
+                          Allocate Stock
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+            renderMobileCard={(line) => (
+              <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
@@ -347,7 +439,7 @@ export default function BuildOrderDetailPage() {
                     Req: <strong className="text-foreground">{line.quantity}</strong>
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+                <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
                   <span>Allocated: {line.allocated}</span>
                   <span>Consumed: {line.consumed}</span>
                 </div>
@@ -365,252 +457,143 @@ export default function BuildOrderDetailPage() {
                   </div>
                 )}
                 {canUpdate && isEditable && (
-                  <button
-                    onClick={() => openAllocateModal(line)}
-                    className="h-9 w-full rounded-md border text-xs font-medium hover:bg-muted"
-                  >
-                    Allocate Stock
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 text-left">Component</th>
-                  <th className="px-4 py-3 text-left">Ref</th>
-                  <th className="px-4 py-3 text-right">Required</th>
-                  <th className="px-4 py-3 text-right">Allocated</th>
-                  <th className="px-4 py-3 text-right">Consumed</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {build.lines.map((line) => (
-                  <React.Fragment key={line.id}>
-                    <tr className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
-                        <Link href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
-                          {line.subPartIpn ? `${line.subPartIpn} · ` : ""}
-                          {line.subPartName}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{line.reference ?? "—"}</td>
-                      <td className="px-4 py-3 text-right font-mono">{line.quantity}</td>
-                      <td className="px-4 py-3 text-right font-mono">{line.allocated}</td>
-                      <td className="px-4 py-3 text-right font-mono">{line.consumed}</td>
-                      <td className="px-4 py-3 text-right">
-                        {canUpdate && isEditable && (
-                          <button
-                            onClick={() => openAllocateModal(line)}
-                            className="px-2.5 py-1 text-xs border rounded-md hover:bg-muted"
-                          >
-                            Allocate Stock
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                    {line.allocations.length > 0 && (
-                      <tr className="bg-muted/20">
-                        <td colSpan={6} className="px-6 py-2">
-                          <div className="flex flex-wrap gap-2 text-xs">
-                            {line.allocations.map((a) => (
-                              <span
-                                key={a.id}
-                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-background border font-mono"
-                              >
-                                {a.serialNumber ? `SN:${a.serialNumber}` : a.batchCode ? `Batch:${a.batchCode}` : "Lot"} ·{" "}
-                                {a.quantity} {a.consumed ? "(Consumed)" : "(Reserved)"}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <Dialog open={Boolean(allocLine)} onOpenChange={(open) => !open && setAllocLine(null)}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Allocate Stock: {allocLine?.subPartName}</DialogTitle>
-            </DialogHeader>
-            {allocLine && (
-              <form onSubmit={handleManualAllocate} className="space-y-4">
-                <div className="space-y-1">
-                  <Label>Stock Item *</Label>
-                  <Combobox
-                    value={allocStockId}
-                    onValueChange={setAllocStockId}
-                    placeholder="Select available stock…"
-                    searchPlaceholder="Search stock lots…"
-                    options={availableStock.map((s) => ({
-                      value: s.id,
-                      label: `${s.locationPathString ?? "Unassigned"} · Qty: ${s.quantity}${s.serialNumber ? ` · SN: ${s.serialNumber}` : ""}${s.batchCode ? ` · Batch: ${s.batchCode}` : ""}`,
-                    }))}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Quantity *</Label>
-                  <Input
-                    type="number"
-                    step="any"
-                    min="0.0001"
-                    required
-                    value={allocQty}
-                    onChange={(e) => setAllocQty(e.target.value)}
-                  />
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setAllocLine(null)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={!allocStockId}>
-                    Allocate
-                  </Button>
-                </DialogFooter>
-              </form>
-            )}
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showOutputModal} onOpenChange={setShowOutputModal}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create Build Output</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleCreateOutput} className="space-y-4">
-              <div className="space-y-1">
-                <Label>Output Quantity *</Label>
-                <Input
-                  type="number"
-                  step="any"
-                  min="0.0001"
-                  required
-                  value={outputQty}
-                  onChange={(e) => setOutputQty(e.target.value)}
-                />
-              </div>
-              {build.partTrackable && (
-                <div className="space-y-1">
-                  <Label>Serial Numbers (comma or newline separated)</Label>
-                  <Textarea
-                    rows={2}
-                    value={outputSerials}
-                    onChange={(e) => setOutputSerials(e.target.value)}
-                    placeholder="SN-1001, SN-1002"
-                    className="font-mono"
-                  />
-                </div>
-              )}
-              <div className="space-y-1">
-                <Label>Output Location</Label>
-                <Combobox
-                  value={outputLocationId}
-                  onValueChange={setOutputLocationId}
-                  placeholder="Default location"
-                  searchPlaceholder="Search locations…"
-                  options={[
-                    { value: "", label: "Default location" },
-                    ...locations.map((l) => ({ value: l.id, label: l.path })),
-                  ]}
-                />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowOutputModal(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">Create Output</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog
-          open={Boolean(completingOutput)}
-          onOpenChange={(open) => !open && setCompletingOutput(null)}
-        >
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Complete Build Output</DialogTitle>
-            </DialogHeader>
-            {completingOutput && (
-              <form onSubmit={handleCompleteOutput} className="space-y-4">
-                <p className="text-[13px] text-muted-foreground">
-                  Complete{" "}
-                  <span className="font-mono font-medium text-foreground">
-                    {completingOutput.serialNumber
-                      ? `SN: ${completingOutput.serialNumber}`
-                      : `Qty ${completingOutput.quantity}`}
-                  </span>{" "}
-                  and consume allocated components.
-                </p>
-                <div className="space-y-1">
-                  <Label>Destination Location</Label>
-                  <Combobox
-                    value={completeLocationId}
-                    onValueChange={setCompleteLocationId}
-                    placeholder="Keep current location"
-                    searchPlaceholder="Search locations…"
-                    options={[
-                      { value: "", label: "Keep current location" },
-                      ...locations.map((l) => ({ value: l.id, label: l.path })),
-                    ]}
-                  />
-                </div>
-                <DialogFooter>
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setCompletingOutput(null)}
+                    size="sm"
+                    className="w-full"
+                    onClick={() => openAllocateModal(line)}
                   >
-                    Cancel
+                    Allocate Stock
                   </Button>
-                  <Button
-                    type="submit"
-                    className="bg-emerald-600 text-white hover:bg-emerald-700"
-                  >
-                    Complete &amp; Consume
-                  </Button>
-                </DialogFooter>
-              </form>
+                )}
+              </div>
             )}
-          </DialogContent>
-        </Dialog>
+          />
+        </Card>
 
-        <AlertDialog open={confirmCancelOpen} onOpenChange={setConfirmCancelOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Cancel build order {build.reference}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will mark the build order as CANCELLED and release reserved components.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep Build</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => {
-                  setConfirmCancelOpen(false);
-                  runAction(
-                    () => apiFetch(`/api/v1/builds/${buildId}/cancel`, { method: "POST" }),
-                    `Build ${build.reference} cancelled`,
-                    "info"
-                  );
-                }}
-              >
-                Cancel Build
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <StockAllocateDialog
+          open={Boolean(allocLine)}
+          onOpenChange={(open) => !open && setAllocLine(null)}
+          title={`Allocate Stock: ${allocLine?.subPartName ?? ""}`}
+          partId={allocLine?.subPartId}
+          stockItemId={allocStockId}
+          onStockItemChange={setAllocStockId}
+          quantity={allocQty}
+          onQuantityChange={setAllocQty}
+          maxQuantity={
+            allocLine
+              ? Math.max(0.0001, Number(allocLine.quantity) - Number(allocLine.allocated))
+              : undefined
+          }
+          error={actionError}
+          busy={busy}
+          onSubmit={handleManualAllocate}
+        />
+
+        <FormModal
+          open={showOutputModal}
+          onOpenChange={setShowOutputModal}
+          title="Create Build Output"
+          maxWidthClass="sm:max-w-md"
+          error={actionError}
+          busy={busy}
+          submitLabel="Create Output"
+          onSubmit={handleCreateOutput}
+        >
+          <FormField label="Output Quantity" required>
+            <Input
+              type="number"
+              step={build.partTrackable ? "1" : "any"}
+              min={build.partTrackable ? "1" : "0.0001"}
+              required
+              value={outputQty}
+              onChange={(e) => setOutputQty(e.target.value)}
+            />
+          </FormField>
+          {build.partTrackable && (
+            <FormField label="Serial Numbers (comma or newline separated)">
+              <Textarea
+                rows={2}
+                value={outputSerials}
+                onChange={(e) => setOutputSerials(e.target.value)}
+                placeholder="SN-1001, SN-1002"
+                className="font-mono"
+              />
+            </FormField>
+          )}
+          <FormField label="Output Location">
+            <Combobox
+              value={outputLocationId}
+              onValueChange={setOutputLocationId}
+              placeholder="Default location"
+              searchPlaceholder="Search locations…"
+              options={[
+                { value: "", label: "Default location" },
+                ...locations
+                  .filter((l) => !l.structural)
+                  .map((l) => ({ value: l.id, label: l.pathString })),
+              ]}
+            />
+          </FormField>
+        </FormModal>
+
+        <FormModal
+          open={Boolean(completingOutput)}
+          onOpenChange={(open) => !open && setCompletingOutput(null)}
+          title="Complete Build Output"
+          maxWidthClass="sm:max-w-md"
+          error={actionError}
+          busy={busy}
+          submitVariant="success"
+          submitLabel="Complete & Consume"
+          onSubmit={handleCompleteOutput}
+        >
+          {completingOutput && (
+            <>
+              <p className="text-[13px] text-muted-foreground">
+                Complete{" "}
+                <span className="font-mono font-medium text-foreground">
+                  {completingOutput.serialNumber
+                    ? `SN: ${completingOutput.serialNumber}`
+                    : `Qty ${completingOutput.quantity}`}
+                </span>{" "}
+                and consume allocated components.
+              </p>
+              <FormField label="Destination Location">
+                <Combobox
+                  value={completeLocationId}
+                  onValueChange={setCompleteLocationId}
+                  placeholder="Keep current location"
+                  searchPlaceholder="Search locations…"
+                  options={[
+                    { value: "", label: "Keep current location" },
+                    ...locations
+                      .filter((l) => !l.structural)
+                      .map((l) => ({ value: l.id, label: l.pathString })),
+                  ]}
+                />
+              </FormField>
+            </>
+          )}
+        </FormModal>
+
+        <ConfirmDialog
+          open={confirmCancelOpen}
+          onOpenChange={setConfirmCancelOpen}
+          title={`Cancel build order ${build.reference}?`}
+          description="This will mark the build order as CANCELLED and release reserved components."
+          cancelLabel="Keep Build"
+          confirmLabel="Cancel Build"
+          onConfirm={() => {
+            setConfirmCancelOpen(false);
+            runAction(
+              () => apiFetch(`/api/v1/builds/${buildId}/cancel`, { method: "POST" }),
+              `Build ${build.reference} cancelled`,
+              "info"
+            );
+          }}
+        />
       </div>
     </FeatureGate>
   );

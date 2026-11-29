@@ -1,31 +1,80 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, AlertDescription, Button, Card, Input, Label, toast } from "@ims/ui";
+import {
+  AuthCardLayout,
+  Button,
+  FormField,
+  Input,
+  passwordSchema,
+  toast,
+  trimmedRequired,
+  validateWithZod,
+  z,
+} from "@ims/ui";
+
+const acceptInviteSchema = z
+  .object({
+    inviteToken: trimmedRequired("Invitation Token", 128),
+    fullName: trimmedRequired("Full Name", 200),
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
 
 export default function AcceptInvitePage() {
   const router = useRouter();
   const [inviteToken, setInviteToken] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const tokenParam = new URLSearchParams(window.location.search).get("token");
+    if (tokenParam) {
+      setInviteToken(tokenParam.trim());
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(acceptInviteSchema, {
+      inviteToken,
+      fullName,
+      password,
+      confirmPassword,
+    });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      setError(parsed.firstError);
+      return;
+    }
+
     setBusy(true);
     setError(null);
+    setFieldErrors({});
     try {
       const res = await fetch("/api/v1/auth/accept-invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteToken, fullName, password }),
+        body: JSON.stringify({
+          inviteToken: parsed.data.inviteToken,
+          fullName: parsed.data.fullName,
+          password: parsed.data.password,
+        }),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         const msg = d.message ?? "Invalid invitation token";
+        setFieldErrors(d.fields ?? {});
         setError(msg);
         toast.error("Invitation failed", { description: msg });
         return;
@@ -44,63 +93,103 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-6">
-      <Card className="w-full max-w-md p-5 sm:p-8">
-        <h1 className="text-[18px] font-semibold text-foreground">Accept Invitation</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Complete your account profile to join your team&apos;s workspace.
-        </p>
+    <AuthCardLayout
+      title="Accept Invitation"
+      subtitle="Complete your account profile to join your team's workspace."
+      error={error}
+      footer={
+        <Link href="/login" className="text-primary hover:underline">
+          Back to sign in
+        </Link>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <FormField
+          label="Invitation Token"
+          htmlFor="invite-token"
+          required
+          error={fieldErrors.inviteToken}
+        >
+          <Input
+            id="invite-token"
+            type="text"
+            maxLength={128}
+            required
+            value={inviteToken}
+            onChange={(e) => {
+              setInviteToken(e.target.value);
+              setError(null);
+              setFieldErrors((prev) => ({ ...prev, inviteToken: "" }));
+            }}
+            className="font-mono"
+          />
+        </FormField>
 
-        {error && (
-          <Alert variant="destructive" className="mt-4">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <FormField label="Full Name" htmlFor="invite-name" required error={fieldErrors.fullName}>
+          <Input
+            id="invite-name"
+            type="text"
+            autoComplete="name"
+            maxLength={200}
+            required
+            value={fullName}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              setError(null);
+              setFieldErrors((prev) => ({ ...prev, fullName: "" }));
+            }}
+          />
+        </FormField>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="invite-token">Invitation Token</Label>
-            <Input
-              id="invite-token"
-              type="text"
-              required
-              value={inviteToken}
-              onChange={(e) => setInviteToken(e.target.value)}
-              className="font-mono"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="invite-name">Full Name</Label>
-            <Input
-              id="invite-name"
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="invite-password">Set Password</Label>
-            <Input
-              id="invite-password"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Activating…" : "Activate Account"}
-          </Button>
-        </form>
+        <FormField
+          label="Set Password"
+          htmlFor="invite-password"
+          required
+          hint="8 to 72 characters"
+          error={fieldErrors.password}
+        >
+          <Input
+            id="invite-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={72}
+            required
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(null);
+              setFieldErrors((prev) => ({ ...prev, password: "" }));
+            }}
+          />
+        </FormField>
 
-        <div className="mt-4 text-center text-[13px]">
-          <Link href="/login" className="text-primary hover:underline">
-            Back to sign in
-          </Link>
-        </div>
-      </Card>
-    </div>
+        <FormField
+          label="Confirm Password"
+          htmlFor="invite-confirm-password"
+          required
+          error={fieldErrors.confirmPassword}
+        >
+          <Input
+            id="invite-confirm-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={72}
+            required
+            value={confirmPassword}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              setError(null);
+              setFieldErrors((prev) => ({ ...prev, confirmPassword: "" }));
+            }}
+          />
+        </FormField>
+
+        <Button type="submit" disabled={busy} className="w-full">
+          {busy ? "Activating…" : "Activate Account"}
+        </Button>
+      </form>
+    </AuthCardLayout>
   );
 }

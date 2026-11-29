@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Boxes,
   ChevronDown,
@@ -78,14 +79,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return pathname;
   })();
 
+  const [loggingOut, setLoggingOut] = useState(false);
+  const queryClient = useQueryClient();
+
   async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
     setEditMode(false);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        toast.error("Failed to sign out");
+        return;
+      }
+      queryClient.clear();
       toast.info("Signed out");
       router.push("/login");
     } catch {
       toast.error("Failed to sign out");
+    } finally {
+      setLoggingOut(false);
     }
   }
 

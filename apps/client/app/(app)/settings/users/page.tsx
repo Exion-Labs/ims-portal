@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
+  PageResponse,
   RoleView,
   UserWithRolesView,
 } from "@ims/api-client";
@@ -14,6 +15,8 @@ import {
   Button,
   Card,
   DataTable,
+  FormField,
+  getApiFieldErrors,
   Input,
   Select,
   SelectContent,
@@ -21,21 +24,45 @@ import {
   SelectTrigger,
   SelectValue,
   StatusBadge,
+  strictEmailSchema,
   toast,
   toastApiError,
+  trimmedRequired,
+  useDebouncedValue,
+  validateWithZod,
+  z,
 } from "@ims/ui";
-import { Copy, UserPlus } from "lucide-react";
+import { CopySecretBanner } from "@/components/copy-secret-banner";
+import { UserPlus } from "lucide-react";
+
+const inviteSchema = z.object({
+  fullName: trimmedRequired("Full Name", 200),
+  email: strictEmailSchema,
+  roleId: z.string().min(1, "Select a role"),
+});
 
 export default function UsersSettingsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [inviting, setInviting] = useState(false);
   const [lastInviteToken, setLastInviteToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(searchQuery, 250);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
 
-  const { data: users, isLoading, refetch } = useQuery({
-    queryKey: ["settings-users"],
-    queryFn: () => apiFetch<UserWithRolesView[]>("/api/v1/settings/users"),
+  const { data: usersPage, isLoading, refetch } = useQuery({
+    queryKey: ["settings-users", debouncedQuery, pageIndex, pageSize],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      params.set("page", String(pageIndex));
+      params.set("size", String(pageSize));
+      if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
+      return apiFetch<PageResponse<UserWithRolesView>>(`/api/v1/settings/users?${params.toString()}`);
+    },
   });
 
   const { data: roles } = useQuery({
@@ -45,7 +72,30 @@ export default function UsersSettingsPage() {
 
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(inviteSchema, {
+      fullName: inviteName,
+      email: inviteEmail,
+      roleId: selectedRoleId,
+    });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      setError(parsed.firstError);
+      return;
+    }
+
+    const duplicate = (usersPage?.content ?? []).some(
+      (u) => u.email.toLowerCase() === parsed.data.email.toLowerCase()
+    );
+    if (duplicate) {
+      const msg = "A user with this email already exists in your workspace.";
+      setFieldErrors({ email: msg });
+      setError(msg);
+      return;
+    }
+
+    setInviting(true);
     setError(null);
+    setFieldErrors({});
     setLastInviteToken(null);
     try {
       const res = await apiFetch<{ user: UserWithRolesView; inviteToken: string }>(
@@ -53,21 +103,24 @@ export default function UsersSettingsPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            email: inviteEmail,
-            fullName: inviteName,
-            roleIds: selectedRoleId ? [selectedRoleId] : [],
+            email: parsed.data.email,
+            fullName: parsed.data.fullName,
+            roleIds: [parsed.data.roleId],
           }),
         }
       );
-      const invitedEmail = inviteEmail;
       setInviteEmail("");
       setInviteName("");
+      setSelectedRoleId("");
       setLastInviteToken(res.inviteToken);
-      toast.success("Invitation created", { description: invitedEmail });
+      toast.success("Invitation created", { description: parsed.data.email });
       refetch();
     } catch (err: any) {
+      setFieldErrors(getApiFieldErrors(err));
       setError(err.message ?? "Failed to invite user");
       toastApiError(err, "Failed to invite user");
+    } finally {
+      setInviting(false);
     }
   }
 
@@ -121,86 +174,105 @@ export default function UsersSettingsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Invite Form */}
-      <form
-        onSubmit={handleInvite}
-        className="ims-card"
-      >
-        <div className="flex items-center gap-2">
-          <UserPlus className="h-4 w-4 text-[var(--brand-primary)]" />
-          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-            Invite Team Member
-          </h2>
-        </div>
-
-        {error && (
-          <div className="mt-3 rounded-[8px] border border-[var(--border-danger)] bg-[var(--status-danger-bg)]/60 px-3 py-2 text-[13px] text-[var(--status-danger-fg)]">
-            {error}
+      <Card>
+        <form onSubmit={handleInvite} noValidate>
+          <div className="flex items-center gap-2">
+            <UserPlus className="h-4 w-4 text-primary" />
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Invite Team Member
+            </h2>
           </div>
-        )}
 
-        {lastInviteToken && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--border-success)] bg-[var(--status-success-bg)]/50 p-3 text-[13px] text-[var(--status-success-fg)]">
-            <div>
-              Invitation created! Dev acceptance token:{" "}
-              <code className="break-all rounded bg-white px-2 py-0.5 font-mono font-semibold">
-                {lastInviteToken}
-              </code>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(lastInviteToken);
-                toast.success("Invite token copied to clipboard");
-              }}
-              className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-success)] bg-white px-2.5 py-1 text-[12px] font-medium text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              <span>Copy</span>
-            </button>
+          {error && (
+            <Alert variant="destructive" className="mt-3">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {lastInviteToken && (
+            <CopySecretBanner
+              title="Invitation created! Dev acceptance token:"
+              secret={lastInviteToken}
+              copyToastMessage="Invite token copied to clipboard"
+            />
+          )}
+
+          <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
+            <FormField label="Full Name" htmlFor="invite-full-name" required error={fieldErrors.fullName}>
+              <Input
+                id="invite-full-name"
+                type="text"
+                maxLength={200}
+                required
+                value={inviteName}
+                onChange={(e) => {
+                  setInviteName(e.target.value);
+                  setFieldErrors((p) => ({ ...p, fullName: "" }));
+                }}
+                placeholder="Full Name"
+              />
+            </FormField>
+            <FormField label="Work Email" htmlFor="invite-email" required error={fieldErrors.email}>
+              <Input
+                id="invite-email"
+                type="email"
+                maxLength={255}
+                required
+                value={inviteEmail}
+                onChange={(e) => {
+                  setInviteEmail(e.target.value);
+                  setFieldErrors((p) => ({ ...p, email: "" }));
+                }}
+                placeholder="colleague@company.com"
+              />
+            </FormField>
+            <FormField label="Role" required error={fieldErrors.roleId}>
+              <Select
+                value={selectedRoleId || "__none__"}
+                onValueChange={(val) => {
+                  setSelectedRoleId(val === "__none__" ? "" : val);
+                  setFieldErrors((p) => ({ ...p, roleId: "" }));
+                }}
+              >
+                <SelectTrigger aria-invalid={Boolean(fieldErrors.roleId)}>
+                  <SelectValue placeholder="Select Role…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Select Role…</SelectItem>
+                  {(roles ?? []).map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <Button type="submit" disabled={inviting}>
+              {inviting ? "Sending…" : "Send Invite"}
+            </Button>
           </div>
-        )}
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <Input
-            type="text"
-            required
-            value={inviteName}
-            onChange={(e) => setInviteName(e.target.value)}
-            placeholder="Full Name"
-          />
-          <Input
-            type="email"
-            required
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="colleague@company.com"
-          />
-          <Select
-            value={selectedRoleId || "__none__"}
-            onValueChange={(val) => setSelectedRoleId(val === "__none__" ? "" : val)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select Role…" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__none__">Select Role…</SelectItem>
-              {(roles ?? []).map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button type="submit">Send Invite</Button>
-        </div>
-      </form>
+        </form>
+      </Card>
 
       <DataTable
         columns={columns}
-        data={users ?? []}
+        data={usersPage?.content ?? []}
         isLoading={isLoading}
         emptyTitle="No users found"
+        searchValue={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPageIndex(0);
+        }}
+        searchPlaceholder="Search users by name or email…"
+        pageIndex={pageIndex}
+        pageSize={pageSize}
+        onPageSizeChange={(next) => {
+          setPageSize(next);
+          setPageIndex(0);
+        }}
+        totalCount={usersPage?.totalElements}
+        onPageChange={setPageIndex}
         renderMobileCard={(u) => (
           <div className="space-y-2">
             <div className="flex items-start justify-between gap-2">

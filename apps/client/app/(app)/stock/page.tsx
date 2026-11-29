@@ -3,12 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   LocationView,
   PageResponse,
-  PartView,
   ScanResolutionResult,
   StockItemTestResultView,
   StockItemView,
@@ -17,19 +16,12 @@ import {
 import {
   Alert,
   AlertDescription,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AsyncCombobox,
   BulkActionBar,
   Button,
-  Card,
   Checkbox,
   Combobox,
+  ConfirmDialog,
   DataTable,
   Dialog,
   DialogContent,
@@ -40,11 +32,16 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  EmptyState,
   ErrorState,
+  FormField,
+  FormModal,
+  getApiFieldErrors,
   ImportWizard,
   Input,
   Label,
+  nonNegativeDecimalSchema,
+  optionalTrimmed,
+  positiveQtySchema,
   Select,
   SelectContent,
   SelectItem,
@@ -57,21 +54,23 @@ import {
   SheetTitle,
   StatusBadge,
   Textarea,
+  TreeExplorerPane,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
+import { OrderStatusBadge } from "@/components/order-status-badge";
+import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import {
-  ArrowRightLeft,
   Boxes,
   CheckCircle2,
-  ChevronDown,
-  Edit3,
   FileSpreadsheet,
-  FolderPlus,
   GitFork,
   GitMerge,
   Hash,
@@ -82,8 +81,6 @@ import {
   Plus,
   QrCode,
   RefreshCw,
-  Trash2,
-  X,
 } from "lucide-react";
 
 type OperationModal =
@@ -105,10 +102,11 @@ function StockAndLocationsPageContent() {
   const { editMode } = useEditMode();
 
   const [locations, setLocations] = useState<LocationView[]>([]);
-  const [parts, setParts] = useState<PartView[]>([]);
   const [stockPage, setStockPage] = useState<PageResponse<StockItemView> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const fetchParts = useMemo(() => fetchPartOptions(), []);
 
   // Filters
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);
@@ -116,9 +114,10 @@ function StockAndLocationsPageContent() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedItems, setSelectedItems] = useState<StockItemView[]>([]);
   const [showImporter, setShowImporter] = useState(false);
-  const [showLocationSheet, setShowLocationSheet] = useState(false);
 
   // Reconciliation status
   const [reconciling, setReconciling] = useState(false);
@@ -137,6 +136,8 @@ function StockAndLocationsPageContent() {
     notes: "",
   });
   const [createStockError, setCreateStockError] = useState<string | null>(null);
+  const [createStockFieldErrors, setCreateStockFieldErrors] = useState<Record<string, string>>({});
+  const [creatingStock, setCreatingStock] = useState(false);
 
   // Location Modal
   const [showLocationModal, setShowLocationModal] = useState<
@@ -152,6 +153,8 @@ function StockAndLocationsPageContent() {
   const [locExternal, setLocExternal] = useState(false);
   const [locBarcode, setLocBarcode] = useState("");
   const [locError, setLocError] = useState<string | null>(null);
+  const [locFieldErrors, setLocFieldErrors] = useState<Record<string, string>>({});
+  const [savingLocation, setSavingLocation] = useState(false);
 
   // Atomic Operation Modal
   const [opModal, setOpModal] = useState<OperationModal>(null);
@@ -161,28 +164,32 @@ function StockAndLocationsPageContent() {
   const [opSerialsText, setOpSerialsText] = useState("");
   const [opNotes, setOpNotes] = useState("");
   const [opError, setOpError] = useState<string | null>(null);
+  const [runningOp, setRunningOp] = useState(false);
 
   // Inspect Sheet (Tracking History & Test Results)
   const [trackingList, setTrackingList] = useState<StockTrackingView[]>([]);
+  const [trackingPage, setTrackingPage] = useState(0);
+  const [trackingHasMore, setTrackingHasMore] = useState(false);
+  const [trackingTotal, setTrackingTotal] = useState(0);
+  const [loadingMoreTracking, setLoadingMoreTracking] = useState(false);
   const [testResults, setTestResults] = useState<StockItemTestResultView[]>([]);
   const [newTestName, setNewTestName] = useState("");
   const [newTestPassed, setNewTestPassed] = useState(true);
   const [newTestValue, setNewTestValue] = useState("");
+  const [recordingTest, setRecordingTest] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
 
   // Barcode Scanner Modal
   const [showScanner, setShowScanner] = useState(false);
   const [scanInput, setScanInput] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResolutionResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
 
   const loadMetadata = useCallback(async () => {
     try {
-      const [locs, partsRes] = await Promise.all([
-        apiFetch<LocationView[]>("/api/v1/stock-locations"),
-        apiFetch<PageResponse<PartView>>("/api/v1/parts?size=200"),
-      ]);
+      const locs = await apiFetch<LocationView[]>("/api/v1/stock-locations");
       setLocations(locs);
-      setParts(partsRes.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load warehouse locations");
     }
@@ -194,13 +201,17 @@ function StockAndLocationsPageContent() {
     try {
       const params = new URLSearchParams();
       params.set("page", String(pageIndex));
-      params.set("size", "25");
+      params.set("size", String(pageSize));
+      params.set("inWarehouseOnly", "true");
       if (selectedLocationId) {
         params.set("locationId", selectedLocationId);
         params.set("includeSublocations", String(includeSublocations));
       }
       if (statusFilter) params.set("status", statusFilter);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (sorting.length > 0) {
+        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
+      }
 
       const res = await apiFetch<PageResponse<StockItemView>>(
         `/api/v1/stock-items?${params.toString()}`
@@ -211,7 +222,7 @@ function StockAndLocationsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, selectedLocationId, includeSublocations, statusFilter, searchQuery]);
+  }, [pageIndex, pageSize, sorting, selectedLocationId, includeSublocations, statusFilter, searchQuery]);
 
   useEffect(() => {
     loadMetadata();
@@ -228,76 +239,144 @@ function StockAndLocationsPageContent() {
 
   async function openInspectModal(item: StockItemView) {
     setOpModal({ type: "inspect", item });
+    setTrackingPage(0);
     try {
-      const trk = await apiFetch<StockTrackingView[]>(`/api/v1/stock-items/${item.id}/tracking`);
-      setTrackingList(trk);
+      const trk = await apiFetch<PageResponse<StockTrackingView>>(
+        `/api/v1/stock-items/${item.id}/tracking?page=0&size=20`
+      );
+      setTrackingList(trk.content);
+      setTrackingHasMore(trk.number + 1 < trk.totalPages);
+      setTrackingTotal(trk.totalElements);
       if (hasFeature("QUALITY_TESTS")) {
-        const tests = await apiFetch<StockItemTestResultView[]>(
-          `/api/v1/stock-items/${item.id}/test-results`
+        const tests = await apiFetch<PageResponse<StockItemTestResultView>>(
+          `/api/v1/stock-items/${item.id}/test-results?page=0&size=20`
         );
-        setTestResults(tests);
+        setTestResults(tests.content);
       }
     } catch {
       setTrackingList([]);
+      setTrackingHasMore(false);
+      setTrackingTotal(0);
       setTestResults([]);
+    }
+  }
+
+  async function loadMoreTracking() {
+    if (!opModal || opModal.type !== "inspect" || loadingMoreTracking || !trackingHasMore) return;
+    setLoadingMoreTracking(true);
+    try {
+      const nextPage = trackingPage + 1;
+      const trk = await apiFetch<PageResponse<StockTrackingView>>(
+        `/api/v1/stock-items/${opModal.item.id}/tracking?page=${nextPage}&size=20`
+      );
+      setTrackingList((prev) => [...prev, ...trk.content]);
+      setTrackingPage(nextPage);
+      setTrackingHasMore(trk.number + 1 < trk.totalPages);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMoreTracking(false);
     }
   }
 
   async function handleCreateStock(e: React.FormEvent) {
     e.preventDefault();
+    const hasSerial = createStockForm.serialNumber.trim() !== "";
+    const schema = z
+      .object({
+        partId: z.string().min(1, "Part is required"),
+        locationId: z.string().transform((v) => v || null),
+        quantity: positiveQtySchema("Quantity", { integer: hasSerial }),
+        serialNumber: optionalTrimmed(100),
+        batchCode: optionalTrimmed(100),
+        status: z.string().transform((v) => v || "OK"),
+        customBarcode: optionalTrimmed(128),
+        notes: optionalTrimmed(500),
+      })
+      .refine((d) => !d.serialNumber || d.quantity === 1, {
+        path: ["quantity"],
+        message: "Serialized stock items must have a quantity of 1",
+      });
+    const parsed = validateWithZod(schema, createStockForm);
+    if (!parsed.ok) {
+      setCreateStockFieldErrors(parsed.fieldErrors);
+      setCreateStockError(parsed.firstError);
+      return;
+    }
+
     setCreateStockError(null);
+    setCreateStockFieldErrors({});
+    setCreatingStock(true);
     try {
       await apiFetch<StockItemView>("/api/v1/stock-items", {
         method: "POST",
-        body: JSON.stringify({
-          partId: createStockForm.partId,
-          locationId: createStockForm.locationId || null,
-          quantity: Number(createStockForm.quantity),
-          serialNumber: createStockForm.serialNumber || null,
-          batchCode: createStockForm.batchCode || null,
-          status: createStockForm.status || "OK",
-          customBarcode: createStockForm.customBarcode || null,
-          notes: createStockForm.notes || null,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       setShowCreateStock(false);
       toast.success("Stock item created");
       await Promise.all([loadStock(), loadMetadata()]);
     } catch (err) {
+      setCreateStockFieldErrors(getApiFieldErrors(err));
       setCreateStockError(err instanceof Error ? err.message : "Failed to create stock");
       toastApiError(err, "Failed to create stock");
+    } finally {
+      setCreatingStock(false);
     }
   }
 
   async function handleSaveLocation(e: React.FormEvent) {
     e.preventDefault();
     if (!showLocationModal) return;
-    setLocError(null);
     const mode = showLocationModal.mode;
+
+    if (mode !== "move") {
+      const schema = z.object({
+        name: trimmedRequired("Location Name", 150),
+        description: optionalTrimmed(500),
+        customBarcode: optionalTrimmed(128),
+      });
+      const parsed = validateWithZod(schema, {
+        name: locName,
+        description: locDesc,
+        customBarcode: locBarcode,
+      });
+      if (!parsed.ok) {
+        setLocFieldErrors(parsed.fieldErrors);
+        setLocError(parsed.firstError);
+        return;
+      }
+    }
+
+    setLocError(null);
+    setLocFieldErrors({});
+    setSavingLocation(true);
     try {
+      const trimmedName = locName.trim();
+      const trimmedDesc = locDesc.trim() || null;
+      const trimmedBarcode = locBarcode.trim() || null;
       if (mode === "create") {
         await apiFetch<LocationView>("/api/v1/stock-locations", {
           method: "POST",
           body: JSON.stringify({
-            name: locName,
-            description: locDesc || null,
+            name: trimmedName,
+            description: trimmedDesc,
             parentId: locParentId || null,
             locationType: locType,
             structural: locStructural,
             externalLocation: locExternal,
-            customBarcode: locBarcode || null,
+            customBarcode: trimmedBarcode,
           }),
         });
       } else if (mode === "edit" && showLocationModal.location) {
         await apiFetch<LocationView>(`/api/v1/stock-locations/${showLocationModal.location.id}`, {
           method: "PUT",
           body: JSON.stringify({
-            name: locName,
-            description: locDesc || null,
+            name: trimmedName,
+            description: trimmedDesc,
             locationType: locType,
             structural: locStructural,
             externalLocation: locExternal,
-            customBarcode: locBarcode,
+            customBarcode: trimmedBarcode,
           }),
         });
       } else if (mode === "move" && showLocationModal.location) {
@@ -316,13 +395,16 @@ function StockAndLocationsPageContent() {
           : mode === "edit"
             ? "Location updated"
             : "Location moved",
-        { description: mode === "move" ? showLocationModal.location?.name : locName }
+        { description: mode === "move" ? showLocationModal.location?.name : trimmedName }
       );
       await Promise.all([loadMetadata(), loadStock()]);
       refetch();
     } catch (err) {
+      setLocFieldErrors(getApiFieldErrors(err));
       setLocError(err instanceof Error ? err.message : "Location save failed");
       toastApiError(err, "Location save failed");
+    } finally {
+      setSavingLocation(false);
     }
   }
 
@@ -343,8 +425,79 @@ function StockAndLocationsPageContent() {
   async function handleRunStockOperation(e: React.FormEvent) {
     e.preventDefault();
     if (!opModal || opModal.type === "inspect") return;
-    setOpError(null);
     const modal = opModal;
+    const itemQty = Number(modal.item.quantity);
+    const isSerialized = Boolean(modal.item.serialNumber);
+    const notes = opNotes.trim() || null;
+
+    if (modal.type === "transfer") {
+      if (!opTargetLocId) {
+        setOpError("Select a destination location.");
+        return;
+      }
+      if (opTargetLocId === modal.item.locationId) {
+        setOpError("Destination location must differ from current location.");
+        return;
+      }
+      const q = validateWithZod(
+        positiveQtySchema("Quantity", { max: itemQty, integer: isSerialized }),
+        opQty
+      );
+      if (!q.ok) {
+        setOpError(q.firstError);
+        return;
+      }
+    } else if (modal.type === "adjust") {
+      const schema =
+        modal.mode === "count"
+          ? nonNegativeDecimalSchema("Quantity", {
+              max: isSerialized ? 1 : undefined,
+              integer: isSerialized,
+            })
+          : positiveQtySchema("Quantity", {
+              max: modal.mode === "remove" ? itemQty : undefined,
+              integer: isSerialized,
+            });
+      const q = validateWithZod(schema, opQty);
+      if (!q.ok) {
+        setOpError(q.firstError);
+        return;
+      }
+    } else if (modal.type === "split") {
+      const q = validateWithZod(positiveQtySchema("Split Quantity"), opQty);
+      if (!q.ok) {
+        setOpError(q.firstError);
+        return;
+      }
+      if (q.data >= itemQty) {
+        setOpError(`Split quantity must be strictly less than ${itemQty}.`);
+        return;
+      }
+    } else if (modal.type === "serialize") {
+      const serials = opSerialsText
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (serials.length === 0) {
+        setOpError("Enter at least one serial number.");
+        return;
+      }
+      if (new Set(serials).size !== serials.length) {
+        setOpError("Duplicate serial numbers are not allowed.");
+        return;
+      }
+      if (serials.some((s) => s.length > 100)) {
+        setOpError("Each serial number must be at most 100 characters.");
+        return;
+      }
+      if (serials.length > Math.floor(itemQty)) {
+        setOpError(`Cannot serialize ${serials.length} units from a batch of ${itemQty}.`);
+        return;
+      }
+    }
+
+    setOpError(null);
+    setRunningOp(true);
     try {
       if (modal.type === "transfer") {
         await apiFetch(`/api/v1/stock-items/${modal.item.id}/transfer`, {
@@ -352,7 +505,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             targetLocationId: opTargetLocId,
             quantity: Number(opQty),
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "adjust") {
@@ -360,7 +513,7 @@ function StockAndLocationsPageContent() {
           method: "POST",
           body: JSON.stringify({
             quantity: Number(opQty),
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "split") {
@@ -369,7 +522,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             splitQuantity: Number(opQty),
             targetLocationId: opTargetLocId || null,
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "serialize") {
@@ -382,7 +535,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             serialNumbers: serials,
             targetLocationId: opTargetLocId || null,
-            notes: opNotes || null,
+            notes,
           }),
         });
       } else if (modal.type === "status") {
@@ -390,8 +543,8 @@ function StockAndLocationsPageContent() {
           method: "POST",
           body: JSON.stringify({
             status: opStatus,
-            locationId: opTargetLocId || null,
-            notes: opNotes || null,
+            targetLocationId: opTargetLocId || null,
+            notes,
           }),
         });
       }
@@ -415,11 +568,23 @@ function StockAndLocationsPageContent() {
     } catch (err) {
       setOpError(err instanceof Error ? err.message : "Stock operation failed");
       toastApiError(err, "Stock operation failed");
+    } finally {
+      setRunningOp(false);
     }
   }
 
   async function handleMergeSelected() {
     if (selectedItems.length < 2) return;
+    if (new Set(selectedItems.map((i) => i.partId)).size > 1) {
+      toast.error("Cannot merge different parts", {
+        description: "Select stock lots belonging to the same part.",
+      });
+      return;
+    }
+    if (selectedItems.some((i) => Boolean(i.serialNumber))) {
+      toast.error("Cannot merge serialized stock items");
+      return;
+    }
     const count = selectedItems.length;
     try {
       await apiFetch("/api/v1/stock-items/merge", {
@@ -441,41 +606,62 @@ function StockAndLocationsPageContent() {
   async function handleRecordTestResult(e: React.FormEvent) {
     e.preventDefault();
     if (!opModal || opModal.type !== "inspect") return;
+    const schema = z.object({
+      testName: trimmedRequired("Test Name", 150),
+      value: optionalTrimmed(500),
+    });
+    const parsed = validateWithZod(schema, { testName: newTestName, value: newTestValue });
+    if (!parsed.ok) {
+      setTestError(parsed.firstError);
+      return;
+    }
+    setTestError(null);
+    setRecordingTest(true);
     try {
       await apiFetch(`/api/v1/stock-items/${opModal.item.id}/test-results`, {
         method: "POST",
         body: JSON.stringify({
-          testName: newTestName,
+          testName: parsed.data.testName,
           passed: newTestPassed,
-          value: newTestValue || null,
+          value: parsed.data.value,
         }),
       });
       toast.success("Inspection result recorded", {
-        description: `${newTestName}: ${newTestPassed ? "PASS" : "FAIL"}`,
+        description: `${parsed.data.testName}: ${newTestPassed ? "PASS" : "FAIL"}`,
       });
       setNewTestName("");
       setNewTestValue("");
       await openInspectModal(opModal.item);
     } catch (err) {
-      setOpError(err instanceof Error ? err.message : "Failed to record test result");
+      setTestError(err instanceof Error ? err.message : "Failed to record test result");
       toastApiError(err, "Failed to record test result");
+    } finally {
+      setRecordingTest(false);
     }
   }
 
   async function handleScanResolve(e: React.FormEvent) {
     e.preventDefault();
+    const trimmed = scanInput.trim();
+    if (!trimmed) {
+      setScanError("Enter or scan a barcode value.");
+      return;
+    }
     setScanError(null);
     setScanResult(null);
+    setScanning(true);
     try {
       const res = await apiFetch<ScanResolutionResult>("/api/v1/barcode/scan", {
         method: "POST",
-        body: JSON.stringify({ barcode: scanInput }),
+        body: JSON.stringify({ barcode: trimmed }),
       });
       setScanResult(res);
       toast.success("Barcode matched", { description: res.title });
     } catch (err) {
       setScanError(err instanceof Error ? err.message : "Barcode not recognized");
       toastApiError(err, "Barcode not recognized");
+    } finally {
+      setScanning(false);
     }
   }
 
@@ -560,16 +746,7 @@ function StockAndLocationsPageContent() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => {
-          const st = row.original.status;
-          const tone =
-            st === "OK"
-              ? "success"
-              : st === "ATTENTION" || st === "QUARANTINED" || st === "IN_TRANSIT"
-                ? "warning"
-                : "danger";
-          return <StatusBadge label={st} tone={tone} />;
-        },
+        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
         accessorKey: "quantity",
@@ -689,229 +866,6 @@ function StockAndLocationsPageContent() {
     [hasFeature, hasPermission]
   );
 
-  function renderLocationTree(onSelectDone?: () => void) {
-    return (
-      <>
-        <div className="ims-modal-header">
-          <div>
-            <div className="text-[14px] font-semibold text-[var(--text-primary)]">Locations</div>
-            <div className="text-[11px] text-[var(--text-muted)]">Warehouse / Room / Aisle / Bin</div>
-          </div>
-          {hasPermission("STOCK:CREATE") && editMode && (
-            <button
-              type="button"
-              onClick={() => {
-                onSelectDone?.();
-                setLocName("");
-                setLocDesc("");
-                setLocParentId(selectedLocationId ?? "");
-                setLocType("BIN");
-                setLocStructural(false);
-                setLocExternal(false);
-                setLocBarcode("");
-                setLocError(null);
-                setShowLocationModal({ mode: "create" });
-              }}
-              className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--brand-primary)]"
-            >
-              <FolderPlus className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-              <span>New</span>
-            </button>
-          )}
-        </div>
-
-        <label className="mt-3 flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-          <input
-            type="checkbox"
-            checked={includeSublocations}
-            onChange={(e) => {
-              setIncludeSublocations(e.target.checked);
-              setPageIndex(0);
-            }}
-          />
-          <span>Include sub-locations</span>
-        </label>
-
-        <div className="mt-3 max-h-[50dvh] space-y-0.5 overflow-y-auto lg:max-h-[500px]">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedLocationId(null);
-              setPageIndex(0);
-              onSelectDone?.();
-            }}
-            className={`flex w-full items-center justify-between rounded-[8px] px-2.5 py-2 text-left text-[13px] font-medium lg:py-1.5 ${
-              selectedLocationId === null
-                ? "bg-[var(--brand-tint)] text-[var(--brand-primary)]"
-                : "text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <Boxes className="h-3.5 w-3.5" />
-              <span>All Locations</span>
-            </span>
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">{locations.length}</span>
-          </button>
-
-          {locations.map((loc) => {
-            const active = selectedLocationId === loc.id;
-            const depthPadding = [
-              "pl-0",
-              "pl-3.5",
-              "pl-7",
-              "pl-10",
-              "pl-14",
-              "pl-[70px]",
-              "pl-[84px]",
-            ][Math.min(loc.depth, 6)];
-            return (
-              <div
-                key={loc.id}
-                className={`flex items-center justify-between rounded-[8px] pr-1 hover:bg-[var(--bg-canvas)] ${depthPadding}`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedLocationId(loc.id);
-                    setPageIndex(0);
-                    onSelectDone?.();
-                  }}
-                  className={`flex min-w-0 flex-1 items-center justify-between rounded-[8px] px-2 py-2 text-left text-[13px] lg:py-1.5 ${
-                    active ? "bg-[var(--brand-tint)] font-semibold text-[var(--brand-primary)]" : "text-[var(--text-primary)]"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    <MapPin
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        loc.structural ? "text-[var(--status-warning-fg)]" : "text-[var(--brand-primary)]"
-                      }`}
-                    />
-                    <span className="truncate">{loc.name}</span>
-                    <span className="rounded bg-[var(--bg-muted)] px-1 text-[10px] font-mono text-[var(--text-muted)]">
-                      {loc.locationType}
-                    </span>
-                  </span>
-                  <span className="ml-1 font-mono text-[11px] text-[var(--text-muted)]">
-                    {loc.directItemCount}
-                  </span>
-                </button>
-                {editMode && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label={`Edit ${loc.name}`}
-                        title={`Edit ${loc.name}`}
-                        className="ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--brand-primary)]"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                      <DropdownMenuItem
-                        onSelect={() => {
-                          onSelectDone?.();
-                          setLocName(loc.name);
-                          setLocDesc(loc.description ?? "");
-                          setLocType(loc.locationType);
-                          setLocStructural(loc.structural);
-                          setLocExternal(loc.externalLocation);
-                          setLocBarcode(loc.customBarcode ?? "");
-                          setLocError(null);
-                          setShowLocationModal({ mode: "edit", location: loc });
-                        }}
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => {
-                          onSelectDone?.();
-                          setLocParentId(loc.parentId ?? "");
-                          setLocError(null);
-                          setShowLocationModal({ mode: "move", location: loc });
-                        }}
-                      >
-                        <ArrowRightLeft className="h-3.5 w-3.5" />
-                        <span>Move</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => {
-                          onSelectDone?.();
-                          setDeleteLocationTarget(loc);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Delete</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {selectedLocation && (
-          <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
-            <div className="text-[12px] font-medium text-[var(--text-primary)]">
-              {selectedLocation.pathString}
-            </div>
-            {editMode ? (
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectDone?.();
-                    setLocName(selectedLocation.name);
-                    setLocDesc(selectedLocation.description ?? "");
-                    setLocType(selectedLocation.locationType);
-                    setLocStructural(selectedLocation.structural);
-                    setLocExternal(selectedLocation.externalLocation);
-                    setLocBarcode(selectedLocation.customBarcode ?? "");
-                    setLocError(null);
-                    setShowLocationModal({ mode: "edit", location: selectedLocation });
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] bg-white px-2 text-[11px] font-medium"
-                >
-                  <Edit3 className="h-3 w-3" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectDone?.();
-                    setLocParentId(selectedLocation.parentId ?? "");
-                    setLocError(null);
-                    setShowLocationModal({ mode: "move", location: selectedLocation });
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] bg-white px-2 text-[11px] font-medium"
-                >
-                  <ArrowRightLeft className="h-3 w-3" />
-                  <span>Move</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectDone?.();
-                    setDeleteLocationTarget(selectedLocation);
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-danger)] bg-[var(--status-danger-bg)]/40 px-2 text-[11px] font-medium text-[var(--status-danger-fg)]"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  <span>Delete</span>
-                </button>
-              </div>
-            ) : (
-              <EditModeHint actionDescription="edit, move, or delete locations" />
-            )}
-          </div>
-        )}
-      </>
-    );
-  }
-
   const openCreateStockModal = useCallback(() => {
     setCreateStockError(null);
     setCreateStockForm({
@@ -926,6 +880,27 @@ function StockAndLocationsPageContent() {
     });
     setShowCreateStock(true);
   }, []);
+
+  const locationTreeNodes = useMemo(
+    () =>
+      locations.map((loc) => ({
+        id: loc.id,
+        name: loc.name,
+        pathString: loc.pathString,
+        depth: loc.depth,
+        count: loc.directItemCount,
+        badge: loc.locationType,
+        icon: (
+          <MapPin
+            className={`h-3.5 w-3.5 shrink-0 ${
+              loc.structural ? "text-[var(--status-warning-fg)]" : "text-primary"
+            }`}
+          />
+        ),
+        raw: loc,
+      })),
+    [locations]
+  );
 
   const stockMenuItems = useMemo<ListToolbarMenuItem[]>(() => {
     const items: ListToolbarMenuItem[] = [];
@@ -967,19 +942,21 @@ function StockAndLocationsPageContent() {
   return (
     <div className="space-y-4 lg:space-y-6">
       {reconcileBanner && (
-        <div className="flex items-center justify-between rounded-[10px] border border-[var(--border-success)] bg-[var(--status-success-bg)]/70 px-4 py-2.5 text-[13px] text-[var(--status-success-fg)]">
-          <span className="flex items-center gap-2 font-medium">
+        <Alert variant="success" className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-medium">
             <CheckCircle2 className="h-4 w-4" />
             <span>{reconcileBanner}</span>
-          </span>
-          <button
+          </div>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => setReconcileBanner(null)}
-            className="text-[12px] underline"
+            className="underline"
           >
             Dismiss
-          </button>
-        </div>
+          </Button>
+        </Alert>
       )}
 
       {showImporter && (
@@ -1002,81 +979,106 @@ function StockAndLocationsPageContent() {
         </Dialog>
       )}
 
-      {/* Mobile Location Picker + Scan Shortcut */}
-      <div className="flex items-center gap-2 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setShowLocationSheet(true)}
-          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-card px-3 py-2.5 text-left text-[13px] font-medium text-[var(--text-primary)] hover:border-[var(--brand-primary)]"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <MapPin className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
-            <span className="truncate">
-              {selectedLocation ? selectedLocation.pathString : "All Locations"}
-            </span>
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-        </button>
-
-        {hasFeature("BARCODES") && (
-          <Button
-            type="button"
-            onClick={() => {
-              setScanInput("");
-              setScanResult(null);
-              setScanError(null);
-              setShowScanner(true);
-            }}
-            className="h-10 shrink-0"
-          >
-            <QrCode className="h-4 w-4" />
-            <span>Scan</span>
-          </Button>
-        )}
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="More actions"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-card text-[var(--text-secondary)] hover:border-[var(--brand-primary)]"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            {stockMenuItems
-              .filter((item) => item.key !== "scan")
-              .map((item) => (
-                <DropdownMenuItem
-                  key={item.key}
-                  disabled={item.disabled}
-                  onSelect={() => item.onClick?.()}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </DropdownMenuItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <Sheet open={showLocationSheet} onOpenChange={setShowLocationSheet}>
-          <SheetContent side="bottom" showCloseButton={false}>
-            <SheetHeader className="sr-only">
-              <SheetTitle>Select Warehouse Location</SheetTitle>
-            </SheetHeader>
-            {renderLocationTree(() => setShowLocationSheet(false))}
-          </SheetContent>
-        </Sheet>
-      </div>
-
       {/* Split-Pane Layout: Left Warehouse Location Tree + Right Stock Items Table */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Pane: Locations Tree */}
-        <div className="hidden lg:col-span-3 lg:block">
-          <Card className="p-4">
-            {renderLocationTree()}
-          </Card>
+        <div className="lg:col-span-3">
+          <TreeExplorerPane
+            title="Locations"
+            subtitle="Warehouse / Room / Aisle / Bin"
+            allLabel="All Locations"
+            allIcon={<Boxes className="h-3.5 w-3.5" />}
+            allCount={locations.length}
+            nodes={locationTreeNodes}
+            selectedId={selectedLocationId}
+            onSelect={(id) => {
+              setSelectedLocationId(id);
+              setPageIndex(0);
+            }}
+            includeSubtree={includeSublocations}
+            includeSubtreeLabel="Include sub-locations"
+            onToggleIncludeSubtree={(checked) => {
+              setIncludeSublocations(checked);
+              setPageIndex(0);
+            }}
+            canCreate={hasPermission("STOCK:CREATE")}
+            canEdit={editMode}
+            editLabel="Edit"
+            onCreate={() => {
+              setLocName("");
+              setLocDesc("");
+              setLocParentId(selectedLocationId ?? "");
+              setLocType("BIN");
+              setLocStructural(false);
+              setLocExternal(false);
+              setLocBarcode("");
+              setLocError(null);
+              setShowLocationModal({ mode: "create" });
+            }}
+            onEdit={(node) => {
+              setLocName(node.raw.name);
+              setLocDesc(node.raw.description ?? "");
+              setLocType(node.raw.locationType);
+              setLocStructural(node.raw.structural);
+              setLocExternal(node.raw.externalLocation);
+              setLocBarcode(node.raw.customBarcode ?? "");
+              setLocError(null);
+              setShowLocationModal({ mode: "edit", location: node.raw });
+            }}
+            onMove={(node) => {
+              setLocParentId(node.raw.parentId ?? "");
+              setLocError(null);
+              setShowLocationModal({ mode: "move", location: node.raw });
+            }}
+            onDelete={(node) => setDeleteLocationTarget(node.raw)}
+            footerHint={<EditModeHint actionDescription="edit, move, or delete locations" />}
+            mobileTriggerIcon={<MapPin className="h-4 w-4 shrink-0 text-primary" />}
+            mobileRightActions={
+              <>
+                {hasFeature("BARCODES") && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setScanInput("");
+                      setScanResult(null);
+                      setScanError(null);
+                      setShowScanner(true);
+                    }}
+                    className="h-10 shrink-0"
+                  >
+                    <QrCode className="h-4 w-4" />
+                    <span>Scan</span>
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="More actions"
+                      className="h-10 w-10 shrink-0"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    {stockMenuItems
+                      .filter((item) => item.key !== "scan")
+                      .map((item) => (
+                        <DropdownMenuItem
+                          key={item.key}
+                          disabled={item.disabled}
+                          onSelect={() => item.onClick?.()}
+                        >
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </DropdownMenuItem>
+                      ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            }
+          />
         </div>
 
         {/* Right Pane: Stock Filters + DataTable */}
@@ -1127,34 +1129,36 @@ function StockAndLocationsPageContent() {
 
           {error ? (
             <ErrorState message={error} onRetry={loadStock} />
-          ) : !loading && (stockPage?.content.length ?? 0) === 0 ? (
-            <EmptyState
-              title="No stock items in this view"
-              description="Receive or create a stock batch to start tracking inventory quantities."
-              action={
-                hasPermission("STOCK:CREATE") && (
-                  <button
-                    type="button"
-                    onClick={openCreateStockModal}
-                    className="hidden h-9 items-center gap-1.5 rounded-[8px] bg-[var(--brand-primary)] px-4 text-[13px] font-medium text-white lg:inline-flex"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Create Stock Item</span>
-                  </button>
-                )
-              }
-            />
           ) : (
             <DataTable
               columns={columns}
               data={stockPage?.content ?? []}
               isLoading={loading}
+              emptyTitle="No stock items in this view"
+              emptyDescription="Receive or create a stock batch to start tracking inventory quantities."
+              emptyAction={
+                hasPermission("STOCK:CREATE") ? (
+                  <Button type="button" onClick={openCreateStockModal}>
+                    <Plus className="h-4 w-4" />
+                    <span>Create Stock Item</span>
+                  </Button>
+                ) : undefined
+              }
               enableRowSelection
               onSelectedRowsChange={setSelectedItems}
               pageIndex={pageIndex}
-              pageSize={25}
+              pageSize={pageSize}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPageIndex(0);
+              }}
               totalCount={stockPage?.totalElements}
               onPageChange={setPageIndex}
+              sorting={sorting}
+              onSortingChange={(next) => {
+                setSorting(next);
+                setPageIndex(0);
+              }}
               renderMobileCard={(item) => {
                 const st = item.status;
                 const tone =
@@ -1297,20 +1301,6 @@ function StockAndLocationsPageContent() {
         </div>
       </div>
 
-      {/* Bulk Action Bar (Merge Selected Batches) */}
-      {/* Mobile Floating New Stock Item Button */}
-      {hasPermission("STOCK:CREATE") && (
-        <button
-          type="button"
-          onClick={openCreateStockModal}
-          aria-label="New Stock Item"
-          title="New Stock Item"
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-primary)] text-white shadow-lg transition-transform hover:bg-[var(--brand-primary-hover)] active:scale-95 lg:hidden"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      )}
-
       <BulkActionBar selectedCount={selectedItems.length} onClear={() => setSelectedItems([])}>
         {selectedItems.length >= 2 && (
           <Button
@@ -1326,243 +1316,220 @@ function StockAndLocationsPageContent() {
       </BulkActionBar>
 
       {/* Dialog: Create Stock Item */}
-      <Dialog open={showCreateStock} onOpenChange={setShowCreateStock}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Create Stock Item</DialogTitle>
-          </DialogHeader>
+      <FormModal
+        open={showCreateStock}
+        onOpenChange={setShowCreateStock}
+        title="Create Stock Item"
+        error={createStockError}
+        busy={creatingStock}
+        submitDisabled={!createStockForm.partId}
+        submitLabel={creatingStock ? "Creating…" : "Create Stock"}
+        onSubmit={handleCreateStock}
+      >
+        <FormField label="Part" required error={createStockFieldErrors.partId}>
+          <AsyncCombobox
+            title="Select Part"
+            value={createStockForm.partId}
+            fetchOptions={fetchParts}
+            resolveSelected={resolvePartOption}
+            onValueChange={(val) =>
+              setCreateStockForm({ ...createStockForm, partId: val })
+            }
+            placeholder="Select part…"
+            searchPlaceholder="Search parts by SKU or name…"
+          />
+        </FormField>
 
-          <form onSubmit={handleCreateStock} className="space-y-3">
-            {createStockError && (
-              <Alert variant="destructive">
-                <AlertDescription>{createStockError}</AlertDescription>
-              </Alert>
-            )}
+        <FormField label="Storage Location (Non-structural)">
+          <Combobox
+            value={createStockForm.locationId}
+            onValueChange={(val) =>
+              setCreateStockForm({ ...createStockForm, locationId: val })
+            }
+            placeholder="Unassigned"
+            searchPlaceholder="Search locations…"
+            options={[
+              { value: "", label: "Unassigned" },
+              ...locations.map((l) => ({
+                value: l.id,
+                label: `${l.pathString} (${l.locationType}) ${l.structural ? "[Structural]" : ""}`,
+                disabled: l.structural,
+              })),
+            ]}
+          />
+        </FormField>
 
-            <div className="space-y-1">
-              <Label>Part *</Label>
-              <Combobox
-                value={createStockForm.partId}
-                onValueChange={(val) =>
-                  setCreateStockForm({ ...createStockForm, partId: val })
-                }
-                placeholder="Select part…"
-                searchPlaceholder="Search parts by SKU or name…"
-                options={parts.map((p) => ({
-                  value: p.id,
-                  label: `${p.ipn} — ${p.name} (${p.unit}) ${p.trackable ? "[Trackable]" : ""}`,
-                }))}
-              />
-            </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Quantity" required error={createStockFieldErrors.quantity}>
+            <Input
+              type="number"
+              step={createStockForm.serialNumber.trim() ? "1" : "any"}
+              min={createStockForm.serialNumber.trim() ? "1" : "0.0001"}
+              max={createStockForm.serialNumber.trim() ? "1" : undefined}
+              required
+              value={createStockForm.quantity}
+              onChange={(e) => {
+                setCreateStockForm({ ...createStockForm, quantity: e.target.value });
+                setCreateStockFieldErrors((p) => ({ ...p, quantity: "" }));
+              }}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Status">
+            <Select
+              value={createStockForm.status || "__default__"}
+              onValueChange={(val) =>
+                setCreateStockForm({
+                  ...createStockForm,
+                  status: val === "__default__" ? "" : val,
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select status…" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__default__">Select status…</SelectItem>
+                <SelectItem value="OK">OK</SelectItem>
+                <SelectItem value="ATTENTION">ATTENTION</SelectItem>
+                <SelectItem value="QUARANTINED">QUARANTINED</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+        </div>
 
-            <div className="space-y-1">
-              <Label>Storage Location (Non-structural)</Label>
-              <Combobox
-                value={createStockForm.locationId}
-                onValueChange={(val) =>
-                  setCreateStockForm({ ...createStockForm, locationId: val })
-                }
-                placeholder="Unassigned"
-                searchPlaceholder="Search locations…"
-                options={[
-                  { value: "", label: "Unassigned" },
-                  ...locations.map((l) => ({
-                    value: l.id,
-                    label: `${l.pathString} (${l.locationType}) ${l.structural ? "[Structural]" : ""}`,
-                    disabled: l.structural,
-                  })),
-                ]}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Quantity *</Label>
-                <Input
-                  type="number"
-                  step="any"
-                  required
-                  value={createStockForm.quantity}
-                  onChange={(e) =>
-                    setCreateStockForm({ ...createStockForm, quantity: e.target.value })
-                  }
-                  className="font-mono"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Status</Label>
-                <Select
-                  value={createStockForm.status || "__default__"}
-                  onValueChange={(val) =>
-                    setCreateStockForm({
-                      ...createStockForm,
-                      status: val === "__default__" ? "" : val,
-                    })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select status…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__default__">Select status…</SelectItem>
-                    <SelectItem value="OK">OK</SelectItem>
-                    <SelectItem value="ATTENTION">ATTENTION</SelectItem>
-                    <SelectItem value="QUARANTINED">QUARANTINED</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Batch / Lot Code</Label>
-                <Input
-                  type="text"
-                  value={createStockForm.batchCode}
-                  onChange={(e) =>
-                    setCreateStockForm({ ...createStockForm, batchCode: e.target.value })
-                  }
-                  placeholder="LOT-2026-11"
-                  className="font-mono"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Serial Number (Trackable only)</Label>
-                <Input
-                  type="text"
-                  value={createStockForm.serialNumber}
-                  onChange={(e) =>
-                    setCreateStockForm({ ...createStockForm, serialNumber: e.target.value })
-                  }
-                  placeholder="SN-0001"
-                  className="font-mono"
-                />
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowCreateStock(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={!createStockForm.partId}>
-                Create Stock
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Batch / Lot Code" error={createStockFieldErrors.batchCode}>
+            <Input
+              type="text"
+              maxLength={100}
+              value={createStockForm.batchCode}
+              onChange={(e) =>
+                setCreateStockForm({ ...createStockForm, batchCode: e.target.value })
+              }
+              placeholder="LOT-2026-11"
+              className="font-mono"
+            />
+          </FormField>
+          <FormField
+            label="Serial Number (Trackable only)"
+            error={createStockFieldErrors.serialNumber}
+          >
+            <Input
+              type="text"
+              maxLength={100}
+              disabled={!hasFeature("SERIAL_TRACKING")}
+              value={createStockForm.serialNumber}
+              onChange={(e) => {
+                const sn = e.target.value;
+                setCreateStockForm((prev) => ({
+                  ...prev,
+                  serialNumber: sn,
+                  quantity: sn.trim() ? "1" : prev.quantity,
+                }));
+              }}
+              placeholder="SN-0001"
+              className="font-mono"
+            />
+          </FormField>
+        </div>
+      </FormModal>
 
       {/* Dialog: Location Create / Edit / Move */}
-      <Dialog
+      <FormModal
         open={Boolean(showLocationModal)}
         onOpenChange={(open) => !open && setShowLocationModal(null)}
+        title={
+          showLocationModal?.mode === "create"
+            ? "New Storage Location"
+            : showLocationModal?.mode === "edit"
+              ? `Edit Location · ${showLocationModal?.location?.name}`
+              : `Move Subtree · ${showLocationModal?.location?.name}`
+        }
+        maxWidthClass="sm:max-w-md"
+        error={locError}
+        busy={savingLocation}
+        submitLabel={savingLocation ? "Saving…" : "Save"}
+        onSubmit={handleSaveLocation}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {showLocationModal?.mode === "create"
-                ? "New Storage Location"
-                : showLocationModal?.mode === "edit"
-                  ? `Edit Location · ${showLocationModal?.location?.name}`
-                  : `Move Subtree · ${showLocationModal?.location?.name}`}
-            </DialogTitle>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveLocation} className="space-y-3">
-            {locError && (
-              <Alert variant="destructive">
-                <AlertDescription>{locError}</AlertDescription>
-              </Alert>
-            )}
-
-            {showLocationModal?.mode !== "move" && (
-              <>
-                <div className="space-y-1">
-                  <Label>Location Name *</Label>
-                  <Input
-                    type="text"
-                    required
-                    value={locName}
-                    onChange={(e) => setLocName(e.target.value)}
-                    placeholder="Bin A-01"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label>Location Type</Label>
-                    <Select value={locType} onValueChange={setLocType}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="WAREHOUSE">WAREHOUSE</SelectItem>
-                        <SelectItem value="ROOM">ROOM</SelectItem>
-                        <SelectItem value="AISLE">AISLE</SelectItem>
-                        <SelectItem value="RACK">RACK</SelectItem>
-                        <SelectItem value="SHELF">SHELF</SelectItem>
-                        <SelectItem value="BIN">BIN</SelectItem>
-                        <SelectItem value="QUARANTINE">QUARANTINE</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Custom Barcode</Label>
-                    <Input
-                      type="text"
-                      value={locBarcode}
-                      onChange={(e) => setLocBarcode(e.target.value)}
-                      placeholder="LOC-A01"
-                      className="font-mono"
-                    />
-                  </div>
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border p-2.5 text-[12px]">
-                  <Checkbox
-                    checked={locStructural}
-                    onCheckedChange={(v) => setLocStructural(Boolean(v))}
-                  />
-                  <span>
-                    <strong>Structural location</strong> (cannot hold stock items directly)
-                  </span>
-                </label>
-              </>
-            )}
-
-            {(showLocationModal?.mode === "create" || showLocationModal?.mode === "move") && (
-              <div className="space-y-1">
-                <Label>Parent Location</Label>
-                <Combobox
-                  value={locParentId}
-                  onValueChange={setLocParentId}
-                  placeholder="(Root level)"
-                  searchPlaceholder="Search parent locations…"
-                  options={[
-                    { value: "", label: "(Root level)" },
-                    ...locations
-                      .filter((l) => l.id !== showLocationModal?.location?.id)
-                      .map((l) => ({ value: l.id, label: l.pathString })),
-                  ]}
+        {showLocationModal?.mode !== "move" && (
+          <>
+            <FormField label="Location Name" required error={locFieldErrors.name}>
+              <Input
+                type="text"
+                maxLength={150}
+                required
+                value={locName}
+                onChange={(e) => {
+                  setLocName(e.target.value);
+                  setLocFieldErrors((p) => ({ ...p, name: "" }));
+                }}
+                placeholder="Bin A-01"
+              />
+            </FormField>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Location Type">
+                <Select value={locType} onValueChange={setLocType}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="WAREHOUSE">WAREHOUSE</SelectItem>
+                    <SelectItem value="ROOM">ROOM</SelectItem>
+                    <SelectItem value="AISLE">AISLE</SelectItem>
+                    <SelectItem value="RACK">RACK</SelectItem>
+                    <SelectItem value="SHELF">SHELF</SelectItem>
+                    <SelectItem value="BIN">BIN</SelectItem>
+                    <SelectItem value="QUARANTINE">QUARANTINE</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField label="Custom Barcode" error={locFieldErrors.customBarcode}>
+                <Input
+                  type="text"
+                  maxLength={128}
+                  value={locBarcode}
+                  onChange={(e) => setLocBarcode(e.target.value)}
+                  placeholder="LOC-A01"
+                  className="font-mono"
                 />
-              </div>
-            )}
+              </FormField>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border p-2.5 text-[12px]">
+              <Checkbox
+                checked={locStructural}
+                onCheckedChange={(v) => setLocStructural(Boolean(v))}
+              />
+              <span>
+                <strong>Structural location</strong> (cannot hold stock items directly)
+              </span>
+            </label>
+          </>
+        )}
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowLocationModal(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit">Save</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        {(showLocationModal?.mode === "create" || showLocationModal?.mode === "move") && (
+          <FormField label="Parent Location">
+            <Combobox
+              value={locParentId}
+              onValueChange={setLocParentId}
+              placeholder="(Root level)"
+              searchPlaceholder="Search parent locations…"
+              options={[
+                { value: "", label: "(Root level)" },
+                ...locations
+                  .filter((l) => {
+                    const target = showLocationModal?.location;
+                    if (!target) return true;
+                    if (l.id === target.id) return false;
+                    if (target.path && l.path?.startsWith(`${target.path}.`)) return false;
+                    return true;
+                  })
+                  .map((l) => ({ value: l.id, label: l.pathString })),
+              ]}
+            />
+          </FormField>
+        )}
+      </FormModal>
 
       {/* Dialog: Transfer / Count / Split / Serialize */}
       <Dialog
@@ -1610,7 +1577,11 @@ function StockAndLocationsPageContent() {
                       type="button"
                       size="sm"
                       variant={opModal.mode === m ? "default" : "outline"}
-                      onClick={() => setOpModal({ ...opModal, mode: m })}
+                      onClick={() => {
+                        setOpModal({ ...opModal, mode: m });
+                        if (m === "count") setOpQty(String(opModal.item.quantity));
+                        else if (opQty === String(opModal.item.quantity) && m !== "remove") setOpQty("1");
+                      }}
                       className="flex-1"
                     >
                       {m === "count" ? "Set Count (=)" : m === "add" ? "Add (+)" : "Remove (−)"}
@@ -1688,6 +1659,7 @@ function StockAndLocationsPageContent() {
                 <Label>Notes</Label>
                 <Input
                   type="text"
+                  maxLength={500}
                   value={opNotes}
                   onChange={(e) => setOpNotes(e.target.value)}
                   placeholder="Audit note for StockItemTracking ledger"
@@ -1698,11 +1670,14 @@ function StockAndLocationsPageContent() {
                 <Button
                   type="button"
                   variant="outline"
+                  disabled={runningOp}
                   onClick={() => setOpModal(null)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit">Confirm</Button>
+                <Button type="submit" disabled={runningOp}>
+                  {runningOp ? "Saving…" : "Confirm"}
+                </Button>
               </DialogFooter>
             </form>
           )}
@@ -1751,38 +1726,54 @@ function StockAndLocationsPageContent() {
                   <h3 className="text-[14px] font-semibold text-foreground">
                     Quality Inspection Results ({testResults.length})
                   </h3>
-                  <form onSubmit={handleRecordTestResult} className="flex flex-wrap gap-2">
-                    <Input
-                      type="text"
-                      required
-                      value={newTestName}
-                      onChange={(e) => setNewTestName(e.target.value)}
-                      placeholder="Test name (e.g. Visual / Electrical)"
-                      className="h-8 flex-1 text-[12px]"
-                    />
-                    <Input
-                      type="text"
-                      value={newTestValue}
-                      onChange={(e) => setNewTestValue(e.target.value)}
-                      placeholder="Measured value"
-                      className="h-8 w-36 font-mono text-[12px]"
-                    />
-                    <Select
-                      value={newTestPassed ? "PASS" : "FAIL"}
-                      onValueChange={(val) => setNewTestPassed(val === "PASS")}
-                    >
-                      <SelectTrigger className="h-8 w-24 text-[12px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="PASS">PASS</SelectItem>
-                        <SelectItem value="FAIL">FAIL</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button type="submit" size="sm">
-                      Record
-                    </Button>
-                  </form>
+                  {testError && (
+                    <Alert variant="destructive">
+                      <AlertDescription>{testError}</AlertDescription>
+                    </Alert>
+                  )}
+                  {hasPermission("STOCK:UPDATE") && (
+                    <form onSubmit={handleRecordTestResult} className="flex flex-wrap gap-2">
+                      <Input
+                        type="text"
+                        maxLength={150}
+                        required
+                        value={newTestName}
+                        onChange={(e) => {
+                          setNewTestName(e.target.value);
+                          setTestError(null);
+                        }}
+                        placeholder="Test name (e.g. Visual / Electrical)"
+                        className="h-8 flex-1 text-[12px]"
+                      />
+                      <Input
+                        type="text"
+                        maxLength={500}
+                        value={newTestValue}
+                        onChange={(e) => setNewTestValue(e.target.value)}
+                        placeholder="Measured value"
+                        className="h-8 w-36 font-mono text-[12px]"
+                      />
+                      <Select
+                        value={newTestPassed ? "PASS" : "FAIL"}
+                        onValueChange={(val) => setNewTestPassed(val === "PASS")}
+                      >
+                        <SelectTrigger className="h-8 w-24 text-[12px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="PASS">PASS</SelectItem>
+                          <SelectItem value="FAIL">FAIL</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={recordingTest || !newTestName.trim()}
+                      >
+                        {recordingTest ? "Saving…" : "Record"}
+                      </Button>
+                    </form>
+                  )}
 
                   {testResults.length > 0 && (
                     <div className="divide-y divide-border rounded-[8px] border border-border text-[12px]">
@@ -1808,7 +1799,7 @@ function StockAndLocationsPageContent() {
               {/* StockItemTracking Timeline */}
               <div className="space-y-2">
                 <h3 className="text-[14px] font-semibold text-foreground">
-                  Immutable Movement Ledger ({trackingList.length})
+                  Immutable Movement Ledger ({trackingTotal})
                 </h3>
                 <div className="divide-y divide-border rounded-[8px] border border-border">
                   {trackingList.map((trk) => {
@@ -1849,6 +1840,18 @@ function StockAndLocationsPageContent() {
                     );
                   })}
                 </div>
+                {trackingHasMore && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    disabled={loadingMoreTracking}
+                    onClick={loadMoreTracking}
+                  >
+                    {loadingMoreTracking ? "Loading…" : "Load more events"}
+                  </Button>
+                )}
               </div>
             </>
           )}
@@ -1866,14 +1869,15 @@ function StockAndLocationsPageContent() {
             <Input
               type="text"
               autoFocus
+              maxLength={128}
               required
               value={scanInput}
               onChange={(e) => setScanInput(e.target.value)}
               placeholder="Scan or type barcode (e.g. IMS:STOCK:..., LOC-..., or IPN)…"
               className="h-10 font-mono"
             />
-            <Button type="submit" className="w-full">
-              Resolve Barcode
+            <Button type="submit" disabled={scanning || !scanInput.trim()} className="w-full">
+              {scanning ? "Resolving…" : "Resolve Barcode"}
             </Button>
           </form>
 
@@ -1907,62 +1911,47 @@ function StockAndLocationsPageContent() {
       </Dialog>
 
       {/* Confirm Delete Location */}
-      <AlertDialog
+      <ConfirmDialog
         open={Boolean(deleteLocationTarget)}
         onOpenChange={(open) => !open && setDeleteLocationTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete storage location?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete{" "}
-              <strong className="text-foreground">{deleteLocationTarget?.name}</strong>? Child
-              locations and stock items will be reparented.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (deleteLocationTarget) {
-                  handleDeleteLocation(deleteLocationTarget);
-                  setDeleteLocationTarget(null);
-                }
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Delete storage location?"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <strong className="text-foreground">{deleteLocationTarget?.name}</strong>? Child
+            locations and stock items will be reparented.
+          </>
+        }
+        confirmLabel="Delete"
+        onConfirm={() => {
+          if (deleteLocationTarget) {
+            handleDeleteLocation(deleteLocationTarget);
+            setDeleteLocationTarget(null);
+          }
+        }}
+      />
 
       {/* Confirm Merge Batches */}
-      <AlertDialog open={confirmMergeOpen} onOpenChange={setConfirmMergeOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Merge {selectedItems.length} stock batches?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Selected stock lots will be combined into a single lot at{" "}
-              <strong className="text-foreground">
-                {selectedItems[0]?.locationPathString ?? "the primary location"}
-              </strong>
-              .
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmMergeOpen(false);
-                handleMergeSelected();
-              }}
-            >
-              Merge Batches
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmMergeOpen}
+        onOpenChange={setConfirmMergeOpen}
+        title={`Merge ${selectedItems.length} stock batches?`}
+        description={
+          <>
+            Selected stock lots will be combined into a single lot at{" "}
+            <strong className="text-foreground">
+              {selectedItems[0]?.locationPathString ?? "the primary location"}
+            </strong>
+            .
+          </>
+        }
+        confirmLabel="Merge Batches"
+        variant="default"
+        onConfirm={() => {
+          setConfirmMergeOpen(false);
+          handleMergeSelected();
+        }}
+      />
     </div>
   );
 }

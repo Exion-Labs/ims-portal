@@ -78,6 +78,22 @@
   --text-primary: var(--foreground);
   --text-secondary: var(--muted-foreground);
   --text-muted: #94A3B8;
+  --brand-primary: var(--primary);
+  --brand-primary-hover: #1D4ED8;
+  --brand-tint: #1E293B;
+  --border-brand: #1E40AF;
+  --status-success-bg: #052E16;
+  --status-success-fg: #4ADE80;
+  --border-success: #166534;
+  --status-warning-bg: #451A03;
+  --status-warning-fg: #FBBF24;
+  --border-warning: #92400E;
+  --status-danger-bg: #450A0A;
+  --status-danger-fg: #F87171;
+  --border-danger: #991B1B;
+  --status-violet-bg: #2E1065;
+  --status-violet-fg: #C4B5FD;
+  --border-violet: #5B21B6;
 }
 
 @theme inline {

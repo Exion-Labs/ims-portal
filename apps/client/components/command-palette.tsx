@@ -43,27 +43,67 @@ export function CommandPalette({
   }, [open, onOpenChange]);
 
   useEffect(() => {
-    if (!open || query.trim().length < 2) {
+    if (!open) {
+      setQuery("");
       setRemoteResults([]);
       return;
     }
+    if (query.trim().length < 2) {
+      setRemoteResults([]);
+      return;
+    }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const res = await apiFetch<SearchResultItem[]>(
-          `/api/v1/search?q=${encodeURIComponent(query.trim())}`
+          `/api/v1/search?q=${encodeURIComponent(query.trim())}`,
+          { signal: controller.signal }
         );
-        setRemoteResults(res);
+        if (!controller.signal.aborted) {
+          setRemoteResults(res);
+        }
       } catch {
-        setRemoteResults([]);
+        if (!controller.signal.aborted) {
+          setRemoteResults([]);
+        }
       }
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, open]);
 
+  function renderCommandItem(item: SearchResultItem) {
+    return (
+      <CommandItem
+        key={item.id}
+        value={`${item.category} ${item.title} ${item.subtitle}`}
+        onSelect={() => {
+          onOpenChange(false);
+          router.push(item.href);
+        }}
+        className="justify-between"
+      >
+        <div>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="rounded px-1.5 py-0 text-[11px]">
+              {item.category}
+            </Badge>
+            <span className="font-medium text-foreground">{item.title}</span>
+          </div>
+          <div className="mt-0.5 text-[12px] text-muted-foreground">{item.subtitle}</div>
+        </div>
+        <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground" />
+      </CommandItem>
+    );
+  }
+
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Quick Jump">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Quick Jump" shouldFilter={false}>
       <CommandInput
         value={query}
+        maxLength={120}
         onValueChange={setQuery}
         placeholder="Jump to any part, stock item, setting, or search notes (pg_trgm)…"
       />
@@ -71,53 +111,11 @@ export function CommandPalette({
         <CommandEmpty>No matching records or pages found.</CommandEmpty>
         {remoteResults.length > 0 && (
           <CommandGroup heading="Search Results">
-            {remoteResults.map((item) => (
-              <CommandItem
-                key={item.id}
-                value={`${item.category} ${item.title} ${item.subtitle}`}
-                onSelect={() => {
-                  onOpenChange(false);
-                  router.push(item.href);
-                }}
-                className="justify-between"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary" className="rounded px-1.5 py-0 text-[11px]">
-                      {item.category}
-                    </Badge>
-                    <span className="font-medium text-foreground">{item.title}</span>
-                  </div>
-                  <div className="mt-0.5 text-[12px] text-muted-foreground">{item.subtitle}</div>
-                </div>
-                <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground" />
-              </CommandItem>
-            ))}
+            {remoteResults.map(renderCommandItem)}
           </CommandGroup>
         )}
         <CommandGroup heading="Quick Links">
-          {visibleQuickLinks.map((item) => (
-            <CommandItem
-              key={item.id}
-              value={`${item.category} ${item.title} ${item.subtitle}`}
-              onSelect={() => {
-                onOpenChange(false);
-                router.push(item.href);
-              }}
-              className="justify-between"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="rounded px-1.5 py-0 text-[11px]">
-                    {item.category}
-                  </Badge>
-                  <span className="font-medium text-foreground">{item.title}</span>
-                </div>
-                <div className="mt-0.5 text-[12px] text-muted-foreground">{item.subtitle}</div>
-              </div>
-              <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground" />
-            </CommandItem>
-          ))}
+          {visibleQuickLinks.map(renderCommandItem)}
         </CommandGroup>
       </CommandList>
     </CommandDialog>

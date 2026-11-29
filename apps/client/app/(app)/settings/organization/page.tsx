@@ -1,20 +1,33 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { apiFetch, TenantSettingView } from "@ims/api-client";
 import {
   Alert,
   AlertDescription,
   Button,
   Card,
+  Combobox,
+  FormField,
+  getApiFieldErrors,
+  ianaTimezoneSchema,
   Input,
-  Label,
+  isoCurrencySchema,
   toast,
   toastApiError,
+  trimmedRequired,
+  validateWithZod,
+  z,
 } from "@ims/ui";
 import { CurrencySelect } from "@/components/currency-select";
 import { useEntitlements } from "@/lib/entitlements";
 import { useQuery } from "@tanstack/react-query";
+
+const orgSchema = z.object({
+  name: trimmedRequired("Organization Name", 200),
+  baseCurrency: isoCurrencySchema,
+  timezone: ianaTimezoneSchema,
+});
 
 export default function OrganizationSettingsPage() {
   const { me, refetch } = useEntitlements();
@@ -23,6 +36,20 @@ export default function OrganizationSettingsPage() {
   const [timezone, setTimezone] = useState("UTC");
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const timezoneOptions = useMemo(() => {
+    try {
+      const supported = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+      const list = supported.includes("UTC") ? supported : ["UTC", ...supported];
+      if (timezone && !list.includes(timezone)) {
+        list.unshift(timezone);
+      }
+      return list.map((tz) => ({ value: tz, label: tz }));
+    } catch {
+      return [{ value: "UTC", label: "UTC" }];
+    }
+  }, [timezone]);
 
   const { data: kvSettings, refetch: refetchKv } = useQuery({
     queryKey: ["settings-kv"],
@@ -37,20 +64,34 @@ export default function OrganizationSettingsPage() {
     }
   }, [me]);
 
+  const isDirty =
+    Boolean(me) &&
+    (name.trim() !== me!.tenantName ||
+      baseCurrency !== me!.baseCurrency ||
+      timezone !== me!.timezone);
+
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = validateWithZod(orgSchema, { name, baseCurrency, timezone });
+    if (!parsed.ok) {
+      setFieldErrors(parsed.fieldErrors);
+      return;
+    }
+
     setSaving(true);
     setSavedBanner(false);
+    setFieldErrors({});
     try {
       await apiFetch("/api/v1/settings/organization", {
         method: "PATCH",
-        body: JSON.stringify({ name, baseCurrency, timezone }),
+        body: JSON.stringify(parsed.data),
       });
       refetch();
       refetchKv();
       setSavedBanner(true);
       toast.success("Organization profile saved");
     } catch (err) {
+      setFieldErrors(getApiFieldErrors(err));
       toastApiError(err, "Failed to save organization");
     } finally {
       setSaving(false);
@@ -60,7 +101,7 @@ export default function OrganizationSettingsPage() {
   return (
     <div className="space-y-6">
       <Card className="p-4 sm:p-6">
-        <form onSubmit={handleSaveOrg}>
+        <form onSubmit={handleSaveOrg} noValidate>
           <h2 className="text-[15px] font-semibold text-foreground">
             Organization Profile
           </h2>
@@ -75,79 +116,92 @@ export default function OrganizationSettingsPage() {
           )}
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label>Organization Name</Label>
+            <FormField label="Organization Name" htmlFor="org-name" required error={fieldErrors.name}>
               <Input
+                id="org-name"
                 type="text"
+                maxLength={200}
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSavedBanner(false);
+                  setFieldErrors((p) => ({ ...p, name: "" }));
+                }}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1">
-              <Label>Tenant Slug (Read-only)</Label>
+            <FormField label="Tenant Slug (Read-only)" htmlFor="org-slug">
               <Input
+                id="org-slug"
                 type="text"
                 disabled
                 value={me?.tenantSlug ?? ""}
                 className="bg-background font-mono text-muted-foreground"
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1">
-              <Label>Base Currency</Label>
-              <CurrencySelect value={baseCurrency} onValueChange={setBaseCurrency} />
-            </div>
-
-            <div className="space-y-1">
-              <Label>Default Timezone</Label>
-              <Input
-                type="text"
-                required
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="font-mono"
+            <FormField label="Base Currency" required error={fieldErrors.baseCurrency}>
+              <CurrencySelect
+                value={baseCurrency}
+                onValueChange={(val) => {
+                  setBaseCurrency(val);
+                  setSavedBanner(false);
+                  setFieldErrors((p) => ({ ...p, baseCurrency: "" }));
+                }}
               />
-            </div>
+            </FormField>
+
+            <FormField label="Default Timezone" required error={fieldErrors.timezone}>
+              <Combobox
+                value={timezone}
+                onValueChange={(val) => {
+                  setTimezone(val);
+                  setSavedBanner(false);
+                  setFieldErrors((p) => ({ ...p, timezone: "" }));
+                }}
+                placeholder="Select timezone…"
+                searchPlaceholder="Search IANA timezones…"
+                options={timezoneOptions}
+              />
+            </FormField>
           </div>
 
           <div className="mt-6 flex justify-end">
-            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
+            <Button type="submit" disabled={!me || saving || !isDirty} className="w-full sm:w-auto">
               {saving ? "Saving…" : "Save Changes"}
             </Button>
           </div>
         </form>
       </Card>
 
-      {/* Typed Key-Value Store Viewer */}
-      <div className="ims-card p-4 sm:p-6">
-        <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-[15px] font-semibold text-foreground">
           Typed Tenant Preferences (`TenantSetting`)
         </h3>
-        <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
           Key-value preferences scoped to this tenant and audited automatically by Hibernate.
         </p>
 
-        <div className="mt-4 divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)]">
+        <div className="mt-4 divide-y divide-border rounded-[8px] border border-border">
           {(kvSettings ?? []).map((item) => (
             <div
               key={item.id}
               className="flex flex-col gap-1 px-4 py-2.5 text-[13px] sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="break-all font-mono font-medium text-[var(--text-primary)]">
+                <span className="break-all font-mono font-medium text-foreground">
                   {item.settingKey}
                 </span>
-                <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                   {item.valueType}
                 </span>
               </div>
-              <span className="break-all font-mono text-[var(--text-secondary)]">{item.settingValue}</span>
+              <span className="break-all font-mono text-muted-foreground">{item.settingValue}</span>
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
