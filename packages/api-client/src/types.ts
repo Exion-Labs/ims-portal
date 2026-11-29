@@ -136,16 +136,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -154,12 +160,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -390,16 +412,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -408,12 +436,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -578,16 +622,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -596,12 +646,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -754,16 +820,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -772,12 +844,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -928,16 +1016,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -946,12 +1040,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1140,16 +1250,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -1158,12 +1274,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1423,16 +1555,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -1441,12 +1579,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1646,16 +1800,22 @@ export interface SalesOrderView {
 export interface ReturnOrderLineView {
   id: string;
   returnOrderId: string;
-  stockItemId: string;
+  stockItemId: string | null;
   partId: string;
   partIpn: string | null;
   partName: string;
+  partUnit: string | null;
+  salesOrderLineItemId: string | null;
   serialNumber: string | null;
   batchCode: string | null;
   quantity: number;
+  unitCreditPrice: number;
+  priceOverridden: boolean;
+  lineCreditTotal: number;
   receivedLocationId: string | null;
   outcome: string;
   notes: string | null;
+  linkedRtv: LinkedRtvLineSummary | null;
 }
 
 export interface ReturnOrderView {
@@ -1664,12 +1824,28 @@ export interface ReturnOrderView {
   customerId: string;
   customerName: string;
   salesOrderId: string | null;
+  salesOrderReference: string | null;
+  replacementSalesOrderId: string | null;
+  replacementSalesOrderReference: string | null;
+  replacementOrderTotal: number;
   status: string;
+  resolutionType: ReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  creditSubtotal: number;
+  restockingFee: number;
+  returnCreditTotal: number;
+  netDelta: number;
+  collectedTopUpTotal: number;
+  refundedOrCreditedTotal: number;
+  remainingBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
   notes: string | null;
   lines: ReturnOrderLineView[];
+  settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1701,6 +1877,99 @@ export interface TransferOrderView {
   completionDate: string | null;
   notes: string | null;
   lines: TransferOrderLineView[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+
+export interface LinkedRtvLineSummary {
+  rtvId: string;
+  rtvReference: string;
+  rtvStatus: string;
+  rtvLineId: string;
+  quantity: number;
+}
+
+export interface ReturnOrderSettlementView {
+  id: string;
+  returnOrderId: string;
+  settlementType: "CUSTOMER_REFUND" | "CUSTOMER_PAYMENT" | "STORE_CREDIT" | string;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  reference: string | null;
+  settledAt: string;
+  remainingCreditAmount: number | null;
+  notes: string | null;
+}
+
+export type ReturnResolutionType = "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT";
+
+export interface PurchaseReturnLineView {
+  id: string;
+  purchaseReturnOrderId: string;
+  stockItemId: string;
+  partId: string;
+  partIpn: string | null;
+  partName: string;
+  partUnit: string | null;
+  serialNumber: string | null;
+  batchCode: string | null;
+  supplierPartId: string | null;
+  purchaseOrderLineItemId: string | null;
+  sourceReturnOrderLineId: string | null;
+  quantity: number;
+  unitDebitPrice: number;
+  lineDebitTotal: number;
+  expectedReplacementQty: number;
+  replacementReceivedQty: number;
+  remainingReplacementQty: number;
+  reason: string | null;
+  notes: string | null;
+}
+
+export interface PurchaseReturnSettlementView {
+  id: string;
+  purchaseReturnOrderId: string;
+  settlementType: "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE" | string;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  reference: string | null;
+  settledAt: string;
+  remainingCreditAmount: number | null;
+  notes: string | null;
+}
+
+export type PurchaseReturnResolutionType = "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED";
+
+export interface PurchaseReturnOrderView {
+  id: string;
+  reference: string;
+  supplierId: string;
+  supplierName: string;
+  purchaseOrderId: string | null;
+  purchaseOrderReference: string | null;
+  status: string;
+  resolutionType: PurchaseReturnResolutionType | string;
+  currency: string;
+  tenantBaseCurrency: string;
+  totalReturnValue: number;
+  expectedReplacementValue: number;
+  expectedFinancialDebitTotal: number;
+  settledFinancialTotal: number;
+  remainingDebitBalance: number;
+  settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
+  shippedDate: string | null;
+  targetDate: string | null;
+  completionDate: string | null;
+  trackingNumber: string | null;
+  carrier: string | null;
+  debitNoteReference: string | null;
+  description: string | null;
+  notes: string | null;
+  lines: PurchaseReturnLineView[];
+  settlements: PurchaseReturnSettlementView[];
   createdAt: string;
   updatedAt: string;
 }

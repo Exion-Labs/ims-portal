@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   apiFetch,
   LocationView,
   PurchaseOrderLineView,
   PurchaseOrderView,
+  PurchaseReturnOrderView,
 } from "@ims/api-client";
 import {
   Alert,
@@ -52,6 +53,7 @@ import {
   Pencil,
   Percent,
   Plus,
+  RotateCcw,
   Send,
   Trash2,
   XCircle,
@@ -61,6 +63,7 @@ const STATUS_STEPS = ["PENDING", "PLACED", "IN_PROGRESS", "COMPLETE"] as const;
 
 export default function PurchaseOrderDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const poId = params.id;
   const { hasPermission } = useEntitlements();
 
@@ -400,6 +403,36 @@ export default function PurchaseOrderDetailPage() {
                 <FileText className="h-4 w-4 text-primary" />
                 <span>PO Document</span>
               </Button>
+              {hasPermission("ORDER:CREATE") &&
+                (po.status === "IN_PROGRESS" || po.status === "COMPLETE") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        const created = await apiFetch<PurchaseReturnOrderView>("/api/v1/purchase-return-orders", {
+                          method: "POST",
+                          body: JSON.stringify({
+                            supplierId: po.supplierId,
+                            purchaseOrderId: po.id,
+                            resolutionType: "REPLACEMENT",
+                            currency: po.currency,
+                            description: `Supplier return for ${po.reference}`,
+                          }),
+                        });
+                        toast.success("Supplier return created", { description: created.reference });
+                        router.push(`/purchasing/returns/${created.id}`);
+                      } catch (err) {
+                        toastApiError(err, "Failed to create supplier return");
+                      }
+                    }}
+                    className="flex-1 lg:flex-initial"
+                  >
+                    <RotateCcw className="h-4 w-4 text-primary" />
+                    <span>Create Return (RTV)</span>
+                  </Button>
+                )}
 
               {hasPermission("ORDER:UPDATE") &&
                 (po.status === "PENDING" || po.status === "ON_HOLD") && (

@@ -65,6 +65,8 @@ function SalesOrdersPageContent() {
   const [rmaForm, setRmaForm] = useState({
     customerId: "",
     salesOrderId: "",
+    resolutionType: "REFUND" as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT",
+    currency: me?.baseCurrency ?? "USD",
     description: "",
     targetDate: "",
     notes: "",
@@ -176,6 +178,8 @@ function SalesOrdersPageContent() {
     const schema = z.object({
       customerId: z.string().min(1, "Customer is required"),
       salesOrderId: z.string().transform((v) => v || null),
+      resolutionType: z.enum(["REFUND", "EXCHANGE", "MIXED", "STORE_CREDIT"]),
+      currency: z.string().trim().transform((v) => v || "USD"),
       description: z.string().trim().max(500).transform((v) => v || null),
       targetDate: z
         .string()
@@ -290,6 +294,34 @@ function SalesOrdersPageContent() {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+      },
+      {
+        accessorKey: "resolutionType",
+        header: "Resolution",
+        cell: ({ row }) => (
+          <div className="text-xs">
+            <span className="font-medium">{row.original.resolutionType}</span>
+            {row.original.replacementSalesOrderReference && (
+              <div className="font-mono text-[11px] text-primary">
+                → {row.original.replacementSalesOrderReference}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "returnCreditTotal",
+        header: () => <div className="text-right">Credit Total</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs">
+            <div className="font-semibold">
+              {Number(row.original.returnCreditTotal ?? 0).toLocaleString()} {row.original.currency}
+            </div>
+            <div className="mt-0.5">
+              <OrderStatusBadge status={row.original.settlementStatus} showDot={false} />
+            </div>
+          </div>
+        ),
       },
       {
         accessorKey: "targetDate",
@@ -594,6 +626,32 @@ function SalesOrdersPageContent() {
               searchPlaceholder="Search sales orders…"
             />
           </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Resolution Type">
+              <Select
+                value={rmaForm.resolutionType}
+                onValueChange={(val) =>
+                  setRmaForm({ ...rmaForm, resolutionType: val as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT" })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="REFUND">Money Refund</SelectItem>
+                  <SelectItem value="EXCHANGE">Stock Replacement (Exchange)</SelectItem>
+                  <SelectItem value="MIXED">Mixed (Exchange + Refund/Top-Up)</SelectItem>
+                  <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label="Currency">
+              <CurrencySelect
+                value={rmaForm.currency}
+                onValueChange={(val) => setRmaForm({ ...rmaForm, currency: val })}
+              />
+            </FormField>
+          </div>
           <FormField label="Description">
             <Input
               value={rmaForm.description}
