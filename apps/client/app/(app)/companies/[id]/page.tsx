@@ -8,9 +8,12 @@ import {
   apiFetch,
   CompanyView,
   ContactView,
+  CustomerFinancialSummaryView,
+  CustomerPaymentReceiptView,
   ManufacturerPartView,
   PageResponse,
   PartView,
+  SupplierFinancialSummaryView,
   SupplierPartView,
 } from "@ims/api-client";
 import {
@@ -30,6 +33,11 @@ import {
   optionalStrictEmailSchema,
   optionalTrimmed,
   PageSkeleton,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StatusBadge,
   toast,
   toastApiError,
@@ -39,15 +47,22 @@ import {
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
+import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
+import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, CreditCard, FileText, Pencil, Trash2 } from "lucide-react";
 
 export default function CompanyDetailPage() {
   const params = useParams<{ id: string }>();
   const companyId = params.id;
-  const { hasPermission } = useEntitlements();
+  const { me, hasPermission, hasFeature } = useEntitlements();
 
   const [company, setCompany] = useState<CompanyView | null>(null);
+  const [customerSummary, setCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
+  const [supplierSummary, setSupplierSummary] = useState<SupplierFinancialSummaryView | null>(null);
+  const [customerReceipts, setCustomerReceipts] = useState<CustomerPaymentReceiptView[]>([]);
+  const [showReceivePayment, setShowReceivePayment] = useState(false);
+  const [showStatement, setShowStatement] = useState(false);
   const [contacts, setContacts] = useState<ContactView[]>([]);
   const [addresses, setAddresses] = useState<AddressView[]>([]);
   const [supplierPartsPage, setSupplierPartsPage] = useState<PageResponse<SupplierPartView> | null>(null);
@@ -70,6 +85,10 @@ export default function CompanyDetailPage() {
     customer: false,
     internalCompany: false,
     active: true,
+    defaultPaymentTerms: "",
+    creditLimit: "",
+    creditHold: false,
+    creditHoldReason: "",
   });
   const [editCompanyError, setEditCompanyError] = useState<string | null>(null);
   const [savingCompany, setSavingCompany] = useState(false);
@@ -128,6 +147,25 @@ export default function CompanyDetailPage() {
       setCompany(c);
       setContacts(cts);
       setAddresses(addrs);
+      if (c.customer && hasFeature("SALES")) {
+        Promise.all([
+          apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${companyId}`).catch(() => null),
+          apiFetch<CustomerPaymentReceiptView[]>(`/api/v1/sales-orders/customer-receipts?customerId=${companyId}`).catch(() => []),
+        ]).then(([cs, rcpts]) => {
+          setCustomerSummary(cs);
+          setCustomerReceipts(rcpts);
+        });
+      } else {
+        setCustomerSummary(null);
+        setCustomerReceipts([]);
+      }
+      if (c.supplier && hasFeature("PURCHASING")) {
+        apiFetch<SupplierFinancialSummaryView>(`/api/v1/purchase-orders/supplier-summary/${companyId}`)
+          .then(setSupplierSummary)
+          .catch(() => setSupplierSummary(null));
+      } else {
+        setSupplierSummary(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load company details");
     } finally {
@@ -188,6 +226,10 @@ export default function CompanyDetailPage() {
           customer: editCompanyForm.customer,
           internalCompany: editCompanyForm.internalCompany,
           active: editCompanyForm.active,
+          defaultPaymentTerms: editCompanyForm.defaultPaymentTerms || "",
+          creditLimit: editCompanyForm.creditLimit.trim() !== "" ? Number(editCompanyForm.creditLimit) : null,
+          creditHold: editCompanyForm.creditHold,
+          creditHoldReason: editCompanyForm.creditHoldReason.trim() || null,
         }),
       });
       setCompany(updated);
@@ -388,6 +430,10 @@ export default function CompanyDetailPage() {
                   customer: company.customer,
                   internalCompany: company.internalCompany,
                   active: company.active,
+                  defaultPaymentTerms: company.defaultPaymentTerms ?? "",
+                  creditLimit: company.creditLimit != null ? String(company.creditLimit) : "",
+                  creditHold: company.creditHold,
+                  creditHoldReason: company.creditHoldReason ?? "",
                 });
                 setEditCompanyError(null);
                 setShowEditCompany(true);
@@ -556,6 +602,132 @@ export default function CompanyDetailPage() {
         </Card>
       </div>
 
+      {/* Financial & Credit Account Card */}
+      {((company.customer && customerSummary) || (company.supplier && supplierSummary)) && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">Financial &amp; Credit Account</h2>
+              <p className="text-xs text-muted-foreground">
+                Default Terms: <strong>{company.defaultPaymentTerms ?? "Due on Receipt"}</strong>
+                {company.creditLimit != null && (
+                  <> · Credit Limit: <strong className="font-mono">{company.defaultCurrency} {Number(company.creditLimit).toFixed(2)}</strong></>
+                )}
+                {company.creditHold && (
+                  <StatusBadge label="CREDIT HOLD" tone="danger" showDot={false} className="ml-2" />
+                )}
+              </p>
+            </div>
+            {company.customer && hasFeature("SALES") && (
+              <div className="flex flex-wrap gap-2">
+                {hasPermission("ORDER:UPDATE") && (
+                  <Button type="button" size="sm" onClick={() => setShowReceivePayment(true)}>
+                    <CreditCard className="h-3.5 w-3.5" /> Receive Lump-Sum Payment
+                  </Button>
+                )}
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowStatement(true)}>
+                  <FileText className="h-3.5 w-3.5" /> Print Statement
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+            {company.customer && customerSummary && (
+              <>
+                <div className="rounded-md border p-3">
+                  <div className="text-muted-foreground">Open Receivable (AR)</div>
+                  <div className="font-mono text-sm font-bold">
+                    {customerSummary.defaultCurrency} {Number(customerSummary.openReceivableInCustomerCurrency).toFixed(2)}
+                  </div>
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-muted-foreground">Overdue AR</div>
+                  <div className="font-mono text-sm font-bold text-red-600">
+                    {customerSummary.defaultCurrency} {Number(customerSummary.overdueReceivableInCustomerCurrency).toFixed(2)}
+                  </div>
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-muted-foreground">Available Customer Credit</div>
+                  <div className="font-mono text-sm font-bold text-emerald-600">
+                    {customerSummary.defaultCurrency} {Number(customerSummary.totalAvailableCreditInCustomerCurrency).toFixed(2)}
+                  </div>
+                </div>
+              </>
+            )}
+            {company.supplier && supplierSummary && (
+              <>
+                <div className="rounded-md border p-3">
+                  <div className="text-muted-foreground">Open Payable (AP)</div>
+                  <div className="font-mono text-sm font-bold">
+                    {supplierSummary.defaultCurrency} {Number(supplierSummary.openPayableInSupplierCurrency).toFixed(2)}
+                  </div>
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-muted-foreground">Available Supplier Credit Notes</div>
+                  <div className="font-mono text-sm font-bold text-emerald-600">
+                    {supplierSummary.defaultCurrency} {Number(supplierSummary.availableCreditNoteInSupplierCurrency).toFixed(2)}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {company.customer && customerReceipts.length > 0 && (
+            <div className="space-y-2 pt-2 border-t">
+              <div className="text-xs font-semibold text-muted-foreground uppercase">Recent Customer Receipts</div>
+              <div className="divide-y rounded-md border text-xs">
+                {customerReceipts.slice(0, 5).map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5">
+                    <div>
+                      <span className={`font-mono font-semibold ${r.voided ? "line-through text-muted-foreground" : ""}`}>
+                        {r.receiptNumber}
+                      </span>
+                      <span className="ml-2 text-muted-foreground">
+                        {r.paymentMethod} · {r.receivedAt.slice(0, 10)}
+                        {r.reference ? ` · Ref: ${r.reference}` : ""}
+                      </span>
+                      {r.voided && <StatusBadge label="VOIDED" tone="danger" showDot={false} className="ml-2" />}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-semibold">
+                        {r.currency} {Number(r.amount).toFixed(2)}
+                        {Number(r.unappliedAmount) > 0 && !r.voided && (
+                          <span className="ml-1.5 text-emerald-600 font-normal">
+                            ({Number(r.unappliedAmount).toFixed(2)} unapplied)
+                          </span>
+                        )}
+                      </span>
+                      {hasPermission("ORDER:UPDATE") && !r.voided && (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={async () => {
+                            try {
+                              await apiFetch(`/api/v1/sales-orders/customer-receipts/${r.id}/void`, {
+                                method: "POST",
+                                body: JSON.stringify({ reason: "Voided from company profile" }),
+                              });
+                              toast.success(`Receipt ${r.receiptNumber} voided`);
+                              await loadAll();
+                            } catch (err) {
+                              toastApiError(err, "Failed to void receipt");
+                            }
+                          }}
+                        >
+                          Void
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* Supplied Parts Catalog */}
       {company.supplier && (
         <SupplierPartsSection
@@ -611,6 +783,64 @@ export default function CompanyDetailPage() {
               }
             />
           </FormField>
+          <FormField label="Default Payment Terms">
+            <Select
+              value={editCompanyForm.defaultPaymentTerms || "__none__"}
+              onValueChange={(val) =>
+                setEditCompanyForm({
+                  ...editCompanyForm,
+                  defaultPaymentTerms: val === "__none__" ? "" : val,
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Due on Receipt" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">None (Due on Receipt)</SelectItem>
+                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
+                <SelectItem value="NET_15">Net 15</SelectItem>
+                <SelectItem value="NET_30">Net 30</SelectItem>
+                <SelectItem value="NET_60">Net 60</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label={`Credit Limit (${editCompanyForm.defaultCurrency})`}>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="Unlimited"
+              value={editCompanyForm.creditLimit}
+              onChange={(e) => setEditCompanyForm({ ...editCompanyForm, creditLimit: e.target.value })}
+            />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="Credit Hold">
+            <label className="flex items-center gap-2 text-xs pt-2 cursor-pointer">
+              <Checkbox
+                checked={editCompanyForm.creditHold}
+                onCheckedChange={(checked) =>
+                  setEditCompanyForm({ ...editCompanyForm, creditHold: Boolean(checked) })
+                }
+              />
+              <span>Place customer on Credit Hold (blocks new orders &amp; shipments)</span>
+            </label>
+          </FormField>
+          {editCompanyForm.creditHold && (
+            <FormField label="Credit Hold Reason">
+              <Input
+                value={editCompanyForm.creditHoldReason}
+                onChange={(e) =>
+                  setEditCompanyForm({ ...editCompanyForm, creditHoldReason: e.target.value })
+                }
+                placeholder="e.g. Past due > 60 days"
+              />
+            </FormField>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Email">
             <Input
               type="email"
@@ -832,6 +1062,21 @@ export default function CompanyDetailPage() {
         }
         confirmLabel="Delete"
         onConfirm={handleConfirmDelete}
+      />
+      <ReceiveCustomerPaymentDialog
+        open={showReceivePayment}
+        onOpenChange={setShowReceivePayment}
+        defaultCustomerId={company.id}
+        defaultCustomerName={company.name}
+        defaultCurrency={company.defaultCurrency}
+        onSuccess={() => loadAll()}
+      />
+
+      <CustomerStatementDialog
+        open={showStatement}
+        onOpenChange={setShowStatement}
+        customerId={company.id}
+        sellerName={me?.tenantName ?? "IMS Store"}
       />
     </div>
   );

@@ -174,6 +174,8 @@ export function SalesInvoiceDialog({
                     </div>
                   )}
                   <div>Date: {invoiceDate}</div>
+                  <div>Terms: {order.paymentTerms ?? "DUE_ON_RECEIPT"}</div>
+                  {order.dueDate && <div>Due Date: {order.dueDate}</div>}
                 </div>
               </div>
             </div>
@@ -296,6 +298,35 @@ export function SalesInvoiceDialog({
                     })}
                   </span>
                 </div>
+                {Number(order.paidAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-gray-700 pt-1">
+                    <span>Amount Paid</span>
+                    <span className="font-mono">
+                      -{order.currency} {Number(order.paidAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+                {Number(order.appliedRmaOffsetAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Return Offsets</span>
+                    <span className="font-mono">
+                      -{order.currency} {Number(order.appliedRmaOffsetAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-gray-300 pt-1.5 text-sm font-bold">
+                  <span>Balance Due</span>
+                  <span className="font-mono">
+                    {order.currency} {Number(order.balanceDue ?? grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                {order.paymentStatus === "PAID" && (
+                  <div className="mt-2 text-right">
+                    <span className="inline-block rounded border-2 border-emerald-700 px-2 py-0.5 text-xs font-bold tracking-widest text-emerald-700">
+                      PAID IN FULL
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 

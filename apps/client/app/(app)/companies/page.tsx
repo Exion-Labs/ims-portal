@@ -36,6 +36,11 @@ import {
   optionalStrictEmailSchema,
   optionalTrimmed,
   positiveQtySchema,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StatusBadge,
   strictEmailSchema,
   Table,
@@ -92,6 +97,10 @@ export default function CompaniesPage() {
     supplier: true,
     manufacturer: false,
     customer: false,
+    defaultPaymentTerms: "",
+    creditLimit: "",
+    creditHold: false,
+    creditHoldReason: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
@@ -184,6 +193,10 @@ export default function CompaniesPage() {
           supplier: parsed.data.supplier,
           manufacturer: parsed.data.manufacturer,
           customer: parsed.data.customer,
+          defaultPaymentTerms: companyForm.defaultPaymentTerms || null,
+          creditLimit: companyForm.creditLimit.trim() !== "" ? Number(companyForm.creditLimit) : null,
+          creditHold: companyForm.creditHold,
+          creditHoldReason: companyForm.creditHoldReason.trim() || null,
         }),
       });
       setShowCreateModal(false);
@@ -200,6 +213,10 @@ export default function CompaniesPage() {
         supplier: true,
         manufacturer: false,
         customer: false,
+        defaultPaymentTerms: "",
+        creditLimit: "",
+        creditHold: false,
+        creditHoldReason: "",
       });
       await loadCompanies();
     } catch (err) {
@@ -550,6 +567,38 @@ export default function CompaniesPage() {
                 setFormFieldErrors((p) => ({ ...p, website: "" }));
               }}
               placeholder="https://example.com"
+            />
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <FormField label="Default Payment Terms">
+            <Select
+              value={companyForm.defaultPaymentTerms || "__none__"}
+              onValueChange={(v) =>
+                setCompanyForm({ ...companyForm, defaultPaymentTerms: v === "__none__" ? "" : v })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Default (Due on Receipt)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">None (Due on Receipt)</SelectItem>
+                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
+                <SelectItem value="NET_15">Net 15</SelectItem>
+                <SelectItem value="NET_30">Net 30</SelectItem>
+                <SelectItem value="NET_60">Net 60</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label={`Credit Limit (${companyForm.defaultCurrency})`}>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="Unlimited"
+              value={companyForm.creditLimit}
+              onChange={(e) => setCompanyForm({ ...companyForm, creditLimit: e.target.value })}
             />
           </FormField>
         </div>

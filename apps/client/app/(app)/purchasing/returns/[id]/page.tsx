@@ -90,7 +90,9 @@ export default function PurchaseReturnDetailPage() {
 
   // Settlement Modal
   const [showSettlementModal, setShowSettlementModal] = useState(false);
-  const [settleType, setSettleType] = useState<"SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE">("SUPPLIER_REFUND");
+  const [settleType, setSettleType] = useState<
+    "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE" | "PO_BALANCE_OFFSET"
+  >("SUPPLIER_REFUND");
   const [settleAmount, setSettleAmount] = useState("");
   const [settleMethod, setSettleMethod] = useState("BANK_TRANSFER");
   const [settleRef, setSettleRef] = useState("");
@@ -434,13 +436,64 @@ export default function PurchaseReturnDetailPage() {
             )}
           </div>
 
+          {rtv.purchaseOrderId &&
+            rtv.originalPoBalanceDue != null &&
+            Number(rtv.originalPoBalanceDue) > 0 &&
+            remainingDebit > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50/80 p-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div>
+                  <strong>Unpaid Linked PO ({rtv.purchaseOrderReference}):</strong>{" "}
+                  Balance due is{" "}
+                  <span className="font-mono font-semibold">
+                    {Number(rtv.originalPoBalanceDue).toFixed(2)} {rtv.currency}
+                  </span>
+                  . Max eligible cash refund:{" "}
+                  <span className="font-mono font-semibold">
+                    {Number(rtv.maxSupplierCashRefundAmount ?? 0).toFixed(2)} {rtv.currency}
+                  </span>
+                  .
+                </div>
+                {canUpdate && isShippedOrInProgress && Number(rtv.maxPoOffsetAmount ?? 0) > 0 && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        () =>
+                          apiFetch(`/api/v1/purchase-return-orders/${rtvId}/settlements`, {
+                            method: "POST",
+                            body: JSON.stringify({
+                              settlementType: "PO_BALANCE_OFFSET",
+                              amount: Number(rtv.maxPoOffsetAmount),
+                              paymentMethod: "PO_OFFSET",
+                            }),
+                          }),
+                        "Unpaid PO balance offset"
+                      )
+                    }
+                  >
+                    Offset Unpaid PO Balance ({Number(rtv.maxPoOffsetAmount).toFixed(2)} {rtv.currency})
+                  </Button>
+                )}
+              </div>
+            )}
+
           {rtv.settlements.length > 0 ? (
             <ResponsiveSubTable
               data={rtv.settlements}
               getRowKey={(s) => s.id}
               emptyTitle="No settlements recorded."
               columns={[
-                { key: "type", header: "Type", cell: (s) => <span className="font-medium text-xs">{s.settlementType}</span> },
+                {
+                  key: "type",
+                  header: "Type",
+                  cell: (s) => (
+                    <span className={`font-medium text-xs ${s.voided ? "line-through text-muted-foreground" : ""}`}>
+                      {s.settlementType} {s.voided ? "(VOIDED)" : ""}
+                    </span>
+                  ),
+                },
                 { key: "method", header: "Method", cell: (s) => <span className="text-xs text-muted-foreground">{s.paymentMethod}</span> },
                 { key: "ref", header: "Reference", cell: (s) => <span className="font-mono text-xs">{s.reference ?? "—"}</span> },
                 { key: "date", header: "Settled At", cell: (s) => <span className="text-xs text-muted-foreground">{s.settledAt.slice(0, 10)}</span> },
@@ -448,7 +501,37 @@ export default function PurchaseReturnDetailPage() {
                   key: "amount",
                   header: "Amount",
                   align: "right",
-                  cell: (s) => <span className="font-mono font-semibold text-xs">{Number(s.amount).toFixed(2)} {s.currency}</span>,
+                  cell: (s) => (
+                    <span className={`font-mono font-semibold text-xs ${s.voided ? "line-through text-muted-foreground" : ""}`}>
+                      {Number(s.amount).toFixed(2)} {s.currency}
+                    </span>
+                  ),
+                },
+                {
+                  key: "actions",
+                  header: "",
+                  align: "right",
+                  cell: (s) =>
+                    canUpdate && !s.voided && rtv.status !== "CANCELLED" ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              apiFetch(`/api/v1/purchase-return-orders/${rtvId}/settlements/${s.id}/void`, {
+                                method: "POST",
+                                body: JSON.stringify({ reason: "Voided by operator" }),
+                              }),
+                            "Settlement voided"
+                          )
+                        }
+                      >
+                        Void
+                      </Button>
+                    ) : null,
                 },
               ]}
               renderMobileCard={(s) => (
@@ -705,15 +788,26 @@ export default function PurchaseReturnDetailPage() {
             <Select
               value={settleType}
               onValueChange={(v) => {
-                const next = v as "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE";
+                const next = v as "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE" | "PO_BALANCE_OFFSET";
                 setSettleType(next);
                 if (next === "SUPPLIER_CREDIT_NOTE") setSettleMethod("CREDIT_NOTE");
+                if (next === "PO_BALANCE_OFFSET") {
+                  setSettleMethod("PO_OFFSET");
+                  if (rtv.maxPoOffsetAmount > 0) {
+                    setSettleAmount(Number(rtv.maxPoOffsetAmount).toFixed(2));
+                  }
+                }
               }}
             >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                {rtv.purchaseOrderId && Number(rtv.maxPoOffsetAmount ?? 0) > 0 && (
+                  <SelectItem value="PO_BALANCE_OFFSET">
+                    Offset Unpaid PO ({rtv.purchaseOrderReference})
+                  </SelectItem>
+                )}
                 <SelectItem value="SUPPLIER_REFUND">Supplier Refund (Cash / Bank)</SelectItem>
                 <SelectItem value="SUPPLIER_CREDIT_NOTE">Supplier Credit Note</SelectItem>
               </SelectContent>

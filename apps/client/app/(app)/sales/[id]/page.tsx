@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
+  CustomerFinancialSummaryView,
   OrderDiscountType,
+  PaymentTerms,
   SalesOrderLineView,
   SalesOrderShipmentView,
   SalesOrderView,
@@ -44,10 +46,11 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
-import { ArrowLeft, CheckCircle2, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
 
 export default function SalesOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -98,6 +101,17 @@ export default function SalesOrderDetailPage() {
   const [allocQty, setAllocQty] = useState("1");
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
+  // Story 3: Payments, Credit Summary & Payment Terms
+  const [customerSummary, setCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
+  const [showRecordPayment, setShowRecordPayment] = useState(false);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState("BANK_TRANSFER");
+  const [payRef, setPayRef] = useState("");
+  const [payNotes, setPayNotes] = useState("");
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [termsValue, setTermsValue] = useState<PaymentTerms>("DUE_ON_RECEIPT");
+  const [termsDueDate, setTermsDueDate] = useState("");
+
   const fetchSalableParts = useMemo(() => fetchPartOptions({ salable: true }), []);
 
   const loadData = useCallback(async () => {
@@ -106,6 +120,11 @@ export default function SalesOrderDetailPage() {
     try {
       const order = await apiFetch<SalesOrderView>(`/api/v1/sales-orders/${soId}`);
       setSo(order);
+      if (order.customerId) {
+        apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${order.customerId}`)
+          .then(setCustomerSummary)
+          .catch(() => setCustomerSummary(null));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load sales order");
     } finally {
@@ -167,7 +186,16 @@ export default function SalesOrderDetailPage() {
           icon={<Package className="h-5 w-5 text-primary" />}
           code={so.reference}
           title={so.customerName}
-          badges={<OrderStatusBadge status={so.status} />}
+          badges={
+            <div className="flex flex-wrap items-center gap-2">
+              <OrderStatusBadge status={so.status} />
+              <PaymentStatusBadge
+                paymentStatus={so.paymentStatus}
+                overdue={so.overdue}
+                daysOverdue={so.daysOverdue}
+              />
+            </div>
+          }
           subtitle={
             so.customerReference ? `Customer PO Ref: ${so.customerReference}` : undefined
           }
@@ -229,13 +257,90 @@ export default function SalesOrderDetailPage() {
           </Alert>
         )}
 
+        {customerSummary && (customerSummary.creditHold || customerSummary.creditLimitExceeded || customerSummary.overdueOrderCount > 0) && (
+          <Alert variant={customerSummary.creditHold ? "destructive" : "default"}>
+            <AlertDescription className="text-xs">
+              {customerSummary.creditHold ? (
+                <>
+                  <strong>Customer on Credit Hold:</strong>{" "}
+                  {customerSummary.creditHoldReason || "Clear hold or collect full payment before issuing or shipping."}
+                </>
+              ) : (
+                <>
+                  <strong>Credit Exposure Notice:</strong> Net exposure is {customerSummary.defaultCurrency}{" "}
+                  {Number(customerSummary.netExposureInCustomerCurrency).toFixed(2)}
+                  {customerSummary.creditLimit != null &&
+                    ` / Limit ${customerSummary.defaultCurrency} ${Number(customerSummary.creditLimit).toFixed(2)}`}
+                  {customerSummary.overdueOrderCount > 0 &&
+                    ` · ${customerSummary.overdueOrderCount} overdue invoice(s)`}
+                </>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {canUpdate &&
+          so.status !== "CANCELLED" &&
+          Number(so.balanceDue ?? 0) > 0 &&
+          customerSummary &&
+          Number(customerSummary.totalAvailableCreditInCustomerCurrency ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <div className="flex items-center gap-2">
+                <Wallet className="h-4 w-4 shrink-0" />
+                <span>
+                  Customer has{" "}
+                  <strong className="font-mono">
+                    {customerSummary.defaultCurrency}{" "}
+                    {Number(customerSummary.totalAvailableCreditInCustomerCurrency).toFixed(2)}
+                  </strong>{" "}
+                  in available Store Credit / Unapplied Advances.
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                disabled={busy}
+                onClick={() => {
+                  const creditApply = Math.min(
+                    Number(so.balanceDue ?? 0),
+                    Number(customerSummary.totalAvailableCreditInCustomerCurrency ?? 0)
+                  );
+                  runAction(
+                    () =>
+                      apiFetch(`/api/v1/sales-orders/${soId}/payments`, {
+                        method: "POST",
+                        body: JSON.stringify({
+                          amount: Math.round(creditApply * 10000) / 10000,
+                          paymentMethod: "AUTO_CREDIT",
+                        }),
+                      }),
+                    "Customer credit applied"
+                  );
+                }}
+              >
+                Apply Customer Credit
+              </Button>
+            </div>
+          )}
+
         <StatGrid
           columns={4}
           items={[
-            { label: "Lines", value: so.lines.length },
-            { label: "Order Total", value: `${orderTotal.toLocaleString()} ${so.currency}`, mono: true },
-            { label: "Shipments", value: so.shipments.length },
-            { label: "Target Date", value: so.targetDate ?? "—" },
+            { label: "Order Total", value: `${orderTotal.toLocaleString()} ${so.currency}`, mono: true, hint: `${so.lines.length} line(s)` },
+            {
+              label: "Paid / Offset",
+              value: `${(Number(so.paidAmount ?? 0) + Number(so.appliedRmaOffsetAmount ?? 0)).toLocaleString()} ${so.currency}`,
+              mono: true,
+            },
+            {
+              label: "Balance Due",
+              value: `${Number(so.balanceDue ?? 0).toLocaleString()} ${so.currency}`,
+              mono: true,
+            },
+            {
+              label: "Payment Terms",
+              value: `${so.paymentTerms ?? "DUE_ON_RECEIPT"}${so.dueDate ? ` · Due ${so.dueDate}` : ""}`,
+            },
           ]}
         />
 
@@ -599,6 +704,128 @@ export default function SalesOrderDetailPage() {
               })
             )}
           </div>
+        </Card>
+
+        {/* Payments & Credits Card */}
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">Payments &amp; Credits</h2>
+              <p className="text-xs text-muted-foreground">
+                Terms: <strong>{so.paymentTerms ?? "DUE_ON_RECEIPT"}</strong>
+                {so.dueDate ? ` · Due ${so.dueDate}` : ""}
+                {canUpdate && so.status !== "CANCELLED" && (
+                  <button
+                    type="button"
+                    className="ml-2 text-primary underline"
+                    onClick={() => {
+                      setTermsValue((so.paymentTerms as PaymentTerms) || "DUE_ON_RECEIPT");
+                      setTermsDueDate(so.dueDate ?? "");
+                      setShowTermsModal(true);
+                    }}
+                  >
+                    Edit Terms
+                  </button>
+                )}
+              </p>
+            </div>
+            {canUpdate && so.status !== "CANCELLED" && Number(so.balanceDue ?? 0) > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setPayAmount(Number(so.balanceDue ?? 0).toFixed(2));
+                  setPayMethod("BANK_TRANSFER");
+                  setPayRef("");
+                  setPayNotes("");
+                  setShowRecordPayment(true);
+                }}
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Record Payment
+              </Button>
+            )}
+          </div>
+
+          <ResponsiveSubTable
+            data={so.payments ?? []}
+            getRowKey={(p) => p.id}
+            emptyTitle="No payments recorded yet."
+            columns={[
+              {
+                key: "method",
+                header: "Method",
+                cell: (p) => (
+                  <div className="text-xs">
+                    <span className={`font-medium ${p.voided ? "line-through text-muted-foreground" : ""}`}>
+                      {p.paymentMethod}
+                    </span>
+                    {p.voided && <StatusBadge label="VOIDED" tone="danger" showDot={false} className="ml-1.5" />}
+                  </div>
+                ),
+              },
+              {
+                key: "ref",
+                header: "Reference / Source",
+                cell: (p) => (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {p.receiptNumber || p.sourceRmaReference || p.reference || "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "date",
+                header: "Paid At",
+                cell: (p) => <span className="text-xs text-muted-foreground">{p.paidAt.slice(0, 10)}</span>,
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                align: "right",
+                cell: (p) => (
+                  <span className={`font-mono text-xs font-semibold ${p.voided ? "line-through text-muted-foreground" : ""}`}>
+                    {Number(p.amount).toFixed(2)} {p.currency}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "",
+                align: "right",
+                cell: (p) =>
+                  canUpdate && !p.voided ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        runAction(
+                          () =>
+                            apiFetch(`/api/v1/sales-orders/${soId}/payments/${p.id}/void`, {
+                              method: "POST",
+                              body: JSON.stringify({ reason: "Voided by operator" }),
+                            }),
+                          "Payment voided"
+                        )
+                      }
+                    >
+                      Void
+                    </Button>
+                  ) : null,
+              },
+            ]}
+            renderMobileCard={(p) => (
+              <div className="flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-medium">
+                    {p.paymentMethod} {p.voided ? "(VOIDED)" : ""}
+                  </div>
+                  <div className="text-muted-foreground">{p.paidAt.slice(0, 10)}</div>
+                </div>
+                <span className="font-mono font-semibold">{Number(p.amount).toFixed(2)} {p.currency}</span>
+              </div>
+            )}
+          />
         </Card>
 
         {/* Dialog: Edit Sales Order Line */}
@@ -1123,6 +1350,107 @@ export default function SalesOrderDetailPage() {
               setOrderDiscountValue(discountValue);
             }}
           />
+        </FormModal>
+
+        <FormModal
+          open={showRecordPayment}
+          onOpenChange={setShowRecordPayment}
+          title="Record Order Payment"
+          busy={busy}
+          submitLabel="Record Payment"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setShowRecordPayment(false);
+            runAction(
+              () =>
+                apiFetch(`/api/v1/sales-orders/${soId}/payments`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    amount: Number(payAmount),
+                    paymentMethod: payMethod,
+                    reference: payRef.trim() || null,
+                    notes: payNotes.trim() || null,
+                  }),
+                }),
+              "Payment recorded"
+            );
+          }}
+        >
+          <FormField label="Amount" required>
+            <Input
+              type="number"
+              step="0.01"
+              min="0.01"
+              max={Number(so.balanceDue ?? 0)}
+              value={payAmount}
+              onChange={(e) => setPayAmount(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Payment Method" required>
+            <Select value={payMethod} onValueChange={setPayMethod}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="BANK_TRANSFER">Bank Transfer / Wire</SelectItem>
+                <SelectItem value="CASH">Cash</SelectItem>
+                <SelectItem value="CARD">Card</SelectItem>
+                <SelectItem value="CHECK">Check</SelectItem>
+                <SelectItem value="AUTO_CREDIT">Auto Customer Credit (FIFO)</SelectItem>
+                <SelectItem value="STORE_CREDIT">RMA Store Credit</SelectItem>
+                <SelectItem value="CUSTOMER_ADVANCE">Customer Advance (RCPT)</SelectItem>
+                <SelectItem value="OTHER">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label="Reference">
+            <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="Check / Wire ref" />
+          </FormField>
+          <FormField label="Notes">
+            <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} />
+          </FormField>
+        </FormModal>
+
+        <FormModal
+          open={showTermsModal}
+          onOpenChange={setShowTermsModal}
+          title="Update Payment Terms"
+          busy={busy}
+          submitLabel="Save Terms"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setShowTermsModal(false);
+            runAction(
+              () =>
+                apiFetch(`/api/v1/sales-orders/${soId}/payment-terms`, {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    paymentTerms: termsValue,
+                    dueDate: termsDueDate || null,
+                  }),
+                }),
+              "Payment terms updated"
+            );
+          }}
+        >
+          <FormField label="Payment Terms" required>
+            <Select value={termsValue} onValueChange={(v) => setTermsValue(v as PaymentTerms)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
+                <SelectItem value="NET_15">Net 15</SelectItem>
+                <SelectItem value="NET_30">Net 30</SelectItem>
+                <SelectItem value="NET_60">Net 60</SelectItem>
+                <SelectItem value="CUSTOM">Custom Due Date</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label="Due Date">
+            <Input type="date" value={termsDueDate} onChange={(e) => setTermsDueDate(e.target.value)} />
+          </FormField>
         </FormModal>
       </div>
     </FeatureGate>

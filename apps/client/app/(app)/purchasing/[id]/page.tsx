@@ -7,9 +7,11 @@ import {
   apiFetch,
   LocationView,
   OrderDiscountType,
+  PaymentTerms,
   PurchaseOrderLineView,
   PurchaseOrderView,
   PurchaseReturnOrderView,
+  SupplierFinancialSummaryView,
 } from "@ims/api-client";
 import {
   Alert,
@@ -33,7 +35,13 @@ import {
   PageSkeleton,
   positiveQtySchema,
   ResponsiveSubTable,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StatGrid,
+  StatusBadge,
   toast,
   toastApiError,
   validateWithZod,
@@ -42,9 +50,11 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { fetchSupplierPartOptions } from "@/lib/async-pickers";
 import {
   ArrowLeft,
+  CreditCard,
   FileText,
   PackageCheck,
   Pencil,
@@ -53,6 +63,7 @@ import {
   RotateCcw,
   Send,
   Trash2,
+  Wallet,
   XCircle,
 } from "lucide-react";
 
@@ -104,6 +115,15 @@ export default function PurchaseOrderDetailPage() {
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [removeLineTarget, setRemoveLineTarget] = useState<PurchaseOrderLineView | null>(null);
 
+  // Story 3: Supplier Payments & Credit Notes
+  const [supplierSummary, setSupplierSummary] = useState<SupplierFinancialSummaryView | null>(null);
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState("BANK_TRANSFER");
+  const [payRef, setPayRef] = useState("");
+  const [payNotes, setPayNotes] = useState("");
+  const [payBusy, setPayBusy] = useState(false);
+
   const fetchSupplierParts = useMemo(
     () => (po?.supplierId ? fetchSupplierPartOptions(po.supplierId) : null),
     [po?.supplierId]
@@ -119,6 +139,11 @@ export default function PurchaseOrderDetailPage() {
       ]);
       setPo(order);
       setLocations(locs);
+      if (order.supplierId) {
+        apiFetch<SupplierFinancialSummaryView>(`/api/v1/purchase-orders/supplier-summary/${order.supplierId}`)
+          .then(setSupplierSummary)
+          .catch(() => setSupplierSummary(null));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load purchase order");
     } finally {
@@ -471,6 +496,55 @@ export default function PurchaseOrderDetailPage() {
           </Alert>
         )}
 
+        {hasPermission("ORDER:UPDATE") &&
+          po.status !== "CANCELLED" &&
+          Number(po.balanceDue ?? 0) > 0 &&
+          supplierSummary &&
+          Number(supplierSummary.availableCreditNoteInSupplierCurrency ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <div className="flex items-center gap-2">
+                <Wallet className="h-4 w-4 shrink-0" />
+                <span>
+                  Supplier has{" "}
+                  <strong className="font-mono">
+                    {supplierSummary.defaultCurrency}{" "}
+                    {Number(supplierSummary.availableCreditNoteInSupplierCurrency).toFixed(2)}
+                  </strong>{" "}
+                  in available RTV Credit Notes.
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                disabled={payBusy}
+                onClick={async () => {
+                  const applyAmt = Math.min(
+                    Number(po.balanceDue ?? 0),
+                    Number(supplierSummary.availableCreditNoteInSupplierCurrency ?? 0)
+                  );
+                  setPayBusy(true);
+                  try {
+                    await apiFetch(`/api/v1/purchase-orders/${po.id}/payments`, {
+                      method: "POST",
+                      body: JSON.stringify({
+                        amount: Math.round(applyAmt * 10000) / 10000,
+                        paymentMethod: "SUPPLIER_CREDIT_NOTE",
+                      }),
+                    });
+                    toast.success("Supplier credit note applied");
+                    await loadAll();
+                  } catch (err) {
+                    toastApiError(err, "Failed to apply supplier credit note");
+                  } finally {
+                    setPayBusy(false);
+                  }
+                }}
+              >
+                Apply Supplier Credit Note
+              </Button>
+            </div>
+          )}
+
         <StatGrid
           columns={4}
           items={[
@@ -480,17 +554,20 @@ export default function PurchaseOrderDetailPage() {
               hint: `Base: ${Number(po.totalAmountInBase).toLocaleString()} ${po.tenantBaseCurrency}`,
               mono: true,
             },
-            { label: "Line Items", value: po.lines.length, hint: "Supplier SKUs on order" },
             {
-              label: "Issue Date",
-              value: po.issueDate ?? "Draft",
-              hint: `Target: ${po.targetDate ?? "Unset"}`,
+              label: "Paid / Offset",
+              value: `${(Number(po.paidAmount ?? 0) + Number(po.appliedRtvOffsetAmount ?? 0)).toLocaleString()} ${po.currency}`,
               mono: true,
             },
             {
-              label: "Default Receiving Bin",
-              value: po.destinationLocationPath ?? "Select at receive",
-              hint: "Non-structural warehouse bin",
+              label: "Balance Due",
+              value: `${Number(po.balanceDue ?? 0).toLocaleString()} ${po.currency}`,
+              mono: true,
+            },
+            {
+              label: "Payment Terms",
+              value: `${po.paymentTerms ?? "DUE_ON_RECEIPT"}${po.dueDate ? ` · Due ${po.dueDate}` : ""}`,
+              hint: `${po.lines.length} line item(s)`,
             },
           ]}
         />
@@ -1002,6 +1079,176 @@ export default function PurchaseOrderDetailPage() {
             }
           }}
         />
+
+        {/* Supplier Payments & Credit Notes Card */}
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold">Supplier Payments &amp; Credit Notes</h2>
+              <PaymentStatusBadge
+                paymentStatus={po.paymentStatus}
+                overdue={po.overdue}
+                daysOverdue={po.daysOverdue}
+              />
+            </div>
+            {hasPermission("ORDER:UPDATE") && po.status !== "CANCELLED" && Number(po.balanceDue ?? 0) > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setPayAmount(Number(po.balanceDue ?? 0).toFixed(2));
+                  setPayMethod("BANK_TRANSFER");
+                  setPayRef("");
+                  setPayNotes("");
+                  setShowPayModal(true);
+                }}
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Record Supplier Payment
+              </Button>
+            )}
+          </div>
+
+          <ResponsiveSubTable
+            data={po.payments ?? []}
+            getRowKey={(p) => p.id}
+            emptyTitle="No supplier payments recorded yet."
+            columns={[
+              {
+                key: "method",
+                header: "Method",
+                cell: (p) => (
+                  <span className={`text-xs font-medium ${p.voided ? "line-through text-muted-foreground" : ""}`}>
+                    {p.paymentMethod} {p.voided ? "(VOIDED)" : ""}
+                  </span>
+                ),
+              },
+              {
+                key: "ref",
+                header: "Reference / RTV",
+                cell: (p) => (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {p.sourceRtvReference || p.reference || "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "date",
+                header: "Paid At",
+                cell: (p) => <span className="text-xs text-muted-foreground">{p.paidAt.slice(0, 10)}</span>,
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                align: "right",
+                cell: (p) => (
+                  <span className={`font-mono text-xs font-semibold ${p.voided ? "line-through text-muted-foreground" : ""}`}>
+                    {Number(p.amount).toFixed(2)} {p.currency}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "",
+                align: "right",
+                cell: (p) =>
+                  hasPermission("ORDER:UPDATE") && !p.voided ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={payBusy}
+                      onClick={async () => {
+                        setPayBusy(true);
+                        try {
+                          await apiFetch(`/api/v1/purchase-orders/${po.id}/payments/${p.id}/void`, {
+                            method: "POST",
+                            body: JSON.stringify({ reason: "Voided by operator" }),
+                          });
+                          toast.success("Supplier payment voided");
+                          await loadAll();
+                        } catch (err) {
+                          toastApiError(err, "Failed to void payment");
+                        } finally {
+                          setPayBusy(false);
+                        }
+                      }}
+                    >
+                      Void
+                    </Button>
+                  ) : null,
+              },
+            ]}
+            renderMobileCard={(p) => (
+              <div className="flex items-center justify-between text-xs">
+                <span>{p.paymentMethod} {p.voided ? "(VOIDED)" : ""}</span>
+                <span className="font-mono font-semibold">{Number(p.amount).toFixed(2)} {p.currency}</span>
+              </div>
+            )}
+          />
+        </Card>
+
+        <FormModal
+          open={showPayModal}
+          onOpenChange={setShowPayModal}
+          title="Record Supplier Payment"
+          busy={payBusy}
+          submitLabel="Record Payment"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPayBusy(true);
+            try {
+              await apiFetch(`/api/v1/purchase-orders/${po.id}/payments`, {
+                method: "POST",
+                body: JSON.stringify({
+                  amount: Number(payAmount),
+                  paymentMethod: payMethod,
+                  reference: payRef.trim() || null,
+                  notes: payNotes.trim() || null,
+                }),
+              });
+              setShowPayModal(false);
+              toast.success("Supplier payment recorded");
+              await loadAll();
+            } catch (err) {
+              toastApiError(err, "Failed to record supplier payment");
+            } finally {
+              setPayBusy(false);
+            }
+          }}
+        >
+          <FormField label="Amount" required>
+            <Input
+              type="number"
+              step="0.01"
+              min="0.01"
+              max={Number(po.balanceDue ?? 0)}
+              value={payAmount}
+              onChange={(e) => setPayAmount(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Payment Method" required>
+            <Select value={payMethod} onValueChange={setPayMethod}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="BANK_TRANSFER">Bank Transfer / Wire</SelectItem>
+                <SelectItem value="CASH">Cash</SelectItem>
+                <SelectItem value="CHECK">Check</SelectItem>
+                <SelectItem value="CARD">Card</SelectItem>
+                <SelectItem value="SUPPLIER_CREDIT_NOTE">Supplier Credit Note (FIFO)</SelectItem>
+                <SelectItem value="OTHER">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label="Reference">
+            <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} />
+          </FormField>
+          <FormField label="Notes">
+            <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} />
+          </FormField>
+        </FormModal>
       </div>
     </FeatureGate>
   );

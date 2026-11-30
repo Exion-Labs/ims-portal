@@ -4,8 +4,20 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
-import { apiFetch, OrderDiscountType, PageResponse, ReturnOrderView, SalesOrderView } from "@ims/api-client";
 import {
+  apiFetch,
+  CustomerFinancialSummaryView,
+  CustomerReceivableAgingRow,
+  OrderDiscountType,
+  PageResponse,
+  PaymentTerms,
+  ReceivablesOverviewResponse,
+  ReturnOrderView,
+  SalesOrderView,
+} from "@ims/api-client";
+import {
+  Alert,
+  AlertDescription,
   AsyncCombobox,
   Button,
   DataTable,
@@ -19,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
   StatGrid,
+  StatusBadge,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -35,6 +48,7 @@ import {
 } from "@/lib/async-pickers";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
+import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ListToolbar } from "@/components/list-toolbar";
 import {
   isValidOrderDiscountPercent,
@@ -43,26 +57,42 @@ import {
   orderDiscountFieldsSchema,
 } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
-import { Package, Plus, RotateCcw } from "lucide-react";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
+import { CreditCard, FileText, Package, Plus, RotateCcw, Wallet } from "lucide-react";
 
 function SalesOrdersPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { me, hasPermission, hasFeature } = useEntitlements();
 
-  const [activeTab, setActiveTab] = useState<"orders" | "returns">(
-    searchParams.get("tab") === "returns" && hasFeature("RETURNS") ? "returns" : "orders"
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<"orders" | "receivables" | "returns">(
+    initialTab === "returns" && hasFeature("RETURNS")
+      ? "returns"
+      : initialTab === "receivables"
+        ? "receivables"
+        : "orders"
   );
   const [soPage, setSoPage] = useState<PageResponse<SalesOrderView> | null>(null);
   const [rmaPage, setRmaPage] = useState<PageResponse<ReturnOrderView> | null>(null);
+  const [receivables, setReceivables] = useState<ReceivablesOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
+  const [arOverdueOnly, setArOverdueOnly] = useState(false);
+  const [arCreditAlertOnly, setArCreditAlertOnly] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [sorting, setSorting] = useState<SortingState>([]);
+
+  const [showReceivePayment, setShowReceivePayment] = useState(false);
+  const [receiveCustomer, setReceiveCustomer] = useState<{ id: string; name: string; currency: string } | null>(null);
+  const [statementCustomerId, setStatementCustomerId] = useState<string | null>(null);
+  const [selectedCustomerSummary, setSelectedCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
 
@@ -92,9 +122,37 @@ function SalesOrdersPageContent() {
     notes: "",
     discountType: "NONE" as OrderDiscountType,
     discountValue: "",
+    paymentTerms: "DUE_ON_RECEIPT" as PaymentTerms,
+    dueDate: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
+
+  useEffect(() => {
+    if (!showCreate || !form.customerId) {
+      setSelectedCustomerSummary(null);
+      return;
+    }
+    let active = true;
+    apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${form.customerId}`)
+      .then((summary) => {
+        if (!active) return;
+        setSelectedCustomerSummary(summary);
+        if (summary.defaultPaymentTerms) {
+          setForm((prev) => ({
+            ...prev,
+            paymentTerms: summary.defaultPaymentTerms as PaymentTerms,
+            currency: summary.defaultCurrency || prev.currency,
+          }));
+        }
+      })
+      .catch(() => {
+        if (active) setSelectedCustomerSummary(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [showCreate, form.customerId]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -105,6 +163,11 @@ function SalesOrdersPageContent() {
       params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (statusFilter) params.set("status", statusFilter);
+      if (paymentFilter === "OVERDUE") {
+        params.set("overdue", "true");
+      } else if (paymentFilter) {
+        params.set("paymentStatus", paymentFilter);
+      }
       if (sorting.length > 0) {
         params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
       }
@@ -114,6 +177,15 @@ function SalesOrdersPageContent() {
           `/api/v1/return-orders?${params.toString()}`
         );
         setRmaPage(returns);
+      } else if (activeTab === "receivables") {
+        const arParams = new URLSearchParams();
+        if (searchQuery.trim()) arParams.set("q", searchQuery.trim());
+        if (arOverdueOnly) arParams.set("overdueOnly", "true");
+        if (arCreditAlertOnly) arParams.set("creditAlertOnly", "true");
+        const ar = await apiFetch<ReceivablesOverviewResponse>(
+          `/api/v1/sales-orders/receivables-aging?${arParams.toString()}`
+        );
+        setReceivables(ar);
       } else {
         const orders = await apiFetch<PageResponse<SalesOrderView>>(
           `/api/v1/sales-orders?${params.toString()}`
@@ -125,7 +197,7 @@ function SalesOrdersPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter, hasFeature]);
+  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter, arOverdueOnly, arCreditAlertOnly, hasFeature]);
 
   useEffect(() => {
     loadData();
@@ -144,6 +216,8 @@ function SalesOrdersPageContent() {
         .refine((v) => v === "" || v >= today, "Target ship date cannot be in the past")
         .transform((v) => v || null),
       notes: z.string().trim().max(2000).transform((v) => v || null),
+      paymentTerms: z.enum(["DUE_ON_RECEIPT", "NET_15", "NET_30", "NET_60", "CUSTOM"]),
+      dueDate: z.string().transform((v) => v || null),
       ...orderDiscountFieldsSchema,
     }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
     const parsed = validateWithZod(schema, form);
@@ -243,13 +317,29 @@ function SalesOrdersPageContent() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
+        accessorKey: "paymentStatus",
+        header: "Payment",
+        cell: ({ row }) => (
+          <PaymentStatusBadge
+            paymentStatus={row.original.paymentStatus}
+            overdue={row.original.overdue}
+            daysOverdue={row.original.daysOverdue}
+          />
+        ),
+      },
+      {
         accessorKey: "totalAmount",
-        header: () => <div className="text-right">Order Total</div>,
+        header: () => <div className="text-right">Order Total / Due</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs">
             <div className="font-semibold">
               {Number(row.original.totalAmount ?? 0).toLocaleString()} {row.original.currency}
             </div>
+            {Number(row.original.balanceDue ?? 0) > 0 && row.original.status !== "CANCELLED" && (
+              <div className="text-[11px] text-amber-600">
+                Due: {Number(row.original.balanceDue).toLocaleString()} {row.original.currency}
+              </div>
+            )}
             {row.original.totalDiscountAmount > 0 && (
               <div className="text-[11px] text-[var(--status-success-fg)]">
                 Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
@@ -259,12 +349,127 @@ function SalesOrdersPageContent() {
         ),
       },
       {
-        accessorKey: "targetDate",
-        header: "Target Date",
-        cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.targetDate ?? "—"}</span>,
+        accessorKey: "dueDate",
+        header: "Due Date",
+        cell: ({ row }) => (
+          <div className="text-xs">
+            <div className={row.original.overdue ? "text-red-600 font-medium" : "text-muted-foreground"}>
+              {row.original.dueDate ?? "—"}
+            </div>
+            <div className="text-[10px] text-muted-foreground">{row.original.paymentTerms}</div>
+          </div>
+        ),
       },
     ],
     []
+  );
+
+  const arColumns = useMemo<ColumnDef<CustomerReceivableAgingRow, unknown>[]>(
+    () => [
+      {
+        accessorKey: "customerName",
+        header: "Customer",
+        cell: ({ row }) => (
+          <div>
+            <Link href={`/companies/${row.original.customerId}`} className="font-medium text-primary hover:underline">
+              {row.original.customerName}
+            </Link>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              {row.original.creditHold && <StatusBadge label="CREDIT HOLD" tone="danger" showDot={false} />}
+              {row.original.creditLimitExceeded && <StatusBadge label="OVER LIMIT" tone="warning" showDot={false} />}
+            </div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "openReceivableInBase",
+        header: () => <div className="text-right">Open AR</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono font-semibold text-xs">
+            {receivables?.tenantBaseCurrency} {Number(row.original.openReceivableInBase).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "currentInBase",
+        header: () => <div className="text-right">Current</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs text-muted-foreground">
+            {Number(row.original.currentInBase).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "days1To30InBase",
+        header: () => <div className="text-right">1–30d</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs text-amber-600">
+            {Number(row.original.days1To30InBase).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "days31To60InBase",
+        header: () => <div className="text-right">31–60d</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs text-orange-600">
+            {Number(row.original.days31To60InBase).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "days61PlusInBase",
+        header: () => <div className="text-right">60+d</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs text-red-600 font-semibold">
+            {Number(row.original.days61PlusInBase).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "availableCreditInBase",
+        header: () => <div className="text-right">Avail. Credit</div>,
+        cell: ({ row }) => (
+          <div className="text-right font-mono text-xs text-emerald-600">
+            {Number(row.original.availableCreditInBase).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </div>
+        ),
+      },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-1.5">
+            {hasPermission("ORDER:UPDATE") && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setReceiveCustomer({
+                    id: row.original.customerId,
+                    name: row.original.customerName,
+                    currency: row.original.defaultCurrency,
+                  });
+                  setShowReceivePayment(true);
+                }}
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Receive
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setStatementCustomerId(row.original.customerId)}
+            >
+              <FileText className="h-3.5 w-3.5" /> Statement
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [receivables?.tenantBaseCurrency, hasPermission]
   );
 
   const rmaColumns = useMemo<ColumnDef<ReturnOrderView, unknown>[]>(
@@ -336,37 +541,70 @@ function SalesOrdersPageContent() {
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
       <div className="space-y-6">
-        {hasFeature("RETURNS") && (
-          <Tabs
-            value={activeTab}
-            onValueChange={(v) => {
-              setActiveTab(v as "orders" | "returns");
-              setPageIndex(0);
-              setStatusFilter("");
-              setSorting([]);
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="orders">
-                <Package className="h-3.5 w-3.5" />
-                <span>Sales Orders ({soPage?.totalElements ?? items.length})</span>
-              </TabsTrigger>
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => {
+            setActiveTab(v as "orders" | "receivables" | "returns");
+            setPageIndex(0);
+            setStatusFilter("");
+            setPaymentFilter("");
+            setSorting([]);
+          }}
+        >
+          <TabsList>
+            <TabsTrigger value="orders">
+              <Package className="h-3.5 w-3.5" />
+              <span>Sales Orders ({soPage?.totalElements ?? items.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="receivables">
+              <Wallet className="h-3.5 w-3.5" />
+              <span>Receivables (AR)</span>
+            </TabsTrigger>
+            {hasFeature("RETURNS") && (
               <TabsTrigger value="returns">
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Returns / RMA ({rmaPage?.totalElements ?? rmaItems.length})</span>
               </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
+            )}
+          </TabsList>
+        </Tabs>
 
-        <StatGrid
-          columns={3}
-          items={[
-            { label: "Total Sales Orders", value: soPage?.totalElements ?? 0 },
-            { label: "Pending (Page)", value: items.filter((s) => s.status === "PENDING").length },
-            { label: "Shipped (Page)", value: items.filter((s) => s.status === "SHIPPED").length },
-          ]}
-        />
+        {activeTab === "receivables" ? (
+          <StatGrid
+            columns={4}
+            items={[
+              {
+                label: "Total Open AR",
+                value: `${receivables?.tenantBaseCurrency ?? "USD"} ${Number(receivables?.totalOpenReceivableInBase ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                mono: true,
+              },
+              {
+                label: "Current",
+                value: `${Number(receivables?.totalCurrentInBase ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                mono: true,
+              },
+              {
+                label: "1–30 Days Overdue",
+                value: `${Number(receivables?.totalDays1To30InBase ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                mono: true,
+              },
+              {
+                label: "31+ Days Overdue",
+                value: `${(Number(receivables?.totalDays31To60InBase ?? 0) + Number(receivables?.totalDays61PlusInBase ?? 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                mono: true,
+              },
+            ]}
+          />
+        ) : (
+          <StatGrid
+            columns={3}
+            items={[
+              { label: "Total Sales Orders", value: soPage?.totalElements ?? 0 },
+              { label: "Pending (Page)", value: items.filter((s) => s.status === "PENDING").length },
+              { label: "Shipped (Page)", value: items.filter((s) => s.status === "SHIPPED").length },
+            ]}
+          />
+        )}
 
         <ListToolbar
           searchQuery={searchQuery}
@@ -374,40 +612,105 @@ function SalesOrdersPageContent() {
             setSearchQuery(val);
             setPageIndex(0);
           }}
-          searchPlaceholder="Search SO reference or customer PO..."
+          searchPlaceholder={
+            activeTab === "receivables"
+              ? "Search customer name or code..."
+              : "Search SO reference or customer PO..."
+          }
           hideActionsOnMobile
           filters={
-            <Select
-              value={statusFilter || "__all__"}
-              onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-[160px]">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">All Statuses</SelectItem>
-                <SelectItem value="PENDING">PENDING</SelectItem>
-                <SelectItem value="IN_PROGRESS">IN_PROGRESS</SelectItem>
-                <SelectItem value="SHIPPED">SHIPPED</SelectItem>
-                <SelectItem value="CANCELLED">CANCELLED</SelectItem>
-              </SelectContent>
-            </Select>
+            activeTab === "receivables" ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={arOverdueOnly}
+                    onChange={(e) => setArOverdueOnly(e.target.checked)}
+                  />
+                  <span>Overdue Only</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={arCreditAlertOnly}
+                    onChange={(e) => setArCreditAlertOnly(e.target.checked)}
+                  />
+                  <span>Credit Hold / Over Limit</span>
+                </label>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <Select
+                  value={statusFilter || "__all__"}
+                  onValueChange={(val) => {
+                    setStatusFilter(val === "__all__" ? "" : val);
+                    setPageIndex(0);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[150px]">
+                    <SelectValue placeholder="All Statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Statuses</SelectItem>
+                    <SelectItem value="PENDING">PENDING</SelectItem>
+                    <SelectItem value="IN_PROGRESS">IN_PROGRESS</SelectItem>
+                    <SelectItem value="SHIPPED">SHIPPED</SelectItem>
+                    <SelectItem value="CANCELLED">CANCELLED</SelectItem>
+                  </SelectContent>
+                </Select>
+                {activeTab === "orders" && (
+                  <Select
+                    value={paymentFilter || "__all__"}
+                    onValueChange={(val) => {
+                      setPaymentFilter(val === "__all__" ? "" : val);
+                      setPageIndex(0);
+                    }}
+                  >
+                    <SelectTrigger className="w-full sm:w-[160px]">
+                      <SelectValue placeholder="All Payments" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All Payments</SelectItem>
+                      <SelectItem value="UNPAID">Unpaid</SelectItem>
+                      <SelectItem value="PARTIALLY_PAID">Partially Paid</SelectItem>
+                      <SelectItem value="PAID">Paid</SelectItem>
+                      <SelectItem value="OVERDUE">Overdue Only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            )
           }
           primaryAction={
-            hasPermission("ORDER:CREATE")
-              ? {
-                  label: activeTab === "returns" ? "New Return (RMA)" : "New Sales Order",
-                  onClick: () => (activeTab === "returns" ? setShowCreateRma(true) : setShowCreate(true)),
-                }
-              : undefined
+            activeTab === "receivables"
+              ? hasPermission("ORDER:UPDATE")
+                ? {
+                    label: "Receive Customer Payment",
+                    onClick: () => {
+                      setReceiveCustomer(null);
+                      setShowReceivePayment(true);
+                    },
+                  }
+                : undefined
+              : hasPermission("ORDER:CREATE")
+                ? {
+                    label: activeTab === "returns" ? "New Return (RMA)" : "New Sales Order",
+                    onClick: () => (activeTab === "returns" ? setShowCreateRma(true) : setShowCreate(true)),
+                  }
+                : undefined
           }
         />
 
         {error ? (
           <ErrorState message={error} onRetry={loadData} />
+        ) : activeTab === "receivables" ? (
+          <DataTable
+            columns={arColumns}
+            data={receivables?.rows ?? []}
+            isLoading={loading}
+            emptyTitle="No open receivables or customer credits"
+            emptyDescription="Credit balances and unapplied customer receipts will appear here."
+          />
         ) : activeTab === "returns" ? (
           <DataTable
             columns={rmaColumns}
@@ -512,7 +815,7 @@ function SalesOrdersPageContent() {
           title="Create Sales Order"
           error={formError}
           busy={creatingOrder}
-          submitDisabled={!form.customerId}
+          submitDisabled={!form.customerId || Boolean(selectedCustomerSummary?.creditHold)}
           submitLabel={creatingOrder ? "Creating…" : "Create Order"}
           onSubmit={handleCreate}
         >
@@ -527,6 +830,53 @@ function SalesOrdersPageContent() {
               searchPlaceholder="Search customers…"
             />
           </FormField>
+          {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.creditLimitExceeded || selectedCustomerSummary.overdueOrderCount > 0) && (
+            <Alert variant={selectedCustomerSummary.creditHold ? "destructive" : "default"}>
+              <AlertDescription className="text-xs">
+                {selectedCustomerSummary.creditHold ? (
+                  <>
+                    <strong>Credit Hold Active:</strong> New orders are blocked for this customer.
+                    {selectedCustomerSummary.creditHoldReason ? ` (${selectedCustomerSummary.creditHoldReason})` : ""}
+                  </>
+                ) : (
+                  <>
+                    <strong>Credit Warning:</strong> Open AR is {selectedCustomerSummary.defaultCurrency}{" "}
+                    {Number(selectedCustomerSummary.openReceivableInCustomerCurrency).toFixed(2)}
+                    {selectedCustomerSummary.creditLimit != null &&
+                      ` (Credit Limit: ${selectedCustomerSummary.defaultCurrency} ${Number(selectedCustomerSummary.creditLimit).toFixed(2)})`}
+                    {selectedCustomerSummary.overdueOrderCount > 0 &&
+                      ` · ${selectedCustomerSummary.overdueOrderCount} overdue invoice(s)`}
+                  </>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Payment Terms">
+              <Select
+                value={form.paymentTerms}
+                onValueChange={(val) => setForm({ ...form, paymentTerms: val as PaymentTerms })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
+                  <SelectItem value="NET_15">Net 15</SelectItem>
+                  <SelectItem value="NET_30">Net 30</SelectItem>
+                  <SelectItem value="NET_60">Net 60</SelectItem>
+                  <SelectItem value="CUSTOM">Custom Due Date</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label="Due Date">
+              <Input
+                type="date"
+                value={form.dueDate}
+                onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+              />
+            </FormField>
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Customer PO Ref">
               <Input
@@ -637,6 +987,26 @@ function SalesOrdersPageContent() {
             />
           </FormField>
         </FormModal>
+
+        <ReceiveCustomerPaymentDialog
+          open={showReceivePayment}
+          onOpenChange={setShowReceivePayment}
+          defaultCustomerId={receiveCustomer?.id}
+          defaultCustomerName={receiveCustomer?.name}
+          defaultCurrency={receiveCustomer?.currency}
+          onSuccess={() => loadData()}
+        />
+
+        {statementCustomerId && (
+          <CustomerStatementDialog
+            open={Boolean(statementCustomerId)}
+            onOpenChange={(open) => {
+              if (!open) setStatementCustomerId(null);
+            }}
+            customerId={statementCustomerId}
+            sellerName={me?.tenantName ?? "IMS Store"}
+          />
+        )}
       </div>
     </FeatureGate>
   );

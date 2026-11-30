@@ -56,6 +56,7 @@ import {
   orderDiscountFieldsSchema,
 } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { MoreVertical, Package, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
 function PurchaseOrdersPageContent() {
@@ -73,6 +74,7 @@ function PurchaseOrdersPageContent() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -115,6 +117,11 @@ function PurchaseOrdersPageContent() {
       params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (statusFilter) params.set("status", statusFilter);
+      if (paymentFilter === "OVERDUE") {
+        params.set("overdue", "true");
+      } else if (paymentFilter) {
+        params.set("paymentStatus", paymentFilter);
+      }
       if (sorting.length > 0) {
         params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
       }
@@ -135,7 +142,7 @@ function PurchaseOrdersPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter]);
 
   useEffect(() => {
     loadData();
@@ -235,6 +242,17 @@ function PurchaseOrdersPageContent() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
+        accessorKey: "paymentStatus",
+        header: "Payment",
+        cell: ({ row }) => (
+          <PaymentStatusBadge
+            paymentStatus={row.original.paymentStatus}
+            overdue={row.original.overdue}
+            daysOverdue={row.original.daysOverdue}
+          />
+        ),
+      },
+      {
         id: "lines",
         header: "Lines",
         cell: ({ row }) => (
@@ -251,6 +269,11 @@ function PurchaseOrdersPageContent() {
             <div className="font-semibold text-[var(--text-primary)]">
               {Number(row.original.totalAmount).toLocaleString()} {row.original.currency}
             </div>
+            {Number(row.original.balanceDue ?? 0) > 0 && row.original.status !== "CANCELLED" && (
+              <div className="text-[11px] text-amber-600">
+                Due: {Number(row.original.balanceDue).toLocaleString()} {row.original.currency}
+              </div>
+            )}
             {row.original.totalDiscountAmount > 0 && (
               <div className="text-[11px] text-[var(--status-success-fg)]">
                 Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
@@ -418,26 +441,48 @@ function PurchaseOrdersPageContent() {
             </DropdownMenu>
           }
           filters={
-            <Select
-              value={statusFilter || "__all__"}
-              onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-[160px]">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">All Statuses</SelectItem>
-                <SelectItem value="PENDING">PENDING</SelectItem>
-                <SelectItem value="PLACED">PLACED</SelectItem>
-                <SelectItem value="IN_PROGRESS">IN_PROGRESS</SelectItem>
-                <SelectItem value="COMPLETE">COMPLETE</SelectItem>
-                <SelectItem value="ON_HOLD">ON_HOLD</SelectItem>
-                <SelectItem value="CANCELLED">CANCELLED</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap gap-2">
+              <Select
+                value={statusFilter || "__all__"}
+                onValueChange={(val) => {
+                  setStatusFilter(val === "__all__" ? "" : val);
+                  setPageIndex(0);
+                }}
+              >
+                <SelectTrigger className="w-full sm:w-[150px]">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All Statuses</SelectItem>
+                  <SelectItem value="PENDING">PENDING</SelectItem>
+                  <SelectItem value="PLACED">PLACED</SelectItem>
+                  <SelectItem value="IN_PROGRESS">IN_PROGRESS</SelectItem>
+                  <SelectItem value="COMPLETE">COMPLETE</SelectItem>
+                  <SelectItem value="ON_HOLD">ON_HOLD</SelectItem>
+                  <SelectItem value="CANCELLED">CANCELLED</SelectItem>
+                </SelectContent>
+              </Select>
+              {activeTab === "orders" && (
+                <Select
+                  value={paymentFilter || "__all__"}
+                  onValueChange={(val) => {
+                    setPaymentFilter(val === "__all__" ? "" : val);
+                    setPageIndex(0);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[160px]">
+                    <SelectValue placeholder="All Payments" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Payments</SelectItem>
+                    <SelectItem value="UNPAID">Unpaid</SelectItem>
+                    <SelectItem value="PARTIALLY_PAID">Partially Paid</SelectItem>
+                    <SelectItem value="PAID">Paid</SelectItem>
+                    <SelectItem value="OVERDUE">Overdue Only</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
           }
           primaryAction={
             hasPermission("ORDER:CREATE")
