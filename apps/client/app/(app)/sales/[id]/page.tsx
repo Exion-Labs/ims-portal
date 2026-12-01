@@ -213,7 +213,7 @@ export default function SalesOrderDetailPage() {
                       disabled={busy || so.lines.length === 0}
                       title={so.lines.length === 0 ? "Add at least one line item before issuing" : undefined}
                       onClick={() =>
-                        runAction(
+                        void runAction(
                           () => apiFetch(`/api/v1/sales-orders/${soId}/issue`, { method: "POST" }),
                           `Sales order ${so.reference} issued`
                         )
@@ -305,7 +305,7 @@ export default function SalesOrderDetailPage() {
                     Number(so.balanceDue ?? 0),
                     Number(customerSummary.totalAvailableCreditInCustomerCurrency ?? 0)
                   );
-                  runAction(
+                  void runAction(
                     () =>
                       apiFetch(`/api/v1/sales-orders/${soId}/payments`, {
                         method: "POST",
@@ -799,7 +799,7 @@ export default function SalesOrderDetailPage() {
                       variant="ghost"
                       disabled={busy}
                       onClick={() =>
-                        runAction(
+                        void runAction(
                           () =>
                             apiFetch(`/api/v1/sales-orders/${soId}/payments/${p.id}/void`, {
                               method: "POST",
@@ -839,7 +839,7 @@ export default function SalesOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!editLine) return;
-            runAction(async () => {
+            void runAction(async () => {
               await apiFetch(`/api/v1/sales-orders/${soId}/lines/${editLine.id}`, {
                 method: "PUT",
                 body: JSON.stringify({
@@ -913,7 +913,7 @@ export default function SalesOrderDetailPage() {
             const target = deleteLineTarget;
             setDeleteLineTarget(null);
             if (target) {
-              runAction(
+              void runAction(
                 () =>
                   apiFetch(`/api/v1/sales-orders/${soId}/lines/${target.id}`, {
                     method: "DELETE",
@@ -957,7 +957,7 @@ export default function SalesOrderDetailPage() {
                           disabled={busy}
                           className="border-destructive/40 text-destructive hover:bg-destructive/10"
                           onClick={() =>
-                            runAction(async () => {
+                            void runAction(async () => {
                               await apiFetch(`/api/v1/sales-orders/${soId}/allocations/${alloc.id}`, {
                                 method: "DELETE",
                               });
@@ -989,7 +989,7 @@ export default function SalesOrderDetailPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                runAction(async () => {
+                void runAction(async () => {
                   await apiFetch(`/api/v1/sales-orders/${soId}/shipments`, {
                     method: "POST",
                     body: JSON.stringify({
@@ -1052,7 +1052,7 @@ export default function SalesOrderDetailPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  runAction(async () => {
+                  void runAction(async () => {
                     await apiFetch(
                       `/api/v1/sales-orders/${soId}/shipments/${completeShipmentTarget.id}/complete`,
                       {
@@ -1122,7 +1122,7 @@ export default function SalesOrderDetailPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                runAction(async () => {
+                void runAction(async () => {
                   await apiFetch(`/api/v1/sales-orders/${soId}/lines`, {
                     method: "POST",
                     body: JSON.stringify({
@@ -1264,7 +1264,7 @@ export default function SalesOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!allocLine || !allocStockId) return;
-            runAction(async () => {
+            void runAction(async () => {
               let targetShipmentId = allocShipmentId;
               if (!targetShipmentId) {
                 const createdShipment = await apiFetch<{ id: string }>(
@@ -1300,7 +1300,7 @@ export default function SalesOrderDetailPage() {
           confirmLabel="Cancel Order"
           onConfirm={() => {
             setConfirmCancelOpen(false);
-            runAction(
+            void runAction(
               () => apiFetch(`/api/v1/sales-orders/${soId}/cancel`, { method: "POST" }),
               `Sales order ${so.reference} cancelled`,
               "info"
@@ -1361,7 +1361,7 @@ export default function SalesOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             setShowRecordPayment(false);
-            runAction(
+            void runAction(
               () =>
                 apiFetch(`/api/v1/sales-orders/${soId}/payments`, {
                   method: "POST",
@@ -1421,7 +1421,7 @@ export default function SalesOrderDetailPage() {
           onSubmit={(e) => {
             e.preventDefault();
             setShowTermsModal(false);
-            runAction(
+            void runAction(
               () =>
                 apiFetch(`/api/v1/sales-orders/${soId}/payment-terms`, {
                   method: "PATCH",

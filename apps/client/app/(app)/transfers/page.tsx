@@ -780,7 +780,7 @@ export default function TransfersAndReturnsPage() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!receivingRma) return;
-          runAction(async () => {
+          void runAction(async () => {
             await apiFetch(`/api/v1/return-orders/${receivingRma.rmaId}/lines/${receivingRma.lineId}/receive`, {
               method: "POST",
               body: JSON.stringify({

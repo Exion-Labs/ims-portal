@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1e83167f16ec85c1926615f4039863c8be # v4.4.0
 
       - name: Set up Node.js 20
         uses: actions/setup-node@v4

@@ -587,7 +587,7 @@ export default function BuildOrderDetailPage() {
           confirmLabel="Cancel Build"
           onConfirm={() => {
             setConfirmCancelOpen(false);
-            runAction(
+            void runAction(
               () => apiFetch(`/api/v1/builds/${buildId}/cancel`, { method: "POST" }),
               `Build ${build.reference} cancelled`,
               "info"

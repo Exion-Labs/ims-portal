@@ -25,7 +25,7 @@ export function optionalTrimmed(max = 500) {
     .transform((v) => (v === "" ? null : v));
 }
 
-const STRICT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const STRICT_EMAIL_RE = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]{2,}$/;
 
 export const strictEmailSchema = z
   .string()

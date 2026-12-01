@@ -1053,7 +1053,7 @@ export default function PurchaseOrderDetailPage() {
           confirmLabel="Cancel Order"
           onConfirm={() => {
             setConfirmCancelOpen(false);
-            handleTransition("cancel");
+            void handleTransition("cancel");
           }}
         />
 
@@ -1074,7 +1074,7 @@ export default function PurchaseOrderDetailPage() {
           confirmLabel="Remove Line"
           onConfirm={() => {
             if (removeLineTarget) {
-              handleRemoveLine(removeLineTarget.id);
+              void handleRemoveLine(removeLineTarget.id);
               setRemoveLineTarget(null);
             }
           }}

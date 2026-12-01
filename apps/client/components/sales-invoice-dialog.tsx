@@ -43,12 +43,14 @@ export function SalesInvoiceDialog({
       apiFetch<CompanyView>(`/api/v1/companies/${order.customerId}`).catch(() => null),
       apiFetch<AddressView[]>(`/api/v1/companies/${order.customerId}/addresses`).catch(() => []),
       apiFetch<ContactView[]>(`/api/v1/companies/${order.customerId}/contacts`).catch(() => []),
-    ]).then(([c, addrs, cts]) => {
-      if (!active) return;
-      setCustomer(c);
-      setAddresses(addrs);
-      setContacts(cts);
-    });
+    ])
+      .then(([c, addrs, cts]) => {
+        if (!active) return;
+        setCustomer(c);
+        setAddresses(addrs);
+        setContacts(cts);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
