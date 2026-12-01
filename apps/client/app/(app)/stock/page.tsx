@@ -1925,7 +1925,7 @@ function StockAndLocationsPageContent() {
         confirmLabel="Delete"
         onConfirm={() => {
           if (deleteLocationTarget) {
-            handleDeleteLocation(deleteLocationTarget);
+            void handleDeleteLocation(deleteLocationTarget);
             setDeleteLocationTarget(null);
           }
         }}
@@ -1949,7 +1949,7 @@ function StockAndLocationsPageContent() {
         variant="default"
         onConfirm={() => {
           setConfirmMergeOpen(false);
-          handleMergeSelected();
+          void handleMergeSelected();
         }}
       />
     </div>

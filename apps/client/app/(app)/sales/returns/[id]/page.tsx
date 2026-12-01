@@ -99,7 +99,9 @@ export default function ReturnOrderDetailPage() {
 
   // Settlement Modal
   const [showSettlementModal, setShowSettlementModal] = useState(false);
-  const [settlementType, setSettlementType] = useState<"CUSTOMER_REFUND" | "STORE_CREDIT" | "CUSTOMER_PAYMENT">("CUSTOMER_REFUND");
+  const [settlementType, setSettlementType] = useState<
+    "CUSTOMER_REFUND" | "STORE_CREDIT" | "CUSTOMER_PAYMENT" | "INVOICE_BALANCE_OFFSET"
+  >("CUSTOMER_REFUND");
   const [settlementAmount, setSettlementAmount] = useState("");
   const [settlementMethod, setSettlementMethod] = useState("CASH");
   const [settlementRef, setSettlementRef] = useState("");
@@ -298,6 +300,62 @@ export default function ReturnOrderDetailPage() {
             </span>
           </div>
 
+          {isRefundDue &&
+            rma.salesOrderId &&
+            rma.originalSoBalanceDue != null &&
+            Number(rma.originalSoBalanceDue) > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50/80 p-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div>
+                  <strong>Unpaid Original Invoice ({rma.salesOrderReference}):</strong>{" "}
+                  Balance due is{" "}
+                  <span className="font-mono font-semibold">
+                    {Number(rma.originalSoBalanceDue).toFixed(2)} {rma.currency}
+                  </span>
+                  . Max eligible cash/store credit payout:{" "}
+                  <span className="font-mono font-semibold">
+                    {Number(rma.maxRefundOrCreditAmount ?? 0).toFixed(2)} {rma.currency}
+                  </span>
+                  .
+                </div>
+                {canUpdate && Number(rma.maxInvoiceOffsetAmount ?? 0) > 0 && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        () =>
+                          apiFetch(`/api/v1/return-orders/${rmaId}/settlements`, {
+                            method: "POST",
+                            body: JSON.stringify({
+                              settlementType: "INVOICE_BALANCE_OFFSET",
+                              amount: Number(rma.maxInvoiceOffsetAmount),
+                              paymentMethod: "INVOICE_OFFSET",
+                            }),
+                          }),
+                        "Unpaid invoice balance offset"
+                      )
+                    }
+                  >
+                    Offset Unpaid Invoice ({Number(rma.maxInvoiceOffsetAmount).toFixed(2)} {rma.currency})
+                  </Button>
+                )}
+              </div>
+            )}
+
+          {isRefundDue &&
+            !rma.salesOrderId &&
+            rma.customerOpenReceivableInBase != null &&
+            Number(rma.customerOpenReceivableInBase) > 0 && (
+              <div className="rounded-lg border border-blue-200 bg-blue-50/80 p-3 text-xs text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+                <strong>Customer Credit Account Notice:</strong> This customer has{" "}
+                <span className="font-mono font-semibold">
+                  {rma.tenantBaseCurrency} {Number(rma.customerOpenReceivableInBase).toFixed(2)}
+                </span>{" "}
+                in open receivables. Consider issuing <strong>Store Credit</strong> instead of a cash refund so it can be applied to open invoices.
+              </div>
+            )}
+
           {rma.settlements.length > 0 && (
             <ResponsiveSubTable
               data={rma.settlements}
@@ -307,7 +365,11 @@ export default function ReturnOrderDetailPage() {
                 {
                   key: "type",
                   header: "Type",
-                  cell: (s) => <span className="font-medium text-xs">{s.settlementType}</span>,
+                  cell: (s) => (
+                    <span className={`font-medium text-xs ${s.voided ? "line-through text-muted-foreground" : ""}`}>
+                      {s.settlementType} {s.voided ? "(VOIDED)" : ""}
+                    </span>
+                  ),
                 },
                 {
                   key: "method",
@@ -329,10 +391,36 @@ export default function ReturnOrderDetailPage() {
                   header: "Amount",
                   align: "right",
                   cell: (s) => (
-                    <span className="font-mono font-semibold text-xs">
+                    <span className={`font-mono font-semibold text-xs ${s.voided ? "line-through text-muted-foreground" : ""}`}>
                       {Number(s.amount).toFixed(2)} {s.currency}
                     </span>
                   ),
+                },
+                {
+                  key: "actions",
+                  header: "",
+                  align: "right",
+                  cell: (s) =>
+                    canUpdate && !s.voided && rma.status !== "CANCELLED" ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              apiFetch(`/api/v1/return-orders/${rmaId}/settlements/${s.id}/void`, {
+                                method: "POST",
+                                body: JSON.stringify({ reason: "Voided by operator" }),
+                              }),
+                            "Settlement voided"
+                          )
+                        }
+                      >
+                        Void
+                      </Button>
+                    ) : null,
                 },
               ]}
               renderMobileCard={(s) => (
@@ -848,15 +936,26 @@ export default function ReturnOrderDetailPage() {
               <Select
                 value={settlementType}
                 onValueChange={(v) => {
-                  const next = v as "CUSTOMER_REFUND" | "STORE_CREDIT";
+                  const next = v as "CUSTOMER_REFUND" | "STORE_CREDIT" | "INVOICE_BALANCE_OFFSET";
                   setSettlementType(next);
                   if (next === "STORE_CREDIT") setSettlementMethod("STORE_CREDIT");
+                  if (next === "INVOICE_BALANCE_OFFSET") {
+                    setSettlementMethod("INVOICE_OFFSET");
+                    if (rma.maxInvoiceOffsetAmount > 0) {
+                      setSettlementAmount(Number(rma.maxInvoiceOffsetAmount).toFixed(2));
+                    }
+                  }
                 }}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  {rma.salesOrderId && Number(rma.maxInvoiceOffsetAmount ?? 0) > 0 && (
+                    <SelectItem value="INVOICE_BALANCE_OFFSET">
+                      Offset Unpaid Invoice ({rma.salesOrderReference})
+                    </SelectItem>
+                  )}
                   <SelectItem value="CUSTOMER_REFUND">Cash / Bank Refund to Customer</SelectItem>
                   <SelectItem value="STORE_CREDIT">Issue Store Credit</SelectItem>
                 </SelectContent>
