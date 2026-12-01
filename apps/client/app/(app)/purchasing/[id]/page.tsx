@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -129,25 +129,41 @@ export default function PurchaseOrderDetailPage() {
     [po?.supplierId]
   );
 
+  const loadSeqRef = useRef(0);
+
   const loadAll = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
+    setSupplierSummary(null);
     try {
       const [order, locs] = await Promise.all([
         apiFetch<PurchaseOrderView>(`/api/v1/purchase-orders/${poId}`),
         apiFetch<LocationView[]>("/api/v1/stock-locations"),
       ]);
+      if (seq !== loadSeqRef.current) return;
       setPo(order);
       setLocations(locs);
       if (order.supplierId) {
         apiFetch<SupplierFinancialSummaryView>(`/api/v1/purchase-orders/supplier-summary/${order.supplierId}`)
-          .then(setSupplierSummary)
-          .catch(() => setSupplierSummary(null));
+          .then((summary) => {
+            if (seq === loadSeqRef.current) {
+              setSupplierSummary(summary);
+            }
+          })
+          .catch(() => {
+            if (seq === loadSeqRef.current) {
+              setSupplierSummary(null);
+            }
+          });
       }
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load purchase order");
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [poId]);
 
@@ -1179,9 +1195,19 @@ export default function PurchaseOrderDetailPage() {
               },
             ]}
             renderMobileCard={(p) => (
-              <div className="flex items-center justify-between text-xs">
-                <span>{p.paymentMethod} {p.voided ? "(VOIDED)" : ""}</span>
-                <span className="font-mono font-semibold">{Number(p.amount).toFixed(2)} {p.currency}</span>
+              <div className="space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`font-medium ${p.voided ? "line-through text-muted-foreground" : ""}`}>
+                    {p.paymentMethod} {p.voided ? "(VOIDED)" : ""}
+                  </span>
+                  <span className={`font-mono font-semibold ${p.voided ? "line-through text-muted-foreground" : ""}`}>
+                    {Number(p.amount).toFixed(2)} {p.currency}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <span className="font-mono truncate">{p.sourceRtvReference || p.reference || "—"}</span>
+                  <span className="shrink-0">{p.paidAt.slice(0, 10)}</span>
+                </div>
               </div>
             )}
           />
