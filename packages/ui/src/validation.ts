@@ -139,9 +139,10 @@ function countDecimals(numStr: string): number {
   return idx === -1 ? 0 : numStr.length - idx - 1;
 }
 
-export function positiveQtySchema(
-  label = "Quantity",
-  opts?: { max?: number; integer?: boolean; maxDecimals?: number }
+function requiredDecimalSchema(
+  label: string,
+  opts: { max?: number; integer?: boolean; maxDecimals?: number } | undefined,
+  allowZero: boolean
 ) {
   const maxDecimals = opts?.maxDecimals ?? 4;
   return z
@@ -153,8 +154,12 @@ export function positiveQtySchema(
         return;
       }
       const num = Number(raw);
-      if (!Number.isFinite(num) || num <= 0) {
-        ctx.addIssue({ code: "custom", message: `${label} must be greater than 0` });
+      const invalidMin = allowZero ? num < 0 : num <= 0;
+      if (!Number.isFinite(num) || invalidMin) {
+        ctx.addIssue({
+          code: "custom",
+          message: allowZero ? `${label} must be 0 or greater` : `${label} must be greater than 0`,
+        });
         return;
       }
       if (num > 999_999_999_999) {
@@ -182,47 +187,18 @@ export function positiveQtySchema(
     .transform((raw) => Number(raw));
 }
 
+export function positiveQtySchema(
+  label = "Quantity",
+  opts?: { max?: number; integer?: boolean; maxDecimals?: number }
+) {
+  return requiredDecimalSchema(label, opts, false);
+}
+
 export function nonNegativeDecimalSchema(
   label = "Value",
   opts?: { max?: number; integer?: boolean; maxDecimals?: number }
 ) {
-  const maxDecimals = opts?.maxDecimals ?? 4;
-  return z
-    .union([z.string(), z.number()])
-    .transform((v) => String(v).trim())
-    .superRefine((raw, ctx) => {
-      if (!raw) {
-        ctx.addIssue({ code: "custom", message: `${label} is required` });
-        return;
-      }
-      const num = Number(raw);
-      if (!Number.isFinite(num) || num < 0) {
-        ctx.addIssue({ code: "custom", message: `${label} must be 0 or greater` });
-        return;
-      }
-      if (num > 999_999_999_999) {
-        ctx.addIssue({ code: "custom", message: `${label} is too large` });
-        return;
-      }
-      if (opts?.integer && !Number.isInteger(num)) {
-        ctx.addIssue({ code: "custom", message: `${label} must be a whole number` });
-        return;
-      }
-      if (!raw.includes("e") && !raw.includes("E") && countDecimals(raw) > maxDecimals) {
-        ctx.addIssue({
-          code: "custom",
-          message: `${label} supports at most ${maxDecimals} decimal places`,
-        });
-        return;
-      }
-      if (opts?.max !== undefined && num > opts.max) {
-        ctx.addIssue({
-          code: "custom",
-          message: `${label} cannot exceed ${opts.max}`,
-        });
-      }
-    })
-    .transform((raw) => Number(raw));
+  return requiredDecimalSchema(label, opts, true);
 }
 
 export function optionalNonNegativeDecimalSchema(

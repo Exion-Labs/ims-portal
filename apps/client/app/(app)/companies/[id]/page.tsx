@@ -151,10 +151,15 @@ export default function CompanyDetailPage() {
         Promise.all([
           apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${companyId}`).catch(() => null),
           apiFetch<CustomerPaymentReceiptView[]>(`/api/v1/sales-orders/customer-receipts?customerId=${companyId}`).catch(() => []),
-        ]).then(([cs, rcpts]) => {
-          setCustomerSummary(cs);
-          setCustomerReceipts(rcpts);
-        });
+        ])
+          .then(([cs, rcpts]) => {
+            setCustomerSummary(cs);
+            setCustomerReceipts(rcpts);
+          })
+          .catch(() => {
+            setCustomerSummary(null);
+            setCustomerReceipts([]);
+          });
       } else {
         setCustomerSummary(null);
         setCustomerReceipts([]);

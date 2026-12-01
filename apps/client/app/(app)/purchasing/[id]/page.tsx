@@ -171,6 +171,38 @@ export default function PurchaseOrderDetailPage() {
     loadAll();
   }, [loadAll]);
 
+  async function handleVoidPayment(paymentId: string) {
+    if (!po) return;
+    setPayBusy(true);
+    try {
+      await apiFetch(`/api/v1/purchase-orders/${po.id}/payments/${paymentId}/void`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "Voided by operator" }),
+      });
+      toast.success("Supplier payment voided");
+      await loadAll();
+    } catch (err) {
+      toastApiError(err, "Failed to void payment");
+    } finally {
+      setPayBusy(false);
+    }
+  }
+
+  function renderVoidPaymentButton(paymentId: string, voided?: boolean) {
+    if (!hasPermission("ORDER:UPDATE") || voided) return null;
+    return (
+      <Button
+        type="button"
+        size="xs"
+        variant="ghost"
+        disabled={payBusy}
+        onClick={() => void handleVoidPayment(paymentId)}
+      >
+        Void
+      </Button>
+    );
+  }
+
   async function handleAddLine(e: React.FormEvent) {
     e.preventDefault();
     if (!po || !selectedSpId) {
@@ -1166,32 +1198,7 @@ export default function PurchaseOrderDetailPage() {
                 key: "actions",
                 header: "",
                 align: "right",
-                cell: (p) =>
-                  hasPermission("ORDER:UPDATE") && !p.voided ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      disabled={payBusy}
-                      onClick={async () => {
-                        setPayBusy(true);
-                        try {
-                          await apiFetch(`/api/v1/purchase-orders/${po.id}/payments/${p.id}/void`, {
-                            method: "POST",
-                            body: JSON.stringify({ reason: "Voided by operator" }),
-                          });
-                          toast.success("Supplier payment voided");
-                          await loadAll();
-                        } catch (err) {
-                          toastApiError(err, "Failed to void payment");
-                        } finally {
-                          setPayBusy(false);
-                        }
-                      }}
-                    >
-                      Void
-                    </Button>
-                  ) : null,
+                cell: (p) => renderVoidPaymentButton(p.id, p.voided),
               },
             ]}
             renderMobileCard={(p) => (
@@ -1206,7 +1213,10 @@ export default function PurchaseOrderDetailPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2 text-muted-foreground">
                   <span className="font-mono truncate">{p.sourceRtvReference || p.reference || "—"}</span>
-                  <span className="shrink-0">{p.paidAt.slice(0, 10)}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span>{p.paidAt.slice(0, 10)}</span>
+                    {renderVoidPaymentButton(p.id, p.voided)}
+                  </div>
                 </div>
               </div>
             )}

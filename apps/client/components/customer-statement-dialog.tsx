@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@ims/ui";
 import { Printer } from "lucide-react";
+import { printA4HtmlElement } from "@/lib/print-html";
 
 export function CustomerStatementDialog({
   open,
@@ -47,36 +48,17 @@ export function CustomerStatementDialog({
   }, [open, customerId]);
 
   function handlePrint() {
-    if (!printRef.current) return;
-    const html = printRef.current.innerHTML;
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow?.document;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(`<!doctype html><html><head><title>Statement of Account</title>
-      <style>
-        body { font-family: Inter, system-ui, sans-serif; color: #111827; padding: 28px; font-size: 12px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-        th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
-        th { text-align: left; font-size: 11px; text-transform: uppercase; color: #6b7280; }
-        .num { text-align: right; font-family: monospace; }
-        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
-        .box { border: 1px solid #d1d5db; padding: 8px; border-radius: 6px; }
-      </style></head><body>${html}</body></html>`);
-    doc.close();
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    setTimeout(() => document.body.removeChild(iframe), 500);
+    printA4HtmlElement(
+      printRef.current,
+      "Statement of Account",
+      `body { font-family: Inter, system-ui, sans-serif; padding: 28px; font-size: 12px; }
+      table { margin-top: 14px; }
+      th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+      th { color: #6b7280; }
+      .num { text-align: right; font-family: monospace; }
+      .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+      .box { border: 1px solid #d1d5db; padding: 8px; border-radius: 6px; }`
+    );
   }
 
   return (
