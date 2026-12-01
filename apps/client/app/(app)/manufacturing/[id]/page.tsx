@@ -31,6 +31,7 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useOrderAction } from "@/lib/use-order-action";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import {
@@ -54,8 +55,6 @@ export default function BuildOrderDetailPage() {
   const [inProductionOutputs, setInProductionOutputs] = useState<StockItemView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   // Manual allocation modal
   const [allocLine, setAllocLine] = useState<BuildLineView | null>(null);
@@ -98,31 +97,11 @@ export default function BuildOrderDetailPage() {
     }
   }, [buildId]);
 
+  const { busy, actionError, setActionError, runAction } = useOrderAction(loadData, "Operation failed");
+
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  async function runAction(
-    fn: () => Promise<unknown>,
-    successTitle?: string,
-    tone: "success" | "info" = "success"
-  ) {
-    setActionError(null);
-    setBusy(true);
-    try {
-      await fn();
-      if (successTitle) {
-        if (tone === "info") toast.info(successTitle);
-        else toast.success(successTitle);
-      }
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Operation failed");
-      toastApiError(err, "Operation failed");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function openAllocateModal(line: BuildLineView) {
     setAllocLine(line);

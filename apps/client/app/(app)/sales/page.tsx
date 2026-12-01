@@ -46,10 +46,13 @@ import {
   fetchSalesOrderOptions,
   resolveCompanyOption,
 } from "@/lib/async-pickers";
+import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ListToolbar } from "@/components/list-toolbar";
+import { OrderAmountCell } from "@/components/order-amount-cell";
+import { PaymentFilterSelect } from "@/components/payment-filter-select";
 import {
   isValidOrderDiscountPercent,
   ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
@@ -158,19 +161,14 @@ function SalesOrdersPageContent() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      params.set("page", String(pageIndex));
-      params.set("size", String(pageSize));
-      if (searchQuery.trim()) params.set("q", searchQuery.trim());
-      if (statusFilter) params.set("status", statusFilter);
-      if (paymentFilter === "OVERDUE") {
-        params.set("overdue", "true");
-      } else if (paymentFilter) {
-        params.set("paymentStatus", paymentFilter);
-      }
-      if (sorting.length > 0) {
-        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
-      }
+      const params = buildOrderListParams({
+        pageIndex,
+        pageSize,
+        searchQuery,
+        statusFilter,
+        paymentFilter,
+        sorting,
+      });
 
       if (activeTab === "returns" && hasFeature("RETURNS")) {
         const returns = await apiFetch<PageResponse<ReturnOrderView>>(
@@ -331,21 +329,13 @@ function SalesOrdersPageContent() {
         accessorKey: "totalAmount",
         header: () => <div className="text-right">Order Total / Due</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs">
-            <div className="font-semibold">
-              {Number(row.original.totalAmount ?? 0).toLocaleString()} {row.original.currency}
-            </div>
-            {Number(row.original.balanceDue ?? 0) > 0 && row.original.status !== "CANCELLED" && (
-              <div className="text-[11px] text-amber-600">
-                Due: {Number(row.original.balanceDue).toLocaleString()} {row.original.currency}
-              </div>
-            )}
-            {row.original.totalDiscountAmount > 0 && (
-              <div className="text-[11px] text-[var(--status-success-fg)]">
-                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
-              </div>
-            )}
-          </div>
+          <OrderAmountCell
+            totalAmount={row.original.totalAmount}
+            currency={row.original.currency}
+            balanceDue={row.original.balanceDue}
+            status={row.original.status}
+            totalDiscountAmount={row.original.totalDiscountAmount}
+          />
         ),
       },
       {
@@ -659,24 +649,13 @@ function SalesOrdersPageContent() {
                   </SelectContent>
                 </Select>
                 {activeTab === "orders" && (
-                  <Select
-                    value={paymentFilter || "__all__"}
-                    onValueChange={(val) => {
-                      setPaymentFilter(val === "__all__" ? "" : val);
+                  <PaymentFilterSelect
+                    value={paymentFilter}
+                    onChange={(val) => {
+                      setPaymentFilter(val);
                       setPageIndex(0);
                     }}
-                  >
-                    <SelectTrigger className="w-full sm:w-[160px]">
-                      <SelectValue placeholder="All Payments" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__all__">All Payments</SelectItem>
-                      <SelectItem value="UNPAID">Unpaid</SelectItem>
-                      <SelectItem value="PARTIALLY_PAID">Partially Paid</SelectItem>
-                      <SelectItem value="PAID">Paid</SelectItem>
-                      <SelectItem value="OVERDUE">Overdue Only</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  />
                 )}
               </div>
             )

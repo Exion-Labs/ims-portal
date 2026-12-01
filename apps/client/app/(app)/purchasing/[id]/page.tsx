@@ -50,6 +50,7 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
+import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { fetchSupplierPartOptions } from "@/lib/async-pickers";
 import {
@@ -1160,47 +1161,11 @@ export default function PurchaseOrderDetailPage() {
             data={po.payments ?? []}
             getRowKey={(p) => p.id}
             emptyTitle="No supplier payments recorded yet."
-            columns={[
-              {
-                key: "method",
-                header: "Method",
-                cell: (p) => (
-                  <span className={`text-xs font-medium ${p.voided ? "line-through text-muted-foreground" : ""}`}>
-                    {p.paymentMethod} {p.voided ? "(VOIDED)" : ""}
-                  </span>
-                ),
-              },
-              {
-                key: "ref",
-                header: "Reference / RTV",
-                cell: (p) => (
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {p.sourceRtvReference || p.reference || "—"}
-                  </span>
-                ),
-              },
-              {
-                key: "date",
-                header: "Paid At",
-                cell: (p) => <span className="text-xs text-muted-foreground">{p.paidAt.slice(0, 10)}</span>,
-              },
-              {
-                key: "amount",
-                header: "Amount",
-                align: "right",
-                cell: (p) => (
-                  <span className={`font-mono text-xs font-semibold ${p.voided ? "line-through text-muted-foreground" : ""}`}>
-                    {Number(p.amount).toFixed(2)} {p.currency}
-                  </span>
-                ),
-              },
-              {
-                key: "actions",
-                header: "",
-                align: "right",
-                cell: (p) => renderVoidPaymentButton(p.id, p.voided),
-              },
-            ]}
+            columns={buildPaymentHistoryColumns({
+              refHeader: "Reference / RTV",
+              getReference: (p) => p.sourceRtvReference || p.reference || "—",
+              renderActions: (p) => renderVoidPaymentButton(p.id, p.voided),
+            })}
             renderMobileCard={(p) => (
               <div className="space-y-1 text-xs">
                 <div className="flex items-center justify-between gap-2">

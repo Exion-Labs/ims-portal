@@ -44,8 +44,10 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useOrderAction } from "@/lib/use-order-action";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
@@ -60,8 +62,6 @@ export default function SalesOrderDetailPage() {
   const [so, setSo] = useState<SalesOrderView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   // Add line
   const [showAddLine, setShowAddLine] = useState(false);
@@ -132,31 +132,11 @@ export default function SalesOrderDetailPage() {
     }
   }, [soId]);
 
+  const { busy, actionError, runAction } = useOrderAction(loadData, "Action failed");
+
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  async function runAction(
-    fn: () => Promise<unknown>,
-    successTitle?: string,
-    tone: "success" | "info" = "success"
-  ) {
-    setActionError(null);
-    setBusy(true);
-    try {
-      await fn();
-      if (successTitle) {
-        if (tone === "info") toast.info(successTitle);
-        else toast.success(successTitle);
-      }
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Action failed");
-      toastApiError(err, "Action failed");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function openAllocate(line: SalesOrderLineView) {
     setAllocLine(line);
@@ -750,70 +730,31 @@ export default function SalesOrderDetailPage() {
             data={so.payments ?? []}
             getRowKey={(p) => p.id}
             emptyTitle="No payments recorded yet."
-            columns={[
-              {
-                key: "method",
-                header: "Method",
-                cell: (p) => (
-                  <div className="text-xs">
-                    <span className={`font-medium ${p.voided ? "line-through text-muted-foreground" : ""}`}>
-                      {p.paymentMethod}
-                    </span>
-                    {p.voided && <StatusBadge label="VOIDED" tone="danger" showDot={false} className="ml-1.5" />}
-                  </div>
-                ),
-              },
-              {
-                key: "ref",
-                header: "Reference / Source",
-                cell: (p) => (
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {p.receiptNumber || p.sourceRmaReference || p.reference || "—"}
-                  </span>
-                ),
-              },
-              {
-                key: "date",
-                header: "Paid At",
-                cell: (p) => <span className="text-xs text-muted-foreground">{p.paidAt.slice(0, 10)}</span>,
-              },
-              {
-                key: "amount",
-                header: "Amount",
-                align: "right",
-                cell: (p) => (
-                  <span className={`font-mono text-xs font-semibold ${p.voided ? "line-through text-muted-foreground" : ""}`}>
-                    {Number(p.amount).toFixed(2)} {p.currency}
-                  </span>
-                ),
-              },
-              {
-                key: "actions",
-                header: "",
-                align: "right",
-                cell: (p) =>
-                  canUpdate && !p.voided ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() =>
-                        void runAction(
-                          () =>
-                            apiFetch(`/api/v1/sales-orders/${soId}/payments/${p.id}/void`, {
-                              method: "POST",
-                              body: JSON.stringify({ reason: "Voided by operator" }),
-                            }),
-                          "Payment voided"
-                        )
-                      }
-                    >
-                      Void
-                    </Button>
-                  ) : null,
-              },
-            ]}
+            columns={buildPaymentHistoryColumns({
+              refHeader: "Reference / Source",
+              getReference: (p) => p.receiptNumber || p.sourceRmaReference || p.reference || "—",
+              renderActions: (p) =>
+                canUpdate && !p.voided ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        () =>
+                          apiFetch(`/api/v1/sales-orders/${soId}/payments/${p.id}/void`, {
+                            method: "POST",
+                            body: JSON.stringify({ reason: "Voided by operator" }),
+                          }),
+                        "Payment voided"
+                      )
+                    }
+                  >
+                    Void
+                  </Button>
+                ) : null,
+            })}
             renderMobileCard={(p) => (
               <div className="flex items-center justify-between text-xs">
                 <div>
