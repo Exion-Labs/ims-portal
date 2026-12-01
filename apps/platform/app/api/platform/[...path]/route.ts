@@ -12,7 +12,13 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
 
   const headers: Record<string, string> = {
     "X-Proxy-Secret": PROXY_SECRET,
+    "X-Request-Id": req.headers.get("x-request-id") ?? crypto.randomUUID(),
   };
+  const ua = req.headers.get("user-agent");
+  if (ua) headers["User-Agent"] = ua;
+  const xff = req.headers.get("x-forwarded-for");
+  const realIp = req.headers.get("x-real-ip");
+  headers["X-Forwarded-For"] = xff ? xff.split(",")[0].trim() : (realIp ?? "127.0.0.1");
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const ct = req.headers.get("content-type");
   if (ct) headers["Content-Type"] = ct;

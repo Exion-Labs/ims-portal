@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ACCESS_COOKIE_NAME, BACKEND_URL, PROXY_SECRET } from "@/lib/bff";
+import { ACCESS_COOKIE_NAME, BACKEND_URL, forwardAuditHeaders } from "@/lib/bff";
 
 async function proxyToBackend(
   req: NextRequest,
@@ -54,7 +54,7 @@ async function proxyToBackend(
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
-  headers.set("X-Proxy-Secret", PROXY_SECRET);
+  forwardAuditHeaders(req, headers);
 
   const init: RequestInit = {
     method: req.method,

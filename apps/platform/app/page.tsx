@@ -37,7 +37,12 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
-import type { PageResponse } from "@ims/api-client";
+import type {
+  CursorPage,
+  PageResponse,
+  PlatformAuditEntryDetailDto,
+  PlatformAuditEntryDto,
+} from "@ims/api-client";
 import { Shield } from "lucide-react";
 
 const PLATFORM_API_BASE = "/platform/api/platform/v1";
@@ -135,9 +140,12 @@ export default function PlatformConsolePage() {
   const [outboxPageIndex, setOutboxPageIndex] = useState(0);
   const [outboxPageSize, setOutboxPageSize] = useState(25);
 
-  const [auditPage, setAuditPage] = useState<PageResponse<PlatformAuditItem> | null>(null);
-  const [auditPageIndex, setAuditPageIndex] = useState(0);
-  const [auditPageSize, setAuditPageSize] = useState(25);
+  const [auditCursorPage, setAuditCursorPage] = useState<CursorPage<PlatformAuditEntryDto> | null>(null);
+  const [auditCursorStack, setAuditCursorStack] = useState<(string | null)[]>([null]);
+  const [auditActionFilter, setAuditActionFilter] = useState("");
+  const [auditOutcomeFilter, setAuditOutcomeFilter] = useState("");
+  const [auditSearchFilter, setAuditSearchFilter] = useState("");
+  const [selectedPlatformAudit, setSelectedPlatformAudit] = useState<PlatformAuditEntryDetailDto | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -230,14 +238,34 @@ export default function PlatformConsolePage() {
 
   const loadAudit = useCallback(async () => {
     try {
-      const res = await fetch(
-        `${PLATFORM_API_BASE}/audit-logs?page=${auditPageIndex}&size=${auditPageSize}`
-      );
-      if (res.ok) setAuditPage(await res.json());
+      const currentCursor = auditCursorStack[auditCursorStack.length - 1] ?? null;
+      const res = await fetch(`${PLATFORM_API_BASE}/audit-logs/query`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cursor: currentCursor,
+          size: 25,
+          action: auditActionFilter || null,
+          outcome: auditOutcomeFilter || null,
+          search: auditSearchFilter.trim() || null,
+        }),
+      });
+      if (res.ok) setAuditCursorPage(await res.json());
     } catch {
       // ignore
     }
-  }, [auditPageIndex, auditPageSize]);
+  }, [auditCursorStack, auditActionFilter, auditOutcomeFilter, auditSearchFilter]);
+
+  const openPlatformAuditDetail = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`${PLATFORM_API_BASE}/audit-logs/${id}`);
+      if (res.ok) {
+        setSelectedPlatformAudit(await res.json());
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const loadAll = useCallback(async () => {
     if (tab === "tenants") await loadTenants();
@@ -871,57 +899,246 @@ export default function PlatformConsolePage() {
         )}
 
         {tab === "audit" && (
-          <DataTable
-            columns={[
-              {
-                accessorKey: "action",
-                header: "Action",
-                cell: ({ row }) => (
-                  <span className="font-mono text-xs font-semibold text-primary">
-                    {row.original.action}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-lg border border-border bg-card p-3">
+              <input
+                type="text"
+                value={auditSearchFilter}
+                onChange={(e) => {
+                  setAuditSearchFilter(e.target.value);
+                  setAuditCursorStack([null]);
+                }}
+                placeholder="Search actor email, target, reason..."
+                className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm sm:col-span-2"
+              />
+              <input
+                type="text"
+                value={auditActionFilter}
+                onChange={(e) => {
+                  setAuditActionFilter(e.target.value);
+                  setAuditCursorStack([null]);
+                }}
+                placeholder="Action (e.g. LOGIN, TENANT_CREATED)"
+                className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
+              />
+              <select
+                value={auditOutcomeFilter}
+                onChange={(e) => {
+                  setAuditOutcomeFilter(e.target.value);
+                  setAuditCursorStack([null]);
+                }}
+                className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
+              >
+                <option value="">All Outcomes</option>
+                <option value="SUCCESS">Success</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="FAILED">Failed</option>
+              </select>
+            </div>
+
+            <DataTable
+              columns={[
+                {
+                  accessorKey: "occurredAt",
+                  header: "Occurred",
+                  cell: ({ row }) => (
+                    <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      {new Date(row.original.occurredAt).toLocaleString()}
+                    </span>
+                  ),
+                },
+                {
+                  accessorKey: "action",
+                  header: "Action",
+                  cell: ({ row }) => (
+                    <span className="font-mono text-xs font-semibold text-primary">
+                      {row.original.action}
+                    </span>
+                  ),
+                },
+                {
+                  accessorKey: "outcome",
+                  header: "Outcome",
+                  cell: ({ row }) => (
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        row.original.outcome === "SUCCESS"
+                          ? "bg-emerald-500/15 text-emerald-700"
+                          : row.original.outcome === "REJECTED"
+                            ? "bg-amber-500/15 text-amber-700"
+                            : "bg-red-500/15 text-red-700"
+                      }`}
+                    >
+                      {row.original.outcome}
+                    </span>
+                  ),
+                },
+                {
+                  accessorKey: "actorEmail",
+                  header: "Actor",
+                  cell: ({ row }) => (
+                    <span className="text-xs">{row.original.actorEmail || row.original.actorType}</span>
+                  ),
+                },
+                {
+                  accessorKey: "targetType",
+                  header: "Target",
+                  cell: ({ row }) => (
+                    <span className="text-xs text-muted-foreground">
+                      {row.original.targetLabel || row.original.targetType || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  id: "details",
+                  header: "",
+                  cell: ({ row }) => (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void openPlatformAuditDetail(row.original.id);
+                      }}
+                    >
+                      Details
+                    </Button>
+                  ),
+                },
+              ]}
+              data={auditCursorPage?.content ?? []}
+              emptyTitle="No platform audit logs"
+              emptyDescription="Operator actions and failed tenant lookups will appear here."
+              renderMobileCard={(log) => (
+                <div
+                  className="flex items-center justify-between gap-2 text-xs cursor-pointer"
+                  onClick={() => void openPlatformAuditDetail(log.id)}
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono font-semibold text-primary">{log.action}</div>
+                    <div className="truncate text-muted-foreground">
+                      {log.actorEmail || log.actorType} · {log.outcome}
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-muted-foreground">
+                    {new Date(log.occurredAt).toLocaleString()}
                   </span>
-                ),
-              },
-              {
-                accessorKey: "actorEmail",
-                header: "Actor",
-                cell: ({ row }) => (
-                  <span className="text-xs text-muted-foreground">{row.original.actorEmail}</span>
-                ),
-              },
-              {
-                accessorKey: "occurredAt",
-                header: "Timestamp",
-                cell: ({ row }) => (
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {new Date(row.original.occurredAt).toLocaleString()}
-                  </span>
-                ),
-              },
-            ]}
-            data={auditPage?.content ?? []}
-            emptyTitle="No platform audit logs"
-            emptyDescription="Operator actions will appear here."
-            pageIndex={auditPageIndex}
-            pageSize={auditPageSize}
-            onPageSizeChange={(next) => {
-              setAuditPageSize(next);
-              setAuditPageIndex(0);
-            }}
-            totalCount={auditPage?.totalElements}
-            onPageChange={setAuditPageIndex}
-            renderMobileCard={(log) => (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="min-w-0">
-                  <div className="font-mono font-semibold text-primary">{log.action}</div>
-                  <div className="truncate text-muted-foreground">by {log.actorEmail}</div>
                 </div>
-                <span className="shrink-0 font-mono text-muted-foreground">
-                  {new Date(log.occurredAt).toLocaleString()}
-                </span>
+              )}
+            />
+
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Page {auditCursorStack.length}</span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={auditCursorStack.length <= 1}
+                  onClick={() =>
+                    setAuditCursorStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!auditCursorPage?.hasMore || !auditCursorPage?.nextCursor}
+                  onClick={() => {
+                    if (auditCursorPage?.nextCursor) {
+                      setAuditCursorStack((prev) => [...prev, auditCursorPage.nextCursor]);
+                    }
+                  }}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+
+            {selectedPlatformAudit && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                onClick={() => setSelectedPlatformAudit(null)}
+              >
+                <div
+                  className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl space-y-4 text-sm"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
+                    <div>
+                      <h3 className="text-base font-semibold">
+                        {selectedPlatformAudit.action} · {selectedPlatformAudit.outcome}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        Seq #{selectedPlatformAudit.auditSeq} ·{" "}
+                        {new Date(selectedPlatformAudit.occurredAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setSelectedPlatformAudit(null)}>
+                      Close
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-muted-foreground block">Actor</span>
+                      <span className="font-medium">
+                        {selectedPlatformAudit.actorEmail || selectedPlatformAudit.actorType}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">Target</span>
+                      <span className="font-medium">
+                        {selectedPlatformAudit.targetLabel || selectedPlatformAudit.targetType || "—"}
+                      </span>
+                    </div>
+                    {selectedPlatformAudit.reason && (
+                      <div className="col-span-2">
+                        <span className="text-muted-foreground block">Reason</span>
+                        <span>{selectedPlatformAudit.reason}</span>
+                      </div>
+                    )}
+                    <div>
+                      <span className="text-muted-foreground block">IP / Request ID</span>
+                      <span className="font-mono">
+                        {selectedPlatformAudit.ip || "—"} / {selectedPlatformAudit.requestId || "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {selectedPlatformAudit.properties.length > 0 && (
+                    <div className="overflow-x-auto rounded border border-border">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-muted/50 border-b border-border">
+                          <tr>
+                            <th className="p-2 font-medium">Property</th>
+                            <th className="p-2 font-medium">Before</th>
+                            <th className="p-2 font-medium">After</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {selectedPlatformAudit.properties.map((p) => (
+                            <tr key={p.name}>
+                              <td className="p-2 font-medium">{p.name}</td>
+                              <td className="p-2 font-mono">{JSON.stringify(p.before)}</td>
+                              <td className="p-2 font-mono">{JSON.stringify(p.after)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {selectedPlatformAudit.details &&
+                    Object.keys(selectedPlatformAudit.details).length > 0 && (
+                      <pre className="rounded bg-muted/40 p-3 text-xs font-mono overflow-x-auto">
+                        {JSON.stringify(selectedPlatformAudit.details, null, 2)}
+                      </pre>
+                    )}
+                </div>
               </div>
             )}
-          />
+          </div>
         )}
       </div>
 

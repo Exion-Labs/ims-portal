@@ -3,6 +3,7 @@ import {
   attachAuthCookies,
   BACKEND_URL,
   clearAuthCookies,
+  forwardAuditHeaders,
   REFRESH_COOKIE_NAME,
   SpringAuthTokensResponse,
 } from "@/lib/bff";
@@ -17,9 +18,11 @@ export async function POST(req: NextRequest) {
     return clearAuthCookies(res);
   }
 
+  const headers = new Headers({ "Content-Type": "application/json" });
+  forwardAuditHeaders(req, headers);
   const upstream = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ refreshToken }),
   });
 
