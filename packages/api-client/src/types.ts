@@ -2,6 +2,10 @@ export type FeatureType = "BOOLEAN" | "LIMIT";
 
 export type OrderDiscountType = "NONE" | "PERCENT" | "FIXED";
 
+export type PaymentTerms = "DUE_ON_RECEIPT" | "NET_15" | "NET_30" | "NET_60" | "CUSTOM";
+
+export type OrderPaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID";
+
 export interface EffectiveFeature {
   featureKey: string;
   type: FeatureType;
@@ -104,6 +108,154 @@ export interface SalesOrderShipmentView {
   shipped: boolean;
 }
 
+export interface SalesOrderPaymentView {
+  id: string;
+  salesOrderId: string;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  customerReceiptId: string | null;
+  receiptNumber: string | null;
+  sourceRmaSettlementId: string | null;
+  sourceRmaReference: string | null;
+  reference: string | null;
+  paidAt: string;
+  notes: string | null;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
+}
+
+export interface ReceiptAllocationView {
+  salesOrderPaymentId: string;
+  salesOrderId: string;
+  salesOrderReference: string;
+  amount: number;
+  voided: boolean;
+}
+
+export interface CustomerPaymentReceiptView {
+  id: string;
+  receiptNumber: string;
+  customerId: string;
+  customerName: string;
+  amount: number;
+  unappliedAmount: number;
+  currency: string;
+  paymentMethod: string;
+  reference: string | null;
+  receivedAt: string;
+  notes: string | null;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
+  allocations: ReceiptAllocationView[];
+}
+
+export interface AvailableCustomerCreditItem {
+  sourceType: "STORE_CREDIT" | "CUSTOMER_ADVANCE" | string;
+  sourceId: string;
+  reference: string;
+  currency: string;
+  remainingAmount: number;
+  remainingAmountInCustomerCurrency: number;
+  issuedAt: string;
+}
+
+export interface CustomerFinancialSummaryView {
+  customerId: string;
+  customerName: string;
+  defaultCurrency: string;
+  tenantBaseCurrency: string;
+  defaultPaymentTerms: string | null;
+  creditLimit: number | null;
+  creditHold: boolean;
+  creditHoldReason: string | null;
+  openReceivableInCustomerCurrency: number;
+  overdueReceivableInCustomerCurrency: number;
+  openReceivableInBase: number;
+  overdueReceivableInBase: number;
+  availableStoreCreditInCustomerCurrency: number;
+  unappliedReceiptAdvanceInCustomerCurrency: number;
+  totalAvailableCreditInCustomerCurrency: number;
+  netExposureInCustomerCurrency: number;
+  remainingCreditHeadroom: number | null;
+  creditLimitExceeded: boolean;
+  openOrderCount: number;
+  overdueOrderCount: number;
+  currentBucket: number;
+  days1To30Bucket: number;
+  days31To60Bucket: number;
+  days61PlusBucket: number;
+  availableCredits: AvailableCustomerCreditItem[];
+}
+
+export interface CustomerReceivableAgingRow {
+  customerId: string;
+  customerName: string;
+  customerCode: string | null;
+  defaultCurrency: string;
+  openReceivableInBase: number;
+  currentInBase: number;
+  days1To30InBase: number;
+  days31To60InBase: number;
+  days61PlusInBase: number;
+  availableCreditInBase: number;
+  netExposureInBase: number;
+  creditLimitInBase: number | null;
+  creditHold: boolean;
+  creditLimitExceeded: boolean;
+  openOrderCount: number;
+  overdueOrderCount: number;
+}
+
+export interface ReceivablesOverviewResponse {
+  tenantBaseCurrency: string;
+  totalOpenReceivableInBase: number;
+  totalCurrentInBase: number;
+  totalDays1To30InBase: number;
+  totalDays31To60InBase: number;
+  totalDays61PlusInBase: number;
+  totalAvailableCreditInBase: number;
+  customersWithBalanceCount: number;
+  overdueCustomerCount: number;
+  rows: CustomerReceivableAgingRow[];
+}
+
+export interface StatementInvoiceLine {
+  salesOrderId: string;
+  reference: string;
+  orderDate: string | null;
+  dueDate: string | null;
+  daysOverdue: number;
+  paymentTerms: string;
+  paymentStatus: OrderPaymentStatus | string;
+  totalAmount: number;
+  paidOrCreditedAmount: number;
+  balanceDue: number;
+}
+
+export interface CustomerStatementView {
+  customerId: string;
+  customerName: string;
+  customerCode: string | null;
+  currency: string;
+  asOfDate: string;
+  totalInvoicedOpen: number;
+  totalPaidOnOpen: number;
+  totalOpenReceivable: number;
+  currentBucket: number;
+  days1To30Bucket: number;
+  days31To60Bucket: number;
+  days61PlusBucket: number;
+  availableStoreCredit: number;
+  unappliedAdvances: number;
+  totalAvailableCredit: number;
+  netBalancePayable: number;
+  openInvoices: StatementInvoiceLine[];
+  availableCredits: AvailableCustomerCreditItem[];
+}
+
 export interface SalesOrderView {
   id: string;
   reference: string;
@@ -123,12 +275,23 @@ export interface SalesOrderView {
   totalDiscountAmount: number;
   totalAmount: number;
   totalAmountInBase: number;
+  paymentStatus: OrderPaymentStatus | string;
+  paymentTerms: PaymentTerms | string;
+  dueDate: string | null;
+  overdue: boolean;
+  daysOverdue: number;
+  paidAmount: number;
+  appliedRmaOffsetAmount: number;
+  creditsAppliedAmount: number;
+  balanceDue: number;
+  balanceDueInBase: number;
   orderDate: string | null;
   targetDate: string | null;
   shipmentDate: string | null;
   notes: string | null;
   lines: SalesOrderLineView[];
   shipments: SalesOrderShipmentView[];
+  payments: SalesOrderPaymentView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -176,6 +339,12 @@ export interface ReturnOrderView {
   refundedOrCreditedTotal: number;
   remainingBalance: number;
   settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
+  originalSoTotalAmount: number | null;
+  originalSoPaidAmount: number | null;
+  originalSoBalanceDue: number | null;
+  maxInvoiceOffsetAmount: number;
+  maxRefundOrCreditAmount: number;
+  customerOpenReceivableInBase: number | null;
   description: string | null;
   targetDate: string | null;
   completionDate: string | null;
@@ -536,6 +705,10 @@ export interface CompanyView {
   customer: boolean;
   internalCompany: boolean;
   active: boolean;
+  defaultPaymentTerms: string | null;
+  creditLimit: number | null;
+  creditHold: boolean;
+  creditHoldReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -655,6 +828,49 @@ export interface PurchaseOrderExtraLineView {
   lineTotal: number;
 }
 
+export interface PurchaseOrderPaymentView {
+  id: string;
+  purchaseOrderId: string;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  sourceRtvSettlementId: string | null;
+  sourceRtvReference: string | null;
+  reference: string | null;
+  paidAt: string;
+  notes: string | null;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
+}
+
+export interface AvailableSupplierCreditItem {
+  settlementId: string;
+  rtvId: string;
+  rtvReference: string;
+  currency: string;
+  remainingAmount: number;
+  remainingAmountInSupplierCurrency: number;
+  settledAt: string;
+}
+
+export interface SupplierFinancialSummaryView {
+  supplierId: string;
+  supplierName: string;
+  defaultCurrency: string;
+  tenantBaseCurrency: string;
+  defaultPaymentTerms: string | null;
+  openPayableInSupplierCurrency: number;
+  overduePayableInSupplierCurrency: number;
+  openPayableInBase: number;
+  overduePayableInBase: number;
+  availableCreditNoteInSupplierCurrency: number;
+  netPayableInSupplierCurrency: number;
+  openOrderCount: number;
+  overdueOrderCount: number;
+  availableCreditNotes: AvailableSupplierCreditItem[];
+}
+
 export interface PurchaseOrderView {
   id: string;
   reference: string;
@@ -675,6 +891,16 @@ export interface PurchaseOrderView {
   totalDiscountAmount: number;
   totalAmount: number;
   totalAmountInBase: number;
+  paymentStatus: OrderPaymentStatus | string;
+  paymentTerms: PaymentTerms | string;
+  dueDate: string | null;
+  overdue: boolean;
+  daysOverdue: number;
+  paidAmount: number;
+  appliedRtvOffsetAmount: number;
+  supplierCreditAppliedAmount: number;
+  balanceDue: number;
+  balanceDueInBase: number;
   destinationLocationId: string | null;
   destinationLocationPath: string | null;
   issueDate: string | null;
@@ -683,6 +909,7 @@ export interface PurchaseOrderView {
   notes: string | null;
   lines: PurchaseOrderLineView[];
   extraLines: PurchaseOrderExtraLineView[];
+  payments: PurchaseOrderPaymentView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -787,7 +1014,7 @@ export interface LinkedRtvLineSummary {
 export interface ReturnOrderSettlementView {
   id: string;
   returnOrderId: string;
-  settlementType: "CUSTOMER_REFUND" | "CUSTOMER_PAYMENT" | "STORE_CREDIT" | string;
+  settlementType: "CUSTOMER_REFUND" | "CUSTOMER_PAYMENT" | "STORE_CREDIT" | "INVOICE_BALANCE_OFFSET" | string;
   amount: number;
   currency: string;
   paymentMethod: string;
@@ -795,6 +1022,9 @@ export interface ReturnOrderSettlementView {
   settledAt: string;
   remainingCreditAmount: number | null;
   notes: string | null;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
 }
 
 export type ReturnResolutionType = "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT";
@@ -825,7 +1055,7 @@ export interface PurchaseReturnLineView {
 export interface PurchaseReturnSettlementView {
   id: string;
   purchaseReturnOrderId: string;
-  settlementType: "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE" | string;
+  settlementType: "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE" | "PO_BALANCE_OFFSET" | string;
   amount: number;
   currency: string;
   paymentMethod: string;
@@ -833,6 +1063,9 @@ export interface PurchaseReturnSettlementView {
   settledAt: string;
   remainingCreditAmount: number | null;
   notes: string | null;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
 }
 
 export type PurchaseReturnResolutionType = "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED";
@@ -854,6 +1087,12 @@ export interface PurchaseReturnOrderView {
   settledFinancialTotal: number;
   remainingDebitBalance: number;
   settlementStatus: "SETTLED" | "PARTIALLY_SETTLED" | "UNSETTLED" | string;
+  originalPoTotalAmount: number | null;
+  originalPoPaidAmount: number | null;
+  originalPoBalanceDue: number | null;
+  maxPoOffsetAmount: number;
+  maxSupplierCreditNoteAmount: number;
+  maxSupplierCashRefundAmount: number;
   shippedDate: string | null;
   targetDate: string | null;
   completionDate: string | null;

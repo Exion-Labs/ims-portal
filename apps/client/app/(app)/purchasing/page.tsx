@@ -46,9 +46,12 @@ import {
   resolveCompanyOption,
   resolveLocationOption,
 } from "@/lib/async-pickers";
+import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
+import { OrderAmountCell } from "@/components/order-amount-cell";
+import { PaymentFilterSelect } from "@/components/payment-filter-select";
 import {
   isValidOrderDiscountPercent,
   ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
@@ -56,6 +59,7 @@ import {
   orderDiscountFieldsSchema,
 } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { MoreVertical, Package, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
 function PurchaseOrdersPageContent() {
@@ -73,6 +77,7 @@ function PurchaseOrdersPageContent() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -110,14 +115,14 @@ function PurchaseOrdersPageContent() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      params.set("page", String(pageIndex));
-      params.set("size", String(pageSize));
-      if (searchQuery.trim()) params.set("q", searchQuery.trim());
-      if (statusFilter) params.set("status", statusFilter);
-      if (sorting.length > 0) {
-        params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
-      }
+      const params = buildOrderListParams({
+        pageIndex,
+        pageSize,
+        searchQuery,
+        statusFilter,
+        paymentFilter,
+        sorting,
+      });
 
       if (activeTab === "returns") {
         const returns = await apiFetch<PageResponse<PurchaseReturnOrderView>>(
@@ -135,7 +140,7 @@ function PurchaseOrdersPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [activeTab, pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter]);
 
   useEffect(() => {
     loadData();
@@ -235,6 +240,17 @@ function PurchaseOrdersPageContent() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
+        accessorKey: "paymentStatus",
+        header: "Payment",
+        cell: ({ row }) => (
+          <PaymentStatusBadge
+            paymentStatus={row.original.paymentStatus}
+            overdue={row.original.overdue}
+            daysOverdue={row.original.daysOverdue}
+          />
+        ),
+      },
+      {
         id: "lines",
         header: "Lines",
         cell: ({ row }) => (
@@ -247,22 +263,16 @@ function PurchaseOrdersPageContent() {
         accessorKey: "totalAmount",
         header: () => <div className="text-right">Order Total</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-[12px]">
-            <div className="font-semibold text-[var(--text-primary)]">
-              {Number(row.original.totalAmount).toLocaleString()} {row.original.currency}
-            </div>
-            {row.original.totalDiscountAmount > 0 && (
-              <div className="text-[11px] text-[var(--status-success-fg)]">
-                Disc: -{Number(row.original.totalDiscountAmount).toLocaleString()} {row.original.currency}
-              </div>
-            )}
-            {row.original.currency !== row.original.tenantBaseCurrency && (
-              <div className="text-[11px] text-[var(--text-muted)]">
-                ≈ {Number(row.original.totalAmountInBase).toLocaleString()}{" "}
-                {row.original.tenantBaseCurrency}
-              </div>
-            )}
-          </div>
+          <OrderAmountCell
+            totalAmount={row.original.totalAmount}
+            currency={row.original.currency}
+            balanceDue={row.original.balanceDue}
+            status={row.original.status}
+            totalDiscountAmount={row.original.totalDiscountAmount}
+            tenantBaseCurrency={row.original.tenantBaseCurrency}
+            totalAmountInBase={row.original.totalAmountInBase}
+            className="text-[12px]"
+          />
         ),
       },
       {
@@ -418,26 +428,37 @@ function PurchaseOrdersPageContent() {
             </DropdownMenu>
           }
           filters={
-            <Select
-              value={statusFilter || "__all__"}
-              onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-[160px]">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">All Statuses</SelectItem>
-                <SelectItem value="PENDING">PENDING</SelectItem>
-                <SelectItem value="PLACED">PLACED</SelectItem>
-                <SelectItem value="IN_PROGRESS">IN_PROGRESS</SelectItem>
-                <SelectItem value="COMPLETE">COMPLETE</SelectItem>
-                <SelectItem value="ON_HOLD">ON_HOLD</SelectItem>
-                <SelectItem value="CANCELLED">CANCELLED</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap gap-2">
+              <Select
+                value={statusFilter || "__all__"}
+                onValueChange={(val) => {
+                  setStatusFilter(val === "__all__" ? "" : val);
+                  setPageIndex(0);
+                }}
+              >
+                <SelectTrigger className="w-full sm:w-[150px]">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All Statuses</SelectItem>
+                  <SelectItem value="PENDING">PENDING</SelectItem>
+                  <SelectItem value="PLACED">PLACED</SelectItem>
+                  <SelectItem value="IN_PROGRESS">IN_PROGRESS</SelectItem>
+                  <SelectItem value="COMPLETE">COMPLETE</SelectItem>
+                  <SelectItem value="ON_HOLD">ON_HOLD</SelectItem>
+                  <SelectItem value="CANCELLED">CANCELLED</SelectItem>
+                </SelectContent>
+              </Select>
+              {activeTab === "orders" && (
+                <PaymentFilterSelect
+                  value={paymentFilter}
+                  onChange={(val) => {
+                    setPaymentFilter(val);
+                    setPageIndex(0);
+                  }}
+                />
+              )}
+            </div>
           }
           primaryAction={
             hasPermission("ORDER:CREATE")

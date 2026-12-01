@@ -951,7 +951,7 @@ function PartsCatalogPageContent() {
         confirmLabel="Delete"
         onConfirm={() => {
           if (deleteCategoryTarget) {
-            handleDeleteCategory(deleteCategoryTarget);
+            void handleDeleteCategory(deleteCategoryTarget);
             setDeleteCategoryTarget(null);
           }
         }}

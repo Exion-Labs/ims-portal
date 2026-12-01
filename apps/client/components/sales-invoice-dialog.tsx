@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@ims/ui";
 import { Printer } from "lucide-react";
+import { printA4HtmlElement } from "@/lib/print-html";
 
 export interface SalesInvoiceDialogProps {
   open: boolean;
@@ -43,12 +44,14 @@ export function SalesInvoiceDialog({
       apiFetch<CompanyView>(`/api/v1/companies/${order.customerId}`).catch(() => null),
       apiFetch<AddressView[]>(`/api/v1/companies/${order.customerId}/addresses`).catch(() => []),
       apiFetch<ContactView[]>(`/api/v1/companies/${order.customerId}/contacts`).catch(() => []),
-    ]).then(([c, addrs, cts]) => {
-      if (!active) return;
-      setCustomer(c);
-      setAddresses(addrs);
-      setContacts(cts);
-    });
+    ])
+      .then(([c, addrs, cts]) => {
+        if (!active) return;
+        setCustomer(c);
+        setAddresses(addrs);
+        setContacts(cts);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -80,66 +83,22 @@ export function SalesInvoiceDialog({
   const grandTotal = Number(order.totalAmount ?? 0);
 
   function handlePrint() {
-    if (!printRef.current) return;
-    const html = printRef.current.innerHTML;
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-
-    doc.open();
-    doc.write(`<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${isFinalInvoice ? "Invoice" : "Order Bill"} - ${invoiceNumber}</title>
-    <style>
-      @page { size: A4; margin: 16mm; }
-      * { box-sizing: border-box; }
-      body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        color: #111827;
-        margin: 0;
-        padding: 0;
-        font-size: 13px;
-        line-height: 1.45;
-      }
-      .inv-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 18px; }
+    printA4HtmlElement(
+      printRef.current,
+      `${isFinalInvoice ? "Invoice" : "Order Bill"} - ${invoiceNumber}`,
+      `.inv-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 18px; }
       .inv-seller { font-size: 20px; font-weight: 700; }
       .inv-title { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; text-align: right; }
       .inv-meta { text-align: right; font-size: 12px; color: #4b5563; margin-top: 4px; }
       .inv-grid { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
       .inv-box-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin-bottom: 4px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-      th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #4b5563; border-bottom: 1px solid #d1d5db; padding: 8px 6px; }
+      table { margin-top: 8px; }
       td { border-bottom: 1px solid #e5e7eb; padding: 9px 6px; vertical-align: top; }
       .num { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
       .totals { margin-top: 18px; display: flex; justify-content: flex-end; }
       .totals-box { min-width: 240px; border-top: 2px solid #111827; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 700; }
-      .inv-footer { margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 12px; font-size: 12px; color: #6b7280; display: flex; justify-content: space-between; }
-    </style>
-  </head>
-  <body>${html}</body>
-</html>`);
-    doc.close();
-
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    setTimeout(() => {
-      if (document.body.contains(iframe)) {
-        document.body.removeChild(iframe);
-      }
-    }, 1000);
+      .inv-footer { margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 12px; font-size: 12px; color: #6b7280; display: flex; justify-content: space-between; }`
+    );
   }
 
   return (
@@ -174,6 +133,8 @@ export function SalesInvoiceDialog({
                     </div>
                   )}
                   <div>Date: {invoiceDate}</div>
+                  <div>Terms: {order.paymentTerms ?? "DUE_ON_RECEIPT"}</div>
+                  {order.dueDate && <div>Due Date: {order.dueDate}</div>}
                 </div>
               </div>
             </div>
@@ -296,6 +257,35 @@ export function SalesInvoiceDialog({
                     })}
                   </span>
                 </div>
+                {Number(order.paidAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-gray-700 pt-1">
+                    <span>Amount Paid</span>
+                    <span className="font-mono">
+                      -{order.currency} {Number(order.paidAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+                {Number(order.appliedRmaOffsetAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Return Offsets</span>
+                    <span className="font-mono">
+                      -{order.currency} {Number(order.appliedRmaOffsetAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-gray-300 pt-1.5 text-sm font-bold">
+                  <span>Balance Due</span>
+                  <span className="font-mono">
+                    {order.currency} {Number(order.balanceDue ?? grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                {order.paymentStatus === "PAID" && (
+                  <div className="mt-2 text-right">
+                    <span className="inline-block rounded border-2 border-emerald-700 px-2 py-0.5 text-xs font-bold tracking-widest text-emerald-700">
+                      PAID IN FULL
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 

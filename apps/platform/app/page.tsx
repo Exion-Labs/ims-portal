@@ -108,11 +108,10 @@ const supportSessionSchema = z.object({
 });
 
 function deriveSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 63);
+  let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  if (slug.startsWith("-")) slug = slug.slice(1);
+  if (slug.endsWith("-")) slug = slug.slice(0, -1);
+  return slug.slice(0, 63);
 }
 
 export default function PlatformConsolePage() {
