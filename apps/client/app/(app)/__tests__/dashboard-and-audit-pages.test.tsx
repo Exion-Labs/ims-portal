@@ -94,14 +94,24 @@ describe("client app pages and audit detail drawer", () => {
 
   it("renders AuditLogPage filters, fetched rows, and updates filters", async () => {
     renderWithQueryClient(<AuditLogPage />);
-    const categorySelect = screen.getByLabelText("Category");
-    fireEvent.change(categorySelect, { target: { value: "INVENTORY" } });
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "INVENTORY" } });
+    fireEvent.change(screen.getByLabelText("Entity Type"), { target: { value: "Part" } });
+    fireEvent.change(screen.getByLabelText("Action"), { target: { value: "CREATE" } });
     fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "SUCCESS" } });
+    fireEvent.change(screen.getByLabelText("From Date"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To Date"), { target: { value: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText("Correlation ID"), { target: { value: "corr-1" } });
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "IPN-100" } });
     await waitFor(() => expect(screen.getAllByText("IPN-100").length).toBeGreaterThan(0));
+
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    await waitFor(() => expect(screen.getByText(/Seq #1/i)).toBeInTheDocument());
+
+    const clearBtn = screen.queryByRole("button", { name: /Clear/i });
+    if (clearBtn) fireEvent.click(clearBtn);
   });
 
-  it("renders AuditEntryDetailDrawer with properties, diff, and correlation filter", async () => {
+  it("renders AuditEntryDetailDrawer with properties, changed-only toggle, and correlation filter", async () => {
     const onClose = vi.fn();
     const onFilterByCorrelation = vi.fn();
     renderWithQueryClient(
@@ -113,6 +123,14 @@ describe("client app pages and audit detail drawer", () => {
     );
     await waitFor(() => expect(screen.getByText(/Seq #1/i)).toBeInTheDocument());
     expect(screen.getAllByText("Resistor").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("EA").length).toBeGreaterThan(0);
+
+    const changedOnly = screen.queryByRole("checkbox");
+    if (changedOnly) {
+      fireEvent.click(changedOnly);
+      await waitFor(() => expect(screen.queryAllByText("EA")).toHaveLength(0));
+    }
+
     fireEvent.click(screen.getByRole("button", { name: /Filter by correlation/i }));
     expect(onFilterByCorrelation).toHaveBeenCalledWith("corr-1");
   });

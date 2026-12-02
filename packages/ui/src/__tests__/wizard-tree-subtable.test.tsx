@@ -1,19 +1,70 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ImportWizard } from "../import-wizard";
 import { TreeExplorerPane } from "../tree-explorer";
 import { ResponsiveSubTable } from "../responsive-sub-table";
 
+const mockApiFetch = vi.fn();
+vi.mock("@ims/api-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@ims/api-client")>();
+  return {
+    ...actual,
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  };
+});
+
 describe("@ims/ui ImportWizard, TreeExplorerPane, and ResponsiveSubTable", () => {
-  it("ImportWizard renders upload step and rejects non-csv/xlsx files", async () => {
-    render(
+  it("ImportWizard validates files and runs full upload -> map -> dry-run -> commit flow", async () => {
+    const onComplete = vi.fn();
+    mockApiFetch
+      .mockResolvedValueOnce({
+        sessionId: "imp-1",
+        fileName: "parts.csv",
+        totalRows: 2,
+        detectedColumns: ["ipn", "name"],
+      })
+      .mockResolvedValueOnce({
+        totalRows: 2,
+        validRows: 2,
+        invalidRows: 0,
+        errors: [],
+      })
+      .mockResolvedValueOnce({
+        committedRows: 2,
+      });
+
+    const { container } = render(
       <ImportWizard
         targetType="PART"
-        targetFields={[{ key: "ipn", label: "IPN", required: true }]}
+        targetFields={[
+          { key: "ipn", label: "IPN", required: true },
+          { key: "name", label: "Name", required: false },
+        ]}
+        onComplete={onComplete}
       />
     );
+    expect(screen.getByText(/Click to select a \.csv or \.xlsx file/i)).toBeInTheDocument();
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [new File(["x"], "bad.txt", { type: "text/plain" })] } });
+    expect(screen.getByText(/Only \.csv or \.xlsx files are supported/i)).toBeInTheDocument();
+
+    fireEvent.change(fileInput, { target: { files: [new File([], "empty.csv", { type: "text/csv" })] } });
+    expect(screen.getByText(/selected file is empty/i)).toBeInTheDocument();
+
+    fireEvent.change(fileInput, { target: { files: [new File(["ipn,name\nR1,Res"], "parts.csv", { type: "text/csv" })] } });
+    await waitFor(() => expect(screen.getByText(/Run Dry-Run Validation/i)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /Run Dry-Run Validation/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Commit 2 Rows/i })).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /Commit 2 Rows/i }));
+    await waitFor(() => expect(screen.getByText(/Successfully committed/i)).toBeInTheDocument());
+    expect(onComplete).toHaveBeenCalledWith({ committedRows: 2 });
+
+    fireEvent.click(screen.getByRole("button", { name: /Import Another File/i }));
     expect(screen.getByText(/Click to select a \.csv or \.xlsx file/i)).toBeInTheDocument();
   });
 
