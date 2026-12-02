@@ -275,14 +275,14 @@ export default function PlatformConsolePage() {
   }, [tab, loadTenants, loadPlans, loadOutbox, loadAudit]);
 
   useEffect(() => {
-    loadTenants();
+    void loadTenants();
   }, [loadTenants]);
 
   useEffect(() => {
     if (!authed) return;
-    if (tab === "plans") loadPlans();
-    else if (tab === "outbox") loadOutbox();
-    else if (tab === "audit") loadAudit();
+    if (tab === "plans") void loadPlans();
+    else if (tab === "outbox") void loadOutbox();
+    else if (tab === "audit") void loadAudit();
   }, [authed, tab, loadPlans, loadOutbox, loadAudit]);
 
   async function handleLogin(e: React.FormEvent) {
@@ -1010,8 +1010,9 @@ export default function PlatformConsolePage() {
               emptyTitle="No platform audit logs"
               emptyDescription="Operator actions and failed tenant lookups will appear here."
               renderMobileCard={(log) => (
-                <div
-                  className="flex items-center justify-between gap-2 text-xs cursor-pointer"
+                <button
+                  type="button"
+                  className="w-full text-left flex items-center justify-between gap-2 text-xs cursor-pointer"
                   onClick={() => void openPlatformAuditDetail(log.id)}
                 >
                   <div className="min-w-0">
@@ -1023,7 +1024,7 @@ export default function PlatformConsolePage() {
                   <span className="shrink-0 font-mono text-muted-foreground">
                     {new Date(log.occurredAt).toLocaleString()}
                   </span>
-                </div>
+                </button>
               )}
             />
 
@@ -1056,13 +1057,17 @@ export default function PlatformConsolePage() {
             </div>
 
             {selectedPlatformAudit && (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                onClick={() => setSelectedPlatformAudit(null)}
-              >
-                <div
-                  className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl space-y-4 text-sm"
-                  onClick={(e) => e.stopPropagation()}
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                <button
+                  type="button"
+                  aria-label="Close audit detail modal"
+                  className="fixed inset-0 bg-black/50"
+                  onClick={() => setSelectedPlatformAudit(null)}
+                />
+                <dialog
+                  open
+                  aria-modal="true"
+                  className="relative z-10 max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl space-y-4 text-sm m-0"
                 >
                   <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
                     <div>
@@ -1135,7 +1140,7 @@ export default function PlatformConsolePage() {
                         {JSON.stringify(selectedPlatformAudit.details, null, 2)}
                       </pre>
                     )}
-                </div>
+                </dialog>
               </div>
             )}
           </div>

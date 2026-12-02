@@ -205,8 +205,9 @@ export default function AuditLogPage() {
       {/* Filter Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-slate-200 bg-white p-4">
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label htmlFor="audit-search" className="block text-xs font-medium text-slate-600 mb-1">Search</label>
           <input
+            id="audit-search"
             type="text"
             value={search}
             onChange={(e) => {
@@ -219,8 +220,9 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
+          <label htmlFor="audit-category" className="block text-xs font-medium text-slate-600 mb-1">Category</label>
           <select
+            id="audit-category"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -238,8 +240,9 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Entity Type</label>
+          <label htmlFor="audit-entity-type" className="block text-xs font-medium text-slate-600 mb-1">Entity Type</label>
           <select
+            id="audit-entity-type"
             value={entityType}
             onChange={(e) => {
               setEntityType(e.target.value);
@@ -257,8 +260,9 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Action</label>
+          <label htmlFor="audit-action" className="block text-xs font-medium text-slate-600 mb-1">Action</label>
           <select
+            id="audit-action"
             value={action}
             onChange={(e) => {
               setAction(e.target.value);
@@ -276,8 +280,9 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
+          <label htmlFor="audit-outcome" className="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
           <select
+            id="audit-outcome"
             value={outcome}
             onChange={(e) => {
               setOutcome(e.target.value);
@@ -295,8 +300,9 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">From Date</label>
+          <label htmlFor="audit-from-date" className="block text-xs font-medium text-slate-600 mb-1">From Date</label>
           <input
+            id="audit-from-date"
             type="date"
             value={from}
             onChange={(e) => {
@@ -308,8 +314,9 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">To Date</label>
+          <label htmlFor="audit-to-date" className="block text-xs font-medium text-slate-600 mb-1">To Date</label>
           <input
+            id="audit-to-date"
             type="date"
             value={to}
             onChange={(e) => {
@@ -321,9 +328,10 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Correlation ID</label>
+          <label htmlFor="audit-correlation-id" className="block text-xs font-medium text-slate-600 mb-1">Correlation ID</label>
           <div className="flex gap-1.5">
             <input
+              id="audit-correlation-id"
               type="text"
               value={correlationId}
               onChange={(e) => {
