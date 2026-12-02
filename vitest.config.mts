@@ -36,7 +36,6 @@ export default defineConfig({
     },
     projects: [
       {
-        plugins: [react()],
         test: {
           ...sharedTestConfig,
           name: "api-client",
@@ -45,7 +44,6 @@ export default defineConfig({
         },
       },
       {
-        plugins: [react()],
         test: {
           ...sharedTestConfig,
           name: "ui",
@@ -54,7 +52,6 @@ export default defineConfig({
         },
       },
       {
-        plugins: [react()],
         resolve: {
           alias: {
             "@": path.resolve(rootDir, "apps/client"),
@@ -68,7 +65,6 @@ export default defineConfig({
         },
       },
       {
-        plugins: [react()],
         resolve: {
           alias: {
             "@": path.resolve(rootDir, "apps/platform"),
