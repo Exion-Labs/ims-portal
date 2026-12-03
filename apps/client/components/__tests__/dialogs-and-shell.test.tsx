@@ -1,0 +1,155 @@
+import "@testing-library/jest-dom/vitest";
+import React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { renderWithQueryClient } from "@/test-utils/render";
+import { SalesInvoiceDialog } from "../sales-invoice-dialog";
+import { ReturnCreditNoteDialog } from "../return-credit-note-dialog";
+import { AppShell } from "../app-shell";
+
+const mockPrint = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/print-html", () => ({
+  printA4HtmlElement: (...args: unknown[]) => mockPrint(...args),
+}));
+
+vi.mock("@ims/api-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@ims/api-client")>();
+  return {
+    ...actual,
+    apiFetch: vi.fn((url: string) => {
+      if (url.includes("/addresses")) return Promise.resolve([]);
+      if (url.includes("/contacts")) return Promise.resolve([]);
+      if (url.includes("/companies/")) {
+        return Promise.resolve({ id: "c-1", name: "Acme Buyer", taxId: "TAX-1" });
+      }
+      return Promise.resolve({});
+    }),
+  };
+});
+
+vi.mock("@/lib/entitlements", () => ({
+  useEntitlements: () => ({
+    me: {
+      fullName: "Alice Admin",
+      email: "alice@acme.dev",
+      tenantName: "Acme Corp",
+      tenantSlug: "acme",
+      planCode: "PRO",
+      subscriptionStatus: "ACTIVE",
+      baseCurrency: "USD",
+      timezone: "UTC",
+      supportSessionId: null,
+      usage: {},
+      limits: {},
+      featureDetails: [],
+    },
+    isLoading: false,
+    hasFeature: () => true,
+    hasPermission: () => true,
+  }),
+  FeatureGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("@/lib/edit-mode", () => ({
+  useEditMode: () => ({
+    editMode: false,
+    canUseEditMode: true,
+    setEditMode: vi.fn(),
+    toggleEditMode: vi.fn(),
+  }),
+}));
+
+describe("client dialogs and AppShell", () => {
+  it("renders SalesInvoiceDialog and prints", async () => {
+    render(
+      <SalesInvoiceDialog
+        open
+        onOpenChange={vi.fn()}
+        sellerName="Acme Corp"
+        order={{
+          id: "so-1",
+          reference: "SO-1001",
+          customerId: "c-1",
+          customerName: "Acme Buyer",
+          status: "SHIPPED",
+          currency: "USD",
+          subtotal: 100,
+          lineDiscountTotal: 5,
+          orderDiscountAmount: 0,
+          totalAmount: 95,
+          createdAt: "2026-05-01T10:00:00Z",
+          lines: [
+            {
+              id: "l-1",
+              partId: "p-1",
+              partIpn: "R-1",
+              partName: "Resistor",
+              quantity: 10,
+              unitPrice: 10,
+              discountPercent: 5,
+              lineTotal: 95,
+            },
+          ],
+          shipments: [{ id: "sh-1", shipped: true, invoiceNumber: "INV-99", shipmentDate: "2026-05-02" }],
+          payments: [],
+        } as never}
+      />
+    );
+
+    await waitFor(() => expect(screen.getAllByText(/INV-99/i).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /Print/i }));
+    expect(mockPrint).toHaveBeenCalled();
+  });
+
+  it("renders ReturnCreditNoteDialog and prints", () => {
+    render(
+      <ReturnCreditNoteDialog
+        open
+        onOpenChange={vi.fn()}
+        sellerName="Acme Corp"
+        rma={{
+          id: "rma-1",
+          reference: "RMA-001",
+          customerName: "Acme Buyer",
+          salesOrderReference: "SO-1001",
+          replacementSalesOrderReference: null,
+          resolutionType: "CREDIT_NOTE",
+          status: "COMPLETED",
+          settlementStatus: "CREDITED",
+          currency: "USD",
+          totalCreditAmount: 50,
+          lines: [
+            {
+              id: "rl-1",
+              partIpn: "R-1",
+              partName: "Resistor",
+              outcome: "RESTOCK",
+              quantity: 5,
+              unitCreditAmount: 10,
+              lineCreditAmount: 50,
+            },
+          ],
+        } as never}
+      />
+    );
+
+    expect(screen.getAllByText(/RMA-001/i).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Print/i }));
+    expect(mockPrint).toHaveBeenCalled();
+  });
+
+  it("renders AppShell navigation and child content", () => {
+    renderWithQueryClient(
+      <AppShell>
+        <div>Inner Workspace Content</div>
+      </AppShell>
+    );
+    expect(screen.getByText("Inner Workspace Content")).toBeInTheDocument();
+    expect(screen.getAllByText(/Acme Corp/i).length).toBeGreaterThan(0);
+  });
+});

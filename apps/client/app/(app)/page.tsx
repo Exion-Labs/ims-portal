@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Card, ImportWizard, PageSkeleton, StatTile, StatusBadge } from "@ims/ui";
+import { Card, ImportWizard, PageSkeleton, StatTile } from "@ims/ui";
 import { useEntitlements, FeatureGate } from "@/lib/entitlements";
 import { ShieldCheck, Users, KeyRound, History, Cpu, Boxes, Package, ShoppingCart } from "lucide-react";
 
@@ -15,23 +15,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold tracking-tight text-foreground sm:text-[24px]">
-            Workspace Overview
-          </h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground sm:text-[14px]">
-            Multi-tenant foundation active for{" "}
-            <strong className="text-foreground">{me?.tenantName}</strong> (
-            <span className="font-mono text-[13px]">{me?.tenantSlug}</span>)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <StatusBadge label={me?.subscriptionStatus ?? "ACTIVE"} tone="success" />
-        </div>
-      </div>
-
       {/* KPI Tiles */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile
@@ -45,7 +28,7 @@ export default function DashboardPage() {
           hint="Seat quota on current plan"
         />
         <StatTile
-          label="Currency & TZ"
+          label="Region & Currency"
           value={`${me?.baseCurrency ?? "USD"} · ${me?.timezone ?? "UTC"}`}
           hint="Tenant accounting configuration"
           mono
@@ -122,11 +105,11 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
         {hasFeature("PARTS") && (
           <Link href="/parts" className="block">
-            <Card className="h-full border-[var(--border-brand)] bg-[var(--brand-tint)]/40 p-4 transition-colors hover:border-primary">
+            <Card className="h-full p-4 transition-colors hover:border-primary">
               <Cpu className="h-5 w-5 text-primary" />
               <div className="mt-3 text-[15px] font-semibold text-foreground">Parts Catalog</div>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Hierarchical categories, revisions, variants, and Indriya parameters.
+                Hierarchical categories, revisions, variants, and technical specifications.
               </p>
             </Card>
           </Link>
@@ -165,7 +148,7 @@ export default function DashboardPage() {
                     API Access Tokens
                   </div>
                   <p className="mt-1 text-[13px] text-muted-foreground">
-                    Generate SHA-256 hashed tokens with scoped permissions.
+                    Generate scoped API tokens for programmatic access.
                   </p>
                 </Card>
               </Link>

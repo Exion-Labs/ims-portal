@@ -50,3 +50,17 @@ export function clearAuthCookies(response: NextResponse): NextResponse {
   response.cookies.delete(REFRESH_COOKIE_NAME);
   return response;
 }
+
+export function forwardAuditHeaders(req: Request, headers: Headers): void {
+  headers.set("X-Proxy-Secret", PROXY_SECRET);
+  const ua = req.headers.get("user-agent");
+  if (ua) {
+    headers.set("User-Agent", ua);
+  }
+  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
+  headers.set("X-Request-Id", requestId);
+  const xff = req.headers.get("x-forwarded-for");
+  const realIp = req.headers.get("x-real-ip");
+  const clientIp = xff ? xff.split(",")[0].trim() : (realIp ?? "127.0.0.1");
+  headers.set("X-Forwarded-For", clientIp);
+}

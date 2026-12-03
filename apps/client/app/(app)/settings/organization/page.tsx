@@ -177,10 +177,10 @@ export default function OrganizationSettingsPage() {
 
       <Card className="p-4 sm:p-6">
         <h3 className="text-[15px] font-semibold text-foreground">
-          Typed Tenant Preferences (`TenantSetting`)
+          Organization Preferences
         </h3>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          Key-value preferences scoped to this tenant and audited automatically by Hibernate.
+          Key-value preferences scoped to your organization and tracked in the audit log.
         </p>
 
         <div className="mt-4 divide-y divide-border rounded-[8px] border border-border">

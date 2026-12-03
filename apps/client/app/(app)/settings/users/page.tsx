@@ -223,7 +223,7 @@ export default function UsersSettingsPage() {
                   setInviteEmail(e.target.value);
                   setFieldErrors((p) => ({ ...p, email: "" }));
                 }}
-                placeholder="colleague@company.com"
+                placeholder="name@company.com"
               />
             </FormField>
             <FormField label="Role" required error={fieldErrors.roleId}>

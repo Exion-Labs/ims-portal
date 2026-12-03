@@ -400,9 +400,9 @@ function PartsCatalogPageContent() {
         header: "Category",
         cell: ({ row }) =>
           row.original.categoryPathString ? (
-            <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-secondary)]">
-              <Folder className="h-3 w-3 text-[var(--text-muted)]" />
-              <span>{row.original.categoryPathString}</span>
+            <span className="inline-flex max-w-[220px] items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-secondary)]">
+              <Folder className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
+              <span className="truncate">{row.original.categoryPathString}</span>
             </span>
           ) : (
             <span className="text-[12px] text-[var(--text-muted)]">Uncategorized</span>
@@ -597,7 +597,7 @@ function PartsCatalogPageContent() {
               setSearchQuery(val);
               setPageIndex(0);
             }}
-            searchPlaceholder="Search by SKU, item name, or description…"
+            searchPlaceholder="Search SKU or item…"
             filters={
               <FilterChipGroup
                 options={[

@@ -1,259 +1,411 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ColumnDef } from "@tanstack/react-table";
-import { apiFetch, AuditEventView, PageResponse } from "@ims/api-client";
-import { DataTable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusBadge, toast } from "@ims/ui";
+import { apiFetch, AuditEntryDto, CursorPage } from "@ims/api-client";
+import { Badge, Button, ColumnDef, DataTable } from "@ims/ui";
+import { AuditEntryDetailDrawer } from "../../../../components/audit-entry-detail-drawer";
+import {
+  AUDIT_ACTION_LABELS,
+  AUDIT_ACTOR_TYPE_LABELS,
+  AUDIT_CATEGORY_LABELS,
+  AUDIT_ENTITY_LABELS,
+  AUDIT_OUTCOME_LABELS,
+  formatAuditLabel,
+} from "../../../../lib/constants/audit-labels";
 
-export default function AuditLogSettingsPage() {
-  const [actionFilter, setActionFilter] = useState("");
-  const [entityFilter, setEntityFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
+function outcomeVariant(outcome: string): "success" | "warning" | "destructive" | "secondary" {
+  if (outcome === "SUCCESS") return "success";
+  if (outcome === "REJECTED") return "warning";
+  if (outcome === "FAILED") return "destructive";
+  return "secondary";
+}
+
+export default function AuditLogPage() {
+  const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
+  const currentCursor = cursorStack[cursorStack.length - 1];
+
+  const [category, setCategory] = useState("");
+  const [entityType, setEntityType] = useState("");
+  const [action, setAction] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [correlationId, setCorrelationId] = useState("");
+  const [search, setSearch] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
+
+  const pageSize = 25;
+
+  const queryBody = {
+    cursor: currentCursor,
+    size: pageSize,
+    category: category || null,
+    entityType: entityType || null,
+    action: action || null,
+    outcome: outcome || null,
+    correlationId: correlationId.trim() || null,
+    search: search.trim() || null,
+    from: from ? new Date(`${from}T00:00:00Z`).toISOString() : null,
+    to: to ? new Date(`${to}T23:59:59Z`).toISOString() : null,
+  };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["settings-audit", actionFilter, entityFilter, pageIndex, pageSize],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      params.set("page", String(pageIndex));
-      params.set("size", String(pageSize));
-      if (actionFilter) params.set("action", actionFilter);
-      if (entityFilter) params.set("entityType", entityFilter);
-      return apiFetch<PageResponse<AuditEventView>>(
-        `/api/v1/settings/audit-events?${params.toString()}`
-      );
-    },
+    queryKey: ["audit-events", queryBody],
+    queryFn: () =>
+      apiFetch<CursorPage<AuditEntryDto>>("/api/v1/settings/audit-events/query", {
+        method: "POST",
+        body: JSON.stringify(queryBody),
+      }),
   });
+
+  function resetPagination() {
+    setCursorStack([null]);
+  }
 
   function handleExportCsv() {
     const params = new URLSearchParams();
-    if (actionFilter) params.set("action", actionFilter);
-    if (entityFilter) params.set("entityType", entityFilter);
-    toast.info("Exporting audit log CSV…");
+    if (category) params.set("category", category);
+    if (entityType) params.set("entityType", entityType);
+    if (action) params.set("action", action);
+    if (outcome) params.set("outcome", outcome);
+    if (correlationId.trim()) params.set("correlationId", correlationId.trim());
+    if (search.trim()) params.set("search", search.trim());
+    if (from) params.set("from", new Date(`${from}T00:00:00Z`).toISOString());
+    if (to) params.set("to", new Date(`${to}T23:59:59Z`).toISOString());
     window.location.href = `/api/v1/settings/audit-events/export?${params.toString()}`;
   }
 
-  const columns: ColumnDef<AuditEventView>[] = [
+  const columns: ColumnDef<AuditEntryDto>[] = [
     {
       accessorKey: "occurredAt",
       header: "Timestamp",
       cell: ({ row }) => (
-        <span className="font-mono text-[12px] text-[var(--text-secondary)] tabular-nums">
+        <span className="whitespace-nowrap text-xs text-slate-600">
           {new Date(row.original.occurredAt).toLocaleString()}
         </span>
       ),
     },
     {
-      accessorKey: "actorName",
-      header: "Actor",
+      accessorKey: "category",
+      header: "Category",
       cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <span className="font-medium text-[var(--text-primary)]">
-            {row.original.actorName ?? "SYSTEM"}
-          </span>
-          {row.original.actorType === "PLATFORM_SUPPORT" && (
-            <StatusBadge label="Support Session" tone="violet" />
-          )}
-        </div>
+        <span className="text-xs font-medium text-slate-700">
+          {formatAuditLabel(AUDIT_CATEGORY_LABELS, row.original.category)}
+        </span>
       ),
     },
     {
       accessorKey: "action",
       header: "Action",
-      cell: ({ row }) => {
-        const a = row.original.action;
-        const tone =
-          a === "CREATE" || a === "LOGIN"
-            ? "success"
-            : a === "DELETE" || a === "LOGIN_FAILED" || a === "TOKEN_REVOKED"
-              ? "danger"
-              : "primary";
-        return <StatusBadge label={a} tone={tone} showDot={false} />;
-      },
+      cell: ({ row }) => (
+        <span className="text-xs font-semibold text-slate-900">
+          {formatAuditLabel(AUDIT_ACTION_LABELS, row.original.action)}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "outcome",
+      header: "Outcome",
+      cell: ({ row }) => (
+        <Badge variant={outcomeVariant(row.original.outcome)}>
+          {formatAuditLabel(AUDIT_OUTCOME_LABELS, row.original.outcome)}
+        </Badge>
+      ),
     },
     {
       accessorKey: "entityType",
       header: "Entity",
       cell: ({ row }) => (
         <div>
-          <span className="font-medium text-[var(--text-primary)]">
-            {row.original.entityType}
+          <span className="text-xs font-medium text-slate-900 block">
+            {row.original.instanceId || formatAuditLabel(AUDIT_ENTITY_LABELS, row.original.entityType)}
           </span>
-          {row.original.entityId && (
-            <div className="font-mono text-[11px] text-[var(--text-muted)]">
-              {row.original.entityId.slice(0, 8)}…
-            </div>
+          <span className="text-[11px] text-slate-500">
+            {formatAuditLabel(AUDIT_ENTITY_LABELS, row.original.entityType)}
+          </span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "actorName",
+      header: "Actor",
+      cell: ({ row }) => (
+        <div>
+          <span className="text-xs font-medium text-slate-900 block">
+            {row.original.actorName || formatAuditLabel(AUDIT_ACTOR_TYPE_LABELS, row.original.actorType)}
+          </span>
+          {row.original.supportSessionId && (
+            <span className="text-[11px] text-amber-700 font-medium">Support Session</span>
           )}
         </div>
       ),
     },
     {
-      id: "changes",
-      header: "Field Diffs (Before → After)",
+      accessorKey: "changedFields",
+      header: "Changes",
       cell: ({ row }) => {
-        const entries = Object.entries(row.original.changes ?? {});
-        if (entries.length === 0) {
-          return <span className="text-[12px] text-[var(--text-muted)]">—</span>;
+        const fields = row.original.changedFields ?? [];
+        if (fields.length === 0) {
+          return (
+            <span className="text-xs text-slate-500">
+              {row.original.reason || "—"}
+            </span>
+          );
         }
         return (
-          <div className="max-w-md space-y-1 font-mono text-[11px]">
-            {entries.slice(0, 3).map(([field, val]) => {
-              const isDiff =
-                val &&
-                typeof val === "object" &&
-                ("from" in (val as any) || "to" in (val as any));
-              if (isDiff) {
-                const d = val as { from: unknown; to: unknown };
-                return (
-                  <div key={field} className="truncate">
-                    <span className="font-semibold text-[var(--text-primary)]">{field}:</span>{" "}
-                    <span className="text-[var(--status-danger-fg)]">
-                      {JSON.stringify(d.from)}
-                    </span>{" "}
-                    →{" "}
-                    <span className="text-[var(--status-success-fg)]">
-                      {JSON.stringify(d.to)}
-                    </span>
-                  </div>
-                );
-              }
-              return (
-                <div key={field} className="truncate">
-                  <span className="font-semibold text-[var(--text-primary)]">{field}:</span>{" "}
-                  <span>{JSON.stringify(val)}</span>
-                </div>
-              );
-            })}
+          <div className="flex flex-wrap gap-1 max-w-xs">
+            {fields.slice(0, 3).map((f) => (
+              <span
+                key={f}
+                className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono text-slate-700"
+              >
+                {f}
+              </span>
+            ))}
+            {fields.length > 3 && (
+              <span className="text-[11px] text-slate-500">+{fields.length - 3} more</span>
+            )}
           </div>
         );
       },
     },
+    {
+      id: "inspect",
+      header: "",
+      cell: ({ row }) => (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedAuditId(row.original.id);
+          }}
+        >
+          Details
+        </Button>
+      ),
+    },
   ];
 
   return (
-    <DataTable
-      columns={columns}
-      data={data?.content ?? []}
-      isLoading={isLoading}
-      emptyTitle="No audit events match your filter"
-      onExportCsv={handleExportCsv}
-      pageIndex={pageIndex}
-      pageSize={pageSize}
-      onPageSizeChange={(next) => {
-        setPageSize(next);
-        setPageIndex(0);
-      }}
-      totalCount={data?.totalElements}
-      onPageChange={setPageIndex}
-      renderMobileCard={(ev) => {
-        const a = ev.action;
-        const tone =
-          a === "CREATE" || a === "LOGIN"
-            ? "success"
-            : a === "DELETE" || a === "LOGIN_FAILED" || a === "TOKEN_REVOKED"
-              ? "danger"
-              : "primary";
-        const entries = Object.entries(ev.changes ?? {});
-        return (
-          <div className="space-y-1.5 text-[12px]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <StatusBadge label={a} tone={tone} showDot={false} />
-                <span className="font-medium text-[var(--text-primary)]">{ev.entityType}</span>
-              </div>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                {new Date(ev.occurredAt).toLocaleString()}
-              </span>
-            </div>
-            <div className="text-[var(--text-secondary)]">
-              Actor: <strong className="text-[var(--text-primary)]">{ev.actorName ?? "SYSTEM"}</strong>
-            </div>
-            {entries.length > 0 && (
-              <div className="space-y-0.5 rounded bg-[var(--bg-canvas)] p-2 font-mono text-[11px]">
-                {entries.slice(0, 3).map(([field, val]) => {
-                  const isDiff =
-                    val &&
-                    typeof val === "object" &&
-                    ("from" in (val as any) || "to" in (val as any));
-                  if (isDiff) {
-                    const d = val as { from: unknown; to: unknown };
-                    return (
-                      <div key={field} className="break-all">
-                        <span className="font-semibold">{field}:</span>{" "}
-                        <span className="text-[var(--status-danger-fg)]">{JSON.stringify(d.from)}</span> →{" "}
-                        <span className="text-[var(--status-success-fg)]">{JSON.stringify(d.to)}</span>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={field} className="break-all">
-                      <span className="font-semibold">{field}:</span> {JSON.stringify(val)}
-                    </div>
-                  );
-                })}
-              </div>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Audit Trail</h1>
+          <p className="text-sm text-slate-600">
+            Immutable compliance log of user actions, security events, and system operations.
+          </p>
+        </div>
+        <Button variant="secondary" onClick={handleExportCsv}>
+          Export CSV
+        </Button>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div>
+          <label htmlFor="audit-search" className="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <input
+            id="audit-search"
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              resetPagination();
+            }}
+            placeholder="Search actor or entity..."
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="audit-category" className="block text-xs font-medium text-slate-600 mb-1">Category</label>
+          <select
+            id="audit-category"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              resetPagination();
+            }}
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+          >
+            <option value="">All Categories</option>
+            {Object.entries(AUDIT_CATEGORY_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="audit-entity-type" className="block text-xs font-medium text-slate-600 mb-1">Entity Type</label>
+          <select
+            id="audit-entity-type"
+            value={entityType}
+            onChange={(e) => {
+              setEntityType(e.target.value);
+              resetPagination();
+            }}
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+          >
+            <option value="">All Entities</option>
+            {Object.entries(AUDIT_ENTITY_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="audit-action" className="block text-xs font-medium text-slate-600 mb-1">Action</label>
+          <select
+            id="audit-action"
+            value={action}
+            onChange={(e) => {
+              setAction(e.target.value);
+              resetPagination();
+            }}
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+          >
+            <option value="">All Actions</option>
+            {Object.entries(AUDIT_ACTION_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="audit-outcome" className="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
+          <select
+            id="audit-outcome"
+            value={outcome}
+            onChange={(e) => {
+              setOutcome(e.target.value);
+              resetPagination();
+            }}
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+          >
+            <option value="">All Outcomes</option>
+            {Object.entries(AUDIT_OUTCOME_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="audit-from-date" className="block text-xs font-medium text-slate-600 mb-1">From Date</label>
+          <input
+            id="audit-from-date"
+            type="date"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              resetPagination();
+            }}
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="audit-to-date" className="block text-xs font-medium text-slate-600 mb-1">To Date</label>
+          <input
+            id="audit-to-date"
+            type="date"
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value);
+              resetPagination();
+            }}
+            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="audit-correlation-id" className="block text-xs font-medium text-slate-600 mb-1">Correlation ID</label>
+          <div className="flex gap-1.5">
+            <input
+              id="audit-correlation-id"
+              type="text"
+              value={correlationId}
+              onChange={(e) => {
+                setCorrelationId(e.target.value);
+                resetPagination();
+              }}
+              placeholder="e.g. req-..."
+              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm font-mono"
+            />
+            {(category || entityType || action || outcome || correlationId || search || from || to) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCategory("");
+                  setEntityType("");
+                  setAction("");
+                  setOutcome("");
+                  setCorrelationId("");
+                  setSearch("");
+                  setFrom("");
+                  setTo("");
+                  resetPagination();
+                }}
+              >
+                Reset
+              </Button>
             )}
           </div>
-        );
-      }}
-      filterChips={
-        <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
-          <Select
-            value={actionFilter || "__all__"}
-            onValueChange={(val) => {
-              setActionFilter(val === "__all__" ? "" : val);
-              setPageIndex(0);
-            }}
-          >
-            <SelectTrigger className="w-full text-base sm:w-[155px] sm:text-[12px]">
-              <SelectValue placeholder="All Actions" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">All Actions</SelectItem>
-              <SelectItem value="CREATE">CREATE</SelectItem>
-              <SelectItem value="UPDATE">UPDATE</SelectItem>
-              <SelectItem value="DELETE">DELETE</SelectItem>
-              <SelectItem value="LOGIN">LOGIN</SelectItem>
-              <SelectItem value="LOGIN_FAILED">LOGIN_FAILED</SelectItem>
-              <SelectItem value="TOKEN_CREATED">TOKEN_CREATED</SelectItem>
-              <SelectItem value="TOKEN_REVOKED">TOKEN_REVOKED</SelectItem>
-              <SelectItem value="PERMISSION_CHANGED">PERMISSION_CHANGED</SelectItem>
-              <SelectItem value="IMPORT">IMPORT</SelectItem>
-              <SelectItem value="EXPORT">EXPORT</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={entityFilter || "__all__"}
-            onValueChange={(val) => {
-              setEntityFilter(val === "__all__" ? "" : val);
-              setPageIndex(0);
-            }}
-          >
-            <SelectTrigger className="w-full text-base sm:w-[165px] sm:text-[12px]">
-              <SelectValue placeholder="All Entities" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">All Entities</SelectItem>
-              <SelectItem value="Part">Part</SelectItem>
-              <SelectItem value="StockItem">StockItem</SelectItem>
-              <SelectItem value="Company">Company</SelectItem>
-              <SelectItem value="PurchaseOrder">PurchaseOrder</SelectItem>
-              <SelectItem value="SalesOrder">SalesOrder</SelectItem>
-              <SelectItem value="BuildOrder">BuildOrder</SelectItem>
-              <SelectItem value="TransferOrder">TransferOrder</SelectItem>
-              <SelectItem value="ReturnOrder">ReturnOrder</SelectItem>
-              <SelectItem value="Tenant">Tenant</SelectItem>
-              <SelectItem value="UserAccount">UserAccount</SelectItem>
-              <SelectItem value="Role">Role</SelectItem>
-              <SelectItem value="TenantSetting">TenantSetting</SelectItem>
-              <SelectItem value="ReferenceSequence">ReferenceSequence</SelectItem>
-              <SelectItem value="ApiToken">ApiToken</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
-      }
-    />
+      </div>
+
+      {/* Results Table */}
+      <DataTable
+        columns={columns}
+        data={data?.content ?? []}
+        isLoading={isLoading}
+      />
+
+      {/* Cursor Pagination Controls */}
+      <div className="flex items-center justify-between text-xs text-slate-600">
+        <span>Page {cursorStack.length}</span>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={cursorStack.length <= 1}
+            onClick={() => setCursorStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!data?.hasMore || !data?.nextCursor}
+            onClick={() => {
+              if (data?.nextCursor) {
+                setCursorStack((prev) => [...prev, data.nextCursor]);
+              }
+            }}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+
+      <AuditEntryDetailDrawer
+        auditId={selectedAuditId}
+        onClose={() => setSelectedAuditId(null)}
+        onFilterByCorrelation={(cid) => {
+          setCorrelationId(cid);
+          resetPagination();
+        }}
+      />
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { attachAuthCookies, BACKEND_URL, SpringAuthTokensResponse } from "@/lib/bff";
+import { attachAuthCookies, BACKEND_URL, forwardAuditHeaders, SpringAuthTokensResponse } from "@/lib/bff";
 
 export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
@@ -39,9 +39,11 @@ export async function POST(req: NextRequest) {
 
   let upstream: Response;
   try {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    forwardAuditHeaders(req, headers);
     upstream = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ email, password }),
     });
   } catch {

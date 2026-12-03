@@ -185,7 +185,7 @@ export default function SequencesSettingsPage() {
         Reference Number Sequences
       </h2>
       <p className="mt-0.5 text-[13px] text-muted-foreground">
-        Per-tenant atomic document counters incremented using JPA `PESSIMISTIC_WRITE` locks.
+        Configure automatic numbering prefixes and starting numbers for orders and receipts.
       </p>
 
       <div className="mt-5 divide-y divide-border rounded-[8px] border border-border">

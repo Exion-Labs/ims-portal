@@ -237,7 +237,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
                     onSelectDone?.();
                   }}
                   className={cn(
-                    "flex min-w-0 flex-1 items-center justify-between rounded-[8px] px-2 py-2 text-left text-[13px] lg:py-1.5",
+                    "flex min-w-0 flex-1 items-center justify-between rounded-[8px] px-1 py-2 text-left text-[13px] lg:py-1.5",
                     active
                       ? "bg-[var(--brand-tint)] font-semibold text-[var(--brand-primary)]"
                       : "text-foreground"
@@ -401,7 +401,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
         </Sheet>
       </div>
 
-      <Card className="hidden p-4 lg:block">{renderTreeBody()}</Card>
+      <Card className="hidden p-3 lg:block">{renderTreeBody()}</Card>
     </>
   );
 }

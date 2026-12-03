@@ -1089,7 +1089,7 @@ function StockAndLocationsPageContent() {
               setSearchQuery(val);
               setPageIndex(0);
             }}
-            searchPlaceholder="Search batch code, serial number, or custom barcode…"
+            searchPlaceholder="Search batch, serial, or barcode…"
             filters={
               <Select
                 value={statusFilter || "__all__"}
