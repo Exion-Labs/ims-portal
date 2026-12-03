@@ -438,6 +438,80 @@ export interface AuditEventView {
   reason: string | null;
 }
 
+export interface CursorPage<T> {
+  content: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  size: number;
+}
+
+export interface AuditPropertyDto {
+  name: string;
+  before: unknown;
+  after: unknown;
+  changed: boolean;
+}
+
+export interface AuditFieldDiffDto {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface AuditEntryDto {
+  id: string;
+  auditSeq: number;
+  occurredAt: string;
+  category: string;
+  entityType: string;
+  entityId: string | null;
+  instanceId: string | null;
+  action: string;
+  outcome: "SUCCESS" | "REJECTED" | "FAILED" | string;
+  actorType: "USER" | "API_TOKEN" | "SYSTEM_JOB" | "PLATFORM_SUPPORT" | "DEFAULT" | string;
+  actorId: string | null;
+  actorName: string | null;
+  source: string;
+  supportSessionId: string | null;
+  correlationId: string | null;
+  reason: string | null;
+  changedFields: string[];
+}
+
+export interface AuditEntryDetailDto extends AuditEntryDto {
+  properties: AuditPropertyDto[];
+  changes: AuditFieldDiffDto[];
+  details: Record<string, unknown>;
+  requestId: string | null;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export interface PlatformAuditEntryDto {
+  id: string;
+  auditSeq: number;
+  occurredAt: string;
+  actorType: string;
+  platformUserId: string | null;
+  actorEmail: string | null;
+  action: string;
+  outcome: "SUCCESS" | "REJECTED" | "FAILED" | string;
+  targetType: string | null;
+  targetId: string | null;
+  targetLabel: string | null;
+  reason: string | null;
+  changedFields: string[];
+}
+
+export interface PlatformAuditEntryDetailDto extends PlatformAuditEntryDto {
+  properties: AuditPropertyDto[];
+  changes: AuditFieldDiffDto[];
+  details: Record<string, unknown>;
+  requestId: string | null;
+  ip: string | null;
+  userAgent: string | null;
+}
+
 export interface PageResponse<T> {
   content: T[];
   totalElements: number;

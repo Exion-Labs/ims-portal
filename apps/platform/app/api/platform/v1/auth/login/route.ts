@@ -26,12 +26,20 @@ export async function POST(req: NextRequest) {
 
   let res: Response;
   try {
+    const xff = req.headers.get("x-forwarded-for");
+    const realIp = req.headers.get("x-real-ip");
+    const clientIp = xff ? xff.split(",")[0].trim() : (realIp ?? "127.0.0.1");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "X-Proxy-Secret": PROXY_SECRET,
+      "X-Request-Id": req.headers.get("x-request-id") ?? crypto.randomUUID(),
+      "X-Forwarded-For": clientIp,
+    };
+    const ua = req.headers.get("user-agent");
+    if (ua) headers["User-Agent"] = ua;
     res = await fetch(`${BACKEND_URL}/api/platform/v1/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Proxy-Secret": PROXY_SECRET,
-      },
+      headers,
       body: JSON.stringify({ email, password }),
     });
   } catch {
