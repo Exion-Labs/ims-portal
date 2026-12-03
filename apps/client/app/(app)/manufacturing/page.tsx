@@ -214,8 +214,8 @@ export default function ManufacturingPage() {
           columns={3}
           items={[
             { label: "Total Build Orders", value: buildPage?.totalElements ?? 0 },
-            { label: "Pending (Page)", value: pendingCount },
-            { label: "In Production (Page)", value: inProdCount },
+            { label: "Pending", value: pendingCount },
+            { label: "In Production", value: inProdCount },
           ]}
         />
 
@@ -268,7 +268,7 @@ export default function ManufacturingPage() {
             emptyDescription="Create a build order for any assembly part with a Bill of Materials."
             emptyAction={
               hasPermission("BUILD:CREATE") ? (
-                <Button type="button" onClick={() => setShowCreate(true)}>
+                <Button type="button" variant="outline" onClick={() => setShowCreate(true)}>
                   Create Build Order
                 </Button>
               ) : undefined

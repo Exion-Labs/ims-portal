@@ -86,8 +86,9 @@ vi.mock("@ims/api-client", async (importOriginal) => {
 describe("client app pages and audit detail drawer", () => {
   it("renders DashboardPage KPIs and tenant metadata", () => {
     render(<DashboardPage />);
-    expect(screen.getByText("Workspace Overview")).toBeInTheDocument();
-    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
+    expect(screen.getByText("Parts in Catalog")).toBeInTheDocument();
+    expect(screen.getByText("Region & Currency")).toBeInTheDocument();
+    expect(screen.getByText("USD · UTC")).toBeInTheDocument();
     expect(screen.getByText("12 / 5000")).toBeInTheDocument();
     expect(screen.getByText("3 / 10")).toBeInTheDocument();
   });

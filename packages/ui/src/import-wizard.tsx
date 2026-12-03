@@ -179,17 +179,29 @@ export function ImportWizard({
     }
   }
 
+  const stepLabel =
+    step === "UPLOAD"
+      ? "Upload"
+      : step === "MAP"
+        ? "Map"
+        : step === "DRY_RUN"
+          ? "Dry Run"
+          : "Done";
+  const formattedTargetType = targetType
+    ? targetType.charAt(0).toUpperCase() + targetType.slice(1).toLowerCase()
+    : targetType;
+
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between border-b border-border pb-3">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="h-4 w-4 text-primary" />
           <h3 className="text-[15px] font-semibold text-foreground">
-            Import {targetType} (CSV / XLSX)
+            Import {formattedTargetType} (CSV / XLSX)
           </h3>
         </div>
         <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          <StatusBadge label={`Step · ${step}`} tone="primary" />
+          <StatusBadge label={`Step · ${stepLabel}`} tone="primary" />
         </div>
       </div>
 
@@ -206,7 +218,7 @@ export function ImportWizard({
             {busy ? "Parsing file…" : "Click to select a .csv or .xlsx file"}
           </span>
           <span className="mt-1 text-[12px] text-[var(--text-muted)]">
-            Max 10 MB · Up to 10,000 rows · Zip-bomb and formula-injection protected
+            Max 10 MB · Up to 10,000 rows
           </span>
           <input
             type="file"

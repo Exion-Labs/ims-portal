@@ -214,7 +214,7 @@ export default function AuditLogPage() {
               setSearch(e.target.value);
               resetPagination();
             }}
-            placeholder="Actor, entity label, reason..."
+            placeholder="Search actor or entity..."
             className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
           />
         </div>

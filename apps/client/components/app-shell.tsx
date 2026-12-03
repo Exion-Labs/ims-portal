@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Bell,
   Boxes,
   ChevronDown,
   Cpu,
@@ -30,6 +31,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -62,21 +66,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const userInitial = (me?.fullName || me?.email || "U").trim().charAt(0).toUpperCase();
 
-  const currentMenuLabel = (() => {
+  const currentBreadcrumb: { section?: string; page: string } = (() => {
     if (pathname === "/") {
-      return "Dashboard";
+      return { section: "Overview", page: "Dashboard" };
     }
     if (pathname.startsWith("/settings")) {
       const settingMatch = SETTINGS_NAV.find((item) => pathname.startsWith(item.href));
-      return settingMatch ? `Tenant Settings · ${settingMatch.label}` : "Tenant Settings";
+      return {
+        section: "Tenant Settings",
+        page: settingMatch ? settingMatch.label : "Organization",
+      };
     }
     for (const group of NAV_GROUPS) {
       const match = group.items.find(
         (item) => item.href !== "/" && pathname.startsWith(item.href)
       );
-      if (match) return match.label;
+      if (match) return { section: group.group, page: match.label };
     }
-    return pathname;
+    return { page: pathname };
   })();
 
   const [loggingOut, setLoggingOut] = useState(false);
@@ -255,26 +262,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </TooltipContent>
               </Tooltip>
             </div>
-
-            {/* ⌘K Command Palette Trigger */}
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              title="Quick jump (⌘K)"
-              className={`mt-3 flex h-9 w-full items-center rounded-[8px] border border-border bg-background text-[12px] text-muted-foreground hover:border-primary/50 hover:text-foreground ${
-                sidebarCollapsed ? "justify-center px-0" : "justify-between px-3"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Search className="h-3.5 w-3.5 shrink-0" />
-                {!sidebarCollapsed && <span>Quick jump…</span>}
-              </span>
-              {!sidebarCollapsed && (
-                <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">
-                  ⌘K
-                </kbd>
-              )}
-            </button>
           </div>
 
           {renderNavGroups(sidebarCollapsed)}
@@ -330,9 +317,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="h-4 w-4" />
               </Button>
-              <div className="truncate text-[14px] font-semibold text-foreground">
-                {currentMenuLabel}
-              </div>
+              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                {currentBreadcrumb.section && (
+                  <>
+                    <span className="truncate text-muted-foreground">
+                      {currentBreadcrumb.section}
+                    </span>
+                    <span className="text-muted-foreground/60">/</span>
+                  </>
+                )}
+                <span className="truncate font-semibold text-foreground">
+                  {currentBreadcrumb.page}
+                </span>
+              </nav>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -346,6 +343,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Search className="h-4 w-4" />
               </Button>
+
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                title="Quick jump (⌘K)"
+                className="hidden h-9 w-64 items-center justify-between rounded-[8px] border border-border bg-background px-3 text-[12px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground lg:flex"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span>Quick jump…</span>
+                </span>
+                <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Notifications"
+                    title="Notifications"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <Bell className="h-4 w-4" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-72 p-4">
+                  <div className="text-[13px] font-semibold text-foreground">Notifications</div>
+                  <p className="mt-1 text-[12px] text-muted-foreground">
+                    No new notifications.
+                  </p>
+                </PopoverContent>
+              </Popover>
 
               {canUseEditMode && (
                 <span

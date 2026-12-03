@@ -61,6 +61,7 @@ export default function TransfersAndReturnsPage() {
   const [transfersPage, setTransfersPage] = useState<PageResponse<TransferOrderView> | null>(null);
   const [returnsPage, setReturnsPage] = useState<PageResponse<ReturnOrderView> | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -126,6 +127,7 @@ export default function TransfersAndReturnsPage() {
         size: String(pageSize),
       });
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (statusFilter) params.set("status", statusFilter);
       if (sorting.length > 0) {
         params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
       }
@@ -146,7 +148,7 @@ export default function TransfersAndReturnsPage() {
     } finally {
       setLoading(false);
     }
-  }, [entitlementsLoading, transfersEnabled, returnsEnabled, tab, pageIndex, pageSize, sorting, searchQuery]);
+  }, [entitlementsLoading, transfersEnabled, returnsEnabled, tab, pageIndex, pageSize, sorting, searchQuery, statusFilter]);
 
   useEffect(() => {
     loadData();
@@ -415,6 +417,31 @@ export default function TransfersAndReturnsPage() {
 
   return (
     <div className="space-y-6">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          setTab(v as "transfers" | "returns");
+          setPageIndex(0);
+          setStatusFilter("");
+          setSorting([]);
+        }}
+      >
+        <TabsList>
+          {transfersEnabled && (
+            <TabsTrigger value="transfers">
+              <ArrowLeftRight className="h-4 w-4" />
+              <span>Transfer Orders ({transfersPage?.totalElements ?? 0})</span>
+            </TabsTrigger>
+          )}
+          {returnsEnabled && (
+            <TabsTrigger value="returns">
+              <RotateCcw className="h-4 w-4" />
+              <span>Return Orders ({returnsPage?.totalElements ?? 0})</span>
+            </TabsTrigger>
+          )}
+        </TabsList>
+      </Tabs>
+
       <ListToolbar
         hideActionsOnMobile
         mobileTopAction={
@@ -452,29 +479,24 @@ export default function TransfersAndReturnsPage() {
           tab === "transfers" ? "Search transfer reference or description…" : "Search RMA reference…"
         }
         filters={
-          <Tabs
-            value={tab}
-            onValueChange={(v) => {
-              setTab(v as "transfers" | "returns");
+          <Select
+            value={statusFilter || "__all__"}
+            onValueChange={(val) => {
+              setStatusFilter(val === "__all__" ? "" : val);
               setPageIndex(0);
-              setSorting([]);
             }}
           >
-            <TabsList>
-              {transfersEnabled && (
-                <TabsTrigger value="transfers">
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                  <span>Transfer Orders ({transfersPage?.totalElements ?? 0})</span>
-                </TabsTrigger>
-              )}
-              {returnsEnabled && (
-                <TabsTrigger value="returns">
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Return Orders ({returnsPage?.totalElements ?? 0})</span>
-                </TabsTrigger>
-              )}
-            </TabsList>
-          </Tabs>
+            <SelectTrigger className="h-9 w-[160px] text-[12px]">
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All Statuses</SelectItem>
+              <SelectItem value="PENDING">Pending</SelectItem>
+              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+              <SelectItem value="COMPLETE">Complete</SelectItem>
+              <SelectItem value="CANCELLED">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
         }
         secondaryAction={
           hasPermission("ORDER:CREATE") && returnsEnabled ? (

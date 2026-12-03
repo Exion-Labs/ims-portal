@@ -4,6 +4,44 @@ import React from "react";
 import { Card, Progress, StatusBadge } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 
+const QUOTA_LABELS: Record<string, string> = {
+  MAX_USERS: "Active Users",
+  MAX_PARTS: "Parts Catalog",
+  MAX_LOCATIONS: "Stock Locations",
+  MAX_WEBHOOKS: "Active Webhooks",
+  STORAGE_MB: "Storage (MB)",
+  API_RATE_PER_MIN: "API Rate / Min",
+};
+
+const FEATURE_LABELS: Record<string, string> = {
+  PARTS: "Parts",
+  STOCK: "Stock",
+  COMPANIES: "Companies",
+  API_ACCESS: "API Access",
+  IMPORT_EXPORT: "Import & Export",
+  SERIAL_TRACKING: "Serial Tracking",
+  QUALITY_TESTS: "Quality Tests",
+  BARCODES: "Barcodes",
+  MULTI_CURRENCY: "Multi-Currency",
+  PURCHASING: "Purchasing",
+  MANUFACTURING: "Manufacturing",
+  SALES: "Sales",
+  RETURNS: "Returns",
+  TRANSFERS: "Transfers",
+  PRICING_ROLLUP: "Pricing Rollup",
+  CUSTOM_REPORTS: "Custom Reports",
+  WEBHOOKS: "Webhooks",
+  REALTIME: "Real-Time Events",
+};
+
+function formatEntitlementKey(key: string, map: Record<string, string>): string {
+  if (map[key]) return map[key];
+  return key
+    .split("_")
+    .map((w) => (w ? w[0] + w.slice(1).toLowerCase() : w))
+    .join(" ");
+}
+
 export default function PlanAndFeaturesPage() {
   const { me } = useEntitlements();
 
@@ -59,11 +97,11 @@ export default function PlanAndFeaturesPage() {
                 key={lf.featureKey}
                 className="rounded-[10px] border border-[var(--border-subtle)] p-4"
               >
-                <div className="flex items-center justify-between text-[13px]">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
                   <span className="font-medium text-[var(--text-primary)]">
                     {lf.description}
                   </span>
-                  <span className="font-mono font-semibold tabular-nums">
+                  <span className="font-mono font-semibold tabular-nums whitespace-nowrap">
                     {used} / {limit}
                   </span>
                 </div>
@@ -74,8 +112,10 @@ export default function PlanAndFeaturesPage() {
                   />
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                  <span className="font-mono">{lf.featureKey}</span>
-                  <span>Source: {lf.source}</span>
+                  <span className="font-mono">
+                    {formatEntitlementKey(lf.featureKey, QUOTA_LABELS)}
+                  </span>
+                  <span>{lf.source === "PLAN" ? "Plan Limit" : `Source: ${lf.source}`}</span>
                 </div>
               </div>
             );
@@ -99,7 +139,7 @@ export default function PlanAndFeaturesPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-medium text-foreground">
-                    {bf.featureKey}
+                    {formatEntitlementKey(bf.featureKey, FEATURE_LABELS)}
                   </span>
                   <StatusBadge
                     label={bf.source}
