@@ -323,7 +323,7 @@ export default function CompaniesPage() {
         header: "Contact / Website",
         cell: ({ row }) => (
           <div className="text-[12px] text-[var(--text-secondary)]">
-            {row.original.email ?? row.original.website ?? "—"}
+            {row.original.email?.trim() || row.original.website?.trim() || "—"}
           </div>
         ),
       },

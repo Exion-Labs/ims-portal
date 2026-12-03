@@ -163,7 +163,7 @@ export default function ApiTokensSettingsPage() {
               </h2>
             </div>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
-              API tokens authenticate directly against Spring Boot using SHA-256 hash verification and per-token rate limiting.
+              Generate scoped API tokens for programmatic access with per-token rate limiting.
             </p>
 
             {createdSecret && (

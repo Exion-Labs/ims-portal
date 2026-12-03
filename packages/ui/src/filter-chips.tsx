@@ -16,12 +16,14 @@ export function FilterChipGroup<T extends string = string>({
   isSelected,
   onToggle,
   mono = false,
+  size = "default",
   className,
 }: {
   options: readonly FilterChipOption<T>[];
   isSelected: (id: T) => boolean;
   onToggle: (id: T) => void;
   mono?: boolean;
+  size?: "default" | "compact";
   className?: string;
 }) {
   return (
@@ -39,7 +41,10 @@ export function FilterChipGroup<T extends string = string>({
             type="button"
             onClick={() => onToggle(opt.id)}
             className={cn(
-              "h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] font-medium transition-colors",
+              "shrink-0 whitespace-nowrap border font-medium transition-colors",
+              size === "compact"
+                ? "rounded-md px-2 py-0.5 text-[11px]"
+                : "h-8 rounded-full px-3 text-[12px]",
               mono && "font-mono text-[11px]",
               active
                 ? "border-[var(--brand-primary)] bg-[var(--brand-tint)] text-[var(--brand-primary)]"

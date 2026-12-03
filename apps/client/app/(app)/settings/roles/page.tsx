@@ -174,6 +174,7 @@ export default function RolesSettingsPage() {
           <FilterChipGroup
             className="mt-4"
             mono
+            size="compact"
             options={(availablePerms ?? []).map((p) => ({ id: p, label: p }))}
             isSelected={(p) => selectedPerms.has(p)}
             onToggle={togglePerm}
