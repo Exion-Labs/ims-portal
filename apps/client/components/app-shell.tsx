@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Bell,
   Boxes,
   ChevronDown,
   Cpu,
@@ -31,9 +30,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -50,6 +46,7 @@ import { isNavItemVisible, NAV_GROUPS, SETTINGS_NAV } from "@/lib/constants";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { CommandPalette } from "./command-palette";
+import { NotificationBell } from "./notification-bell";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -359,24 +356,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </kbd>
               </button>
 
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Notifications"
-                    title="Notifications"
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <Bell className="h-4 w-4" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-72 p-4">
-                  <div className="text-[13px] font-semibold text-foreground">Notifications</div>
-                  <p className="mt-1 text-[12px] text-muted-foreground">
-                    No new notifications.
-                  </p>
-                </PopoverContent>
-              </Popover>
+              <NotificationBell />
 
               {canUseEditMode && (
                 <span
