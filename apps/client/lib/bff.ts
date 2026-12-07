@@ -29,7 +29,7 @@ export function attachAuthCookies(
   response.cookies.set(ACCESS_COOKIE_NAME, tokens.accessToken, {
     httpOnly: true,
     secure: IS_PROD,
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     maxAge: tokens.expiresInSeconds,
   });
@@ -37,7 +37,7 @@ export function attachAuthCookies(
   response.cookies.set(REFRESH_COOKIE_NAME, tokens.refreshToken, {
     httpOnly: true,
     secure: IS_PROD,
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 14, // 14 days
   });
@@ -63,4 +63,33 @@ export function forwardAuditHeaders(req: Request, headers: Headers): void {
   const realIp = req.headers.get("x-real-ip");
   const clientIp = xff ? xff.split(",")[0].trim() : (realIp ?? "127.0.0.1");
   headers.set("X-Forwarded-For", clientIp);
+}
+
+export async function refreshTokensWithBackend(
+  req: Request,
+  refreshToken: string
+): Promise<
+  | { ok: true; tokens: SpringAuthTokensResponse }
+  | { ok: false; status: number; data: unknown }
+> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  forwardAuditHeaders(req, headers);
+  try {
+    const upstream = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ refreshToken }),
+    });
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      return { ok: false, status: upstream.status, data };
+    }
+    return { ok: true, tokens: data as SpringAuthTokensResponse };
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      data: { code: "BAD_GATEWAY", message: "Authentication service is unavailable" },
+    };
+  }
 }

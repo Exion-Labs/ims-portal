@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ACCESS_COOKIE_NAME, BACKEND_URL, forwardAuditHeaders } from "@/lib/bff";
+import {
+  ACCESS_COOKIE_NAME,
+  attachAuthCookies,
+  BACKEND_URL,
+  clearAuthCookies,
+  forwardAuditHeaders,
+  REFRESH_COOKIE_NAME,
+  refreshTokensWithBackend,
+  SpringAuthTokensResponse,
+} from "@/lib/bff";
 
 async function proxyToBackend(
   req: NextRequest,
@@ -50,7 +59,21 @@ async function proxyToBackend(
     headers.set("If-Match", ifMatch);
   }
 
-  const accessToken = req.cookies.get(ACCESS_COOKIE_NAME)?.value;
+  let accessToken = req.cookies.get(ACCESS_COOKIE_NAME)?.value;
+  const refreshToken = req.cookies.get(REFRESH_COOKIE_NAME)?.value;
+  let refreshedTokens: SpringAuthTokensResponse | null = null;
+  let clearCookiesOnResponse = false;
+
+  if (!accessToken && refreshToken) {
+    const refreshResult = await refreshTokensWithBackend(req, refreshToken);
+    if (refreshResult.ok) {
+      refreshedTokens = refreshResult.tokens;
+      accessToken = refreshResult.tokens.accessToken;
+    } else if (refreshResult.status === 401 || refreshResult.status === 403) {
+      clearCookiesOnResponse = true;
+    }
+  }
+
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
@@ -68,7 +91,18 @@ async function proxyToBackend(
     }
   }
 
-  const upstream = await fetch(targetUrl, init);
+  let upstream = await fetch(targetUrl, init);
+
+  if (upstream.status === 401 && refreshToken && !refreshedTokens) {
+    const refreshResult = await refreshTokensWithBackend(req, refreshToken);
+    if (refreshResult.ok) {
+      refreshedTokens = refreshResult.tokens;
+      headers.set("Authorization", `Bearer ${refreshResult.tokens.accessToken}`);
+      upstream = await fetch(targetUrl, init);
+    } else if (refreshResult.status === 401 || refreshResult.status === 403) {
+      clearCookiesOnResponse = true;
+    }
+  }
 
   const responseHeaders = new Headers();
   const upstreamContentType = upstream.headers.get("content-type");
@@ -87,14 +121,22 @@ async function proxyToBackend(
   }
 
   if (upstream.status === 204) {
-    return new NextResponse(null, { status: 204, headers: responseHeaders });
+    const res = new NextResponse(null, { status: 204, headers: responseHeaders });
+    return refreshedTokens ? attachAuthCookies(res, refreshedTokens) : res;
   }
 
   const body = await upstream.arrayBuffer();
-  return new NextResponse(body, {
+  const res = new NextResponse(body, {
     status: upstream.status,
     headers: responseHeaders,
   });
+  if (refreshedTokens) {
+    return attachAuthCookies(res, refreshedTokens);
+  }
+  if (clearCookiesOnResponse && upstream.status === 401) {
+    return clearAuthCookies(res);
+  }
+  return res;
 }
 
 export const GET = proxyToBackend;
