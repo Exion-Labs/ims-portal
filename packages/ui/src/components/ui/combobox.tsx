@@ -47,23 +47,21 @@ export function Combobox({
 }) {
   const [open, setOpen] = React.useState(false);
   const selected = options.find((o) => o.value === value);
-  const labelRef = React.useRef<HTMLSpanElement | null>(null);
+  const [labelEl, setLabelEl] = React.useState<HTMLSpanElement | null>(null);
   const [isOverflowing, setIsOverflowing] = React.useState(false);
 
-  const measureOverflow = React.useCallback(() => {
-    const el = labelRef.current;
+  const measureOverflow = React.useCallback((el: HTMLSpanElement | null) => {
     if (!el) return;
     setIsOverflowing(el.scrollWidth > el.clientWidth + 1);
   }, []);
 
   React.useEffect(() => {
-    measureOverflow();
-    const el = labelRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measureOverflow);
-    observer.observe(el);
+    measureOverflow(labelEl);
+    if (!labelEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureOverflow(labelEl));
+    observer.observe(labelEl);
     return () => observer.disconnect();
-  }, [selected?.label, measureOverflow]);
+  }, [labelEl, selected?.label, measureOverflow]);
 
   const triggerButton = (
     <Button
@@ -80,7 +78,7 @@ export function Combobox({
         className
       )}
     >
-      <span ref={labelRef} className="truncate">
+      <span ref={setLabelEl} className="truncate">
         {selected ? selected.label : placeholder}
       </span>
       <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />

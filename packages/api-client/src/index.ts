@@ -12,6 +12,8 @@ if (typeof BroadcastChannel !== "undefined") {
     channel.addEventListener("message", (event) => {
       if (event.data?.type === "refreshed" && typeof event.data.at === "number") {
         lastRefreshedAt = Math.max(lastRefreshedAt, event.data.at);
+      } else if (event.data?.type === "signed-out") {
+        lastRefreshedAt = 0;
       }
     });
   } catch {
@@ -73,6 +75,22 @@ async function tryRefreshSession(): Promise<RefreshOutcome> {
  */
 export async function refreshSession(): Promise<boolean> {
   return (await tryRefreshSession()) === "ok";
+}
+
+/**
+ * Resets client-side refresh deduplication state and notifies other tabs on sign-out.
+ */
+export function notifyAuthSignedOut(): void {
+  lastRefreshedAt = 0;
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const channel = new BroadcastChannel("ims-auth");
+      channel.postMessage({ type: "signed-out" });
+      channel.close();
+    } catch {
+      // ignore restricted environments
+    }
+  }
 }
 
 export class ApiError extends Error {

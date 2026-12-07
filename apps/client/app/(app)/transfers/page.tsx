@@ -205,12 +205,22 @@ export default function StockTransfersPage() {
         id: "route",
         header: "Route",
         cell: ({ row }) => (
-          <TruncatedText
-            text={`${row.original.sourceLocationPath} → ${row.original.destinationLocationPath}`}
-            label="Transfer Route"
-            maxWidthClass="max-w-md"
-            className="text-[13px] font-medium text-foreground"
-          />
+          <div className="min-w-0">
+            <TruncatedText
+              text={`${row.original.sourceLocationPath} → ${row.original.destinationLocationPath}`}
+              label="Transfer Route"
+              maxWidthClass="max-w-md"
+              className="text-[13px] font-medium text-foreground"
+            />
+            {row.original.description && (
+              <TruncatedText
+                text={row.original.description}
+                label="Transfer Description"
+                maxWidthClass="max-w-md"
+                className="mt-0.5 text-[12px] text-muted-foreground"
+              />
+            )}
+          </div>
         ),
       },
       {

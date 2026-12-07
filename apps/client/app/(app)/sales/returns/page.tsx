@@ -57,6 +57,7 @@ export default function CustomerReturnsPage() {
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
 
   const [showCreateRma, setShowCreateRma] = useState(false);
+  const [currencyOverridden, setCurrencyOverridden] = useState(false);
   const [rmaForm, setRmaForm] = useState({
     customerId: "",
     salesOrderId: "",
@@ -68,6 +69,22 @@ export default function CustomerReturnsPage() {
   });
   const [rmaError, setRmaError] = useState<string | null>(null);
   const [creatingRma, setCreatingRma] = useState(false);
+
+  useEffect(() => {
+    if (me?.baseCurrency && !currencyOverridden) {
+      setRmaForm((prev) => ({ ...prev, currency: me.baseCurrency }));
+    }
+  }, [me?.baseCurrency, currencyOverridden]);
+
+  function openCreateRmaModal() {
+    setRmaError(null);
+    setCurrencyOverridden(false);
+    setRmaForm((prev) => ({
+      ...prev,
+      currency: me?.baseCurrency ?? "LKR",
+    }));
+    setShowCreateRma(true);
+  }
   const fetchCustomerSalesOrders = useMemo(
     () => fetchSalesOrderOptions(rmaForm.customerId || undefined),
     [rmaForm.customerId]
@@ -247,10 +264,7 @@ export default function CustomerReturnsPage() {
             hasPermission("ORDER:CREATE")
               ? {
                   label: "New Return (RMA)",
-                  onClick: () => {
-                    setRmaError(null);
-                    setShowCreateRma(true);
-                  },
+                  onClick: openCreateRmaModal,
                 }
               : undefined
           }
@@ -268,7 +282,7 @@ export default function CustomerReturnsPage() {
             emptyDescription="Create an RMA to receive and inspect returned items from a customer."
             emptyAction={
               hasPermission("ORDER:CREATE") ? (
-                <Button type="button" onClick={() => setShowCreateRma(true)}>
+                <Button type="button" onClick={openCreateRmaModal}>
                   <Plus className="h-4 w-4" />
                   <span>New Return (RMA)</span>
                 </Button>
@@ -364,7 +378,10 @@ export default function CustomerReturnsPage() {
             <FormField label="Currency">
               <CurrencySelect
                 value={rmaForm.currency}
-                onValueChange={(val) => setRmaForm({ ...rmaForm, currency: val })}
+                onValueChange={(val) => {
+                  setCurrencyOverridden(true);
+                  setRmaForm({ ...rmaForm, currency: val });
+                }}
               />
             </FormField>
           </div>

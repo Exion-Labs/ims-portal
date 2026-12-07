@@ -116,7 +116,7 @@ export default function PartDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const partId = params.id;
-  const { hasPermission, hasFeature } = useEntitlements();
+  const { me, hasPermission, hasFeature } = useEntitlements();
   const { editMode } = useEditMode();
 
   const [part, setPart] = useState<PartView | null>(null);
@@ -334,7 +334,11 @@ export default function PartDetailPage() {
   const costPrice = useMemo(() => readMetaNumber(part?.metadata, "costPrice"), [part]);
   const sellingPrice = useMemo(() => readMetaNumber(part?.metadata, "sellingPrice"), [part]);
   const taxRate = useMemo(() => readMetaNumber(part?.metadata, "taxRate"), [part]);
-  const currency = useMemo(() => readMetaString(part?.metadata, "currency", "LKR"), [part]);
+  const storedCurrency = useMemo(() => readMetaString(part?.metadata, "currency", ""), [part]);
+  const currency = useMemo(
+    () => storedCurrency || me?.baseCurrency || "LKR",
+    [storedCurrency, me?.baseCurrency]
+  );
   const barcodeValue = useMemo(
     () => readMetaString(part?.metadata, "barcode", part?.ipn ?? ""),
     [part]
@@ -402,7 +406,10 @@ export default function PartDetailPage() {
       if (parsed.data.taxRate !== null) nextMetadata.taxRate = parsed.data.taxRate;
       else delete nextMetadata.taxRate;
 
-      nextMetadata.currency = editForm.currency || "LKR";
+      const nextCurrency = editForm.currency.trim().toUpperCase();
+      if (storedCurrency || (nextCurrency && nextCurrency !== (me?.baseCurrency ?? "LKR"))) {
+        nextMetadata.currency = nextCurrency || storedCurrency || "LKR";
+      }
       if (parsed.data.barcode !== null) nextMetadata.barcode = parsed.data.barcode;
       else delete nextMetadata.barcode;
 

@@ -51,6 +51,7 @@ import {
   WORKSPACE_DOMAINS,
   type NavGroup,
 } from "@/lib/constants";
+import { notifyAuthSignedOut } from "@ims/api-client";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { CommandPalette } from "./command-palette";
@@ -201,6 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         toast.error("Failed to sign out");
         return;
       }
+      notifyAuthSignedOut();
       queryClient.clear();
       toast.info("Signed out");
       router.push("/login");

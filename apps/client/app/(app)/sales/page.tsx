@@ -85,11 +85,12 @@ function SalesOrdersPageContent() {
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [currencyOverridden, setCurrencyOverridden] = useState(false);
   const [form, setForm] = useState({
     customerId: "",
     customerReference: "",
     description: "",
-    currency: "LKR",
+    currency: me?.baseCurrency ?? "LKR",
     targetDate: "",
     notes: "",
     discountType: "NONE" as OrderDiscountType,
@@ -101,6 +102,16 @@ function SalesOrdersPageContent() {
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [navigatingToOrder, setNavigatingToOrder] = useState(false);
 
+  function openCreateModal() {
+    setFormError(null);
+    setCurrencyOverridden(false);
+    setForm((prev) => ({
+      ...prev,
+      currency: me?.baseCurrency ?? "LKR",
+    }));
+    setShowCreate(true);
+  }
+
   useEffect(() => {
     if (!showCreate || !form.customerId) {
       setSelectedCustomerSummary(null);
@@ -111,12 +122,15 @@ function SalesOrdersPageContent() {
       .then((summary) => {
         if (!active) return;
         setSelectedCustomerSummary(summary);
-        if (summary.defaultPaymentTerms) {
-          setForm((prev) => ({
-            ...prev,
-            paymentTerms: summary.defaultPaymentTerms as PaymentTerms,
-          }));
-        }
+        setForm((prev) => ({
+          ...prev,
+          ...(summary.defaultPaymentTerms
+            ? { paymentTerms: summary.defaultPaymentTerms as PaymentTerms }
+            : {}),
+          ...(!currencyOverridden
+            ? { currency: summary.defaultCurrency || me?.baseCurrency || "LKR" }
+            : {}),
+        }));
       })
       .catch(() => {
         if (active) setSelectedCustomerSummary(null);
@@ -124,7 +138,7 @@ function SalesOrdersPageContent() {
     return () => {
       active = false;
     };
-  }, [showCreate, form.customerId]);
+  }, [showCreate, form.customerId, currencyOverridden, me?.baseCurrency]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -329,7 +343,7 @@ function SalesOrdersPageContent() {
             hasPermission("ORDER:CREATE")
               ? {
                   label: "New Sales Order",
-                  onClick: () => setShowCreate(true),
+                  onClick: openCreateModal,
                 }
               : undefined
           }
@@ -352,7 +366,7 @@ function SalesOrdersPageContent() {
             emptyDescription="Create a sales order for a customer company."
             emptyAction={
               hasPermission("ORDER:CREATE") ? (
-                <Button type="button" onClick={() => setShowCreate(true)}>
+                <Button type="button" onClick={openCreateModal}>
                   <Plus className="h-4 w-4" />
                   <span>New Sales Order</span>
                 </Button>
@@ -474,7 +488,10 @@ function SalesOrdersPageContent() {
             <FormField label="Currency">
               <CurrencySelect
                 value={form.currency}
-                onValueChange={(val) => setForm({ ...form, currency: val })}
+                onValueChange={(val) => {
+                  setCurrencyOverridden(true);
+                  setForm({ ...form, currency: val });
+                }}
               />
             </FormField>
           </div>

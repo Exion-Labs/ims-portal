@@ -65,31 +65,47 @@ export function forwardAuditHeaders(req: Request, headers: Headers): void {
   headers.set("X-Forwarded-For", clientIp);
 }
 
+type RefreshBackendResult =
+  | { ok: true; tokens: SpringAuthTokensResponse }
+  | { ok: false; status: number; data: unknown };
+
+const inflightRefreshes = new Map<string, Promise<RefreshBackendResult>>();
+
 export async function refreshTokensWithBackend(
   req: Request,
   refreshToken: string
-): Promise<
-  | { ok: true; tokens: SpringAuthTokensResponse }
-  | { ok: false; status: number; data: unknown }
-> {
+): Promise<RefreshBackendResult> {
+  const existing = inflightRefreshes.get(refreshToken);
+  if (existing) {
+    return existing;
+  }
+
   const headers = new Headers({ "Content-Type": "application/json" });
   forwardAuditHeaders(req, headers);
-  try {
-    const upstream = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ refreshToken }),
-    });
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return { ok: false, status: upstream.status, data };
+
+  const promise = (async (): Promise<RefreshBackendResult> => {
+    try {
+      const upstream = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ refreshToken }),
+      });
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return { ok: false, status: upstream.status, data };
+      }
+      return { ok: true, tokens: data as SpringAuthTokensResponse };
+    } catch {
+      return {
+        ok: false,
+        status: 502,
+        data: { code: "BAD_GATEWAY", message: "Authentication service is unavailable" },
+      };
+    } finally {
+      inflightRefreshes.delete(refreshToken);
     }
-    return { ok: true, tokens: data as SpringAuthTokensResponse };
-  } catch {
-    return {
-      ok: false,
-      status: 502,
-      data: { code: "BAD_GATEWAY", message: "Authentication service is unavailable" },
-    };
-  }
+  })();
+
+  inflightRefreshes.set(refreshToken, promise);
+  return promise;
 }

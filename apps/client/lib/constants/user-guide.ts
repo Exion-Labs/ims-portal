@@ -181,7 +181,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create an RTV",
         description:
-          "Click '+ New Supplier Return (RTV)', select the supplier and original Purchase Order, and specify the items and quantities being returned.",
+          "Click '+ New Supplier Return (RTV)' to create the return header (Supplier, Resolution Type, and Currency), then open its detail page and select '+ Add Stock Line' to enter items and quantities.",
       },
       {
         title: "Ship & Settle",
@@ -247,19 +247,19 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
     title: "Customer Returns (RMA)",
     category: "Sales",
     summary:
-      "Authorize customer returns, inspect returned items for restocking or scrap, and issue credit notes.",
+      "Authorize customer returns, inspect returned items for restocking, quarantine, damage, or rejection, and issue credit notes.",
     routePrefixes: ["/sales/returns"],
     feature: "RETURNS",
     steps: [
       {
         title: "Create an RMA",
         description:
-          "Click '+ New Return (RMA)', link the customer and Sales Order, and select the returned items and quantities.",
+          "Click '+ New Return (RMA)' to create the return header (Customer, optional Original Sales Order, Resolution Type, and Currency), then select '+ Add Return Line' on the detail page to choose items and quantities (or use 'Walk-In / Counter' when there is no original Sales Order).",
       },
       {
-        title: "Inspect & Issue Credit Note",
+        title: "Receive & Issue Credit Note",
         description:
-          "Mark each line outcome (e.g., Restock or Scrap), complete the RMA, and print the Return Credit Note if needed.",
+          "Click 'Receive', select a Receiving Location, and choose an outcome (RESTOCK, QUARANTINED, DAMAGED, or REJECTED); record settlements or print the Return Credit Note if needed.",
       },
     ],
   },

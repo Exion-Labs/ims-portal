@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, AuditEntryDto, CursorPage } from "@ims/api-client";
 import { Badge, Button, ColumnDef, DataTable } from "@ims/ui";
@@ -37,6 +37,22 @@ export default function AuditLogPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (manufacturingEnabled) return;
+    let changed = false;
+    if (category === "MANUFACTURING") {
+      setCategory("");
+      changed = true;
+    }
+    if (entityType === "BUILD_ORDER" || entityType === "BOM_ITEM") {
+      setEntityType("");
+      changed = true;
+    }
+    if (changed) {
+      setCursorStack([null]);
+    }
+  }, [manufacturingEnabled, category, entityType]);
 
   const pageSize = 25;
 

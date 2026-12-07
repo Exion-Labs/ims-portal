@@ -413,7 +413,10 @@ export function DataTable<TData>({
         <div
           className={cn(
             "flex min-w-0 flex-col",
-            useScrollableDesktop && (fillHeight ? "lg:min-h-0 lg:flex-1" : "md:max-h-[calc(100dvh-280px)]")
+            useScrollableDesktop &&
+              (fillHeight
+                ? "lg:min-h-0 lg:flex-1"
+                : !isLoading && table.getRowModel().rows.length > 0 && "md:max-h-[calc(100dvh-280px)]")
           )}
         >
           <Table
@@ -423,7 +426,7 @@ export function DataTable<TData>({
                 ? fillHeight
                   ? isLoading || table.getRowModel().rows.length === 0
                     ? "shrink-0 overflow-y-hidden"
-                    : "lg:min-h-0 lg:flex-1 md:overflow-y-auto"
+                    : "md:max-h-[calc(100dvh-280px)] md:overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1"
                   : isLoading || table.getRowModel().rows.length === 0
                     ? "shrink-0 overflow-y-hidden"
                     : "md:max-h-[calc(100dvh-280px)] md:overflow-y-auto"
@@ -503,16 +506,26 @@ export function DataTable<TData>({
           </Table>
 
           {isLoading ? (
-            <div className="flex min-h-[240px] w-full flex-1 items-center justify-center px-4 py-12">
+            <div
+              className={cn(
+                "flex w-full flex-1 items-center justify-center px-4 py-12",
+                fillHeight ? "min-h-0 overflow-y-auto" : "min-h-[240px]"
+              )}
+            >
               <BoxesLoader size="md" label="Loading records…" />
             </div>
           ) : table.getRowModel().rows.length === 0 ? (
-            <div className="flex min-h-[240px] w-full flex-1">
+            <div
+              className={cn(
+                "flex w-full flex-1",
+                fillHeight ? "min-h-0 overflow-y-auto" : "min-h-[240px]"
+              )}
+            >
               <EmptyState
                 title={emptyTitle}
                 description={emptyDescription}
                 action={emptyAction}
-                className="h-full w-full flex-1 rounded-none border-0"
+                className={cn("w-full flex-1 rounded-none border-0", !fillHeight && "h-full")}
               />
             </div>
           ) : null}

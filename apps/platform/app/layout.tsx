@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "IMS Platform Operator Console",
   description: "SaaS Platform Admin Console for Tenant & Entitlement Management",
   icons: {
-    icon: "/logo.svg",
+    icon: "/platform/logo.svg",
   },
 };
 

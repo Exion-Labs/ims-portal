@@ -93,7 +93,7 @@ vi.mock("@ims/api-client", async (importOriginal) => {
         });
       }
       if (url.includes("/stock/summaries")) {
-        return Promise.resolve([{ partId: "part-1", inStock: 12 }]);
+        return Promise.resolve({ "part-1": { partId: "part-1", inStock: 12 } });
       }
       if (url.includes("/audit-events/aud-1")) {
         return Promise.resolve({
@@ -161,7 +161,7 @@ describe("client app pages and audit detail drawer", () => {
 
     await waitFor(() => expect(screen.getByText("SO-0009")).toBeInTheDocument());
     expect(screen.getByText("Apex Automation Inc.")).toBeInTheDocument();
-    expect(screen.getByText("STM32G474RET6 MCU")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("STM32G474RET6 MCU")).toBeInTheDocument());
     expect(screen.getByText("Critical")).toBeInTheDocument();
   });
 

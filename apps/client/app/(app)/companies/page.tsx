@@ -330,6 +330,14 @@ export default function CompaniesPage() {
 
   const companyMenuItems = useMemo<ListToolbarMenuItem[]>(() => {
     const items: ListToolbarMenuItem[] = [];
+    if (hasFeature("MULTI_CURRENCY") || hasPermission("COMPANY:UPDATE")) {
+      items.push({
+        key: "exchange-rates",
+        label: "Exchange Rates",
+        icon: <Coins className="h-4 w-4 text-[var(--brand-primary)]" />,
+        onClick: () => setShowRatesModal(true),
+      });
+    }
     if (hasFeature("IMPORT_EXPORT")) {
       items.push({
         key: "import",
@@ -339,7 +347,7 @@ export default function CompaniesPage() {
       });
     }
     return items;
-  }, [hasFeature, showImporter]);
+  }, [hasFeature, hasPermission, showImporter]);
 
   return (
     <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">

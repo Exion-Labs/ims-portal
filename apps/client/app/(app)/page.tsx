@@ -68,6 +68,35 @@ function getOrderStatusLabel(status: string, kind: "SO" | "PO"): string {
   }
 }
 
+type PaginatedResult<T> = PageResponse<T> & { last?: boolean };
+
+async function fetchAllPages<T>(
+  basePath: string,
+  pageSize = 200,
+  maxPages = 50
+): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const separator = basePath.includes("?") ? "&" : "?";
+    const res = await apiFetch<PaginatedResult<T>>(
+      `${basePath}${separator}page=${page}&size=${pageSize}&sort=createdAt,desc`
+    );
+    const content = res?.content ?? [];
+    items.push(...content);
+    const totalPages = res?.totalPages ?? 1;
+    if (res?.last === true || page >= totalPages - 1 || content.length === 0) {
+      break;
+    }
+  }
+  return items;
+}
+
+function toTimestamp(dateStr: string | null | undefined): number {
+  if (!dateStr) return 0;
+  const ts = Date.parse(dateStr);
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
 function toDayKey(dateStr: string | null | undefined): string | null {
   if (!dateStr) return null;
   const d = new Date(dateStr);
@@ -84,41 +113,81 @@ export default function DashboardPage() {
   const partsEnabled = !isLoading && hasFeature("PARTS");
   const stockEnabled = !isLoading && hasFeature("STOCK");
 
-  const { data: salesPage } = useQuery({
+  const {
+    data: salesOrders = [],
+    isLoading: salesLoading,
+    isError: salesError,
+    error: salesErrorObj,
+    refetch: refetchSales,
+  } = useQuery({
     queryKey: ["dashboard", "sales-orders"],
-    queryFn: () => apiFetch<PageResponse<SalesOrderView>>("/api/v1/sales-orders?page=0&size=100"),
+    queryFn: () => fetchAllPages<SalesOrderView>("/api/v1/sales-orders", 100),
     enabled: salesEnabled,
   });
 
-  const { data: purchasePage } = useQuery({
+  const {
+    data: purchaseOrders = [],
+    isLoading: purchaseLoading,
+    isError: purchaseError,
+    error: purchaseErrorObj,
+    refetch: refetchPurchase,
+  } = useQuery({
     queryKey: ["dashboard", "purchase-orders"],
-    queryFn: () =>
-      apiFetch<PageResponse<PurchaseOrderView>>("/api/v1/purchase-orders?page=0&size=100"),
+    queryFn: () => fetchAllPages<PurchaseOrderView>("/api/v1/purchase-orders", 100),
     enabled: purchasingEnabled,
   });
 
-  const { data: partsPage } = useQuery({
+  const {
+    data: parts = [],
+    isLoading: partsLoading,
+    isError: partsError,
+    error: partsErrorObj,
+    refetch: refetchParts,
+  } = useQuery({
     queryKey: ["dashboard", "parts"],
-    queryFn: () => apiFetch<PageResponse<PartView>>("/api/v1/parts?page=0&size=200"),
+    queryFn: () => fetchAllPages<PartView>("/api/v1/parts", 200),
     enabled: partsEnabled,
   });
 
-  const { data: stockItemsPage } = useQuery({
+  const {
+    data: stockItems = [],
+    isLoading: stockItemsLoading,
+    isError: stockItemsError,
+    error: stockItemsErrorObj,
+    refetch: refetchStockItems,
+  } = useQuery({
     queryKey: ["dashboard", "stock-items"],
-    queryFn: () => apiFetch<PageResponse<StockItemView>>("/api/v1/stock-items?page=0&size=200"),
+    queryFn: () => fetchAllPages<StockItemView>("/api/v1/stock-items", 200),
     enabled: stockEnabled,
   });
 
-  const { data: stockSummaries } = useQuery({
-    queryKey: ["dashboard", "stock-summaries"],
-    queryFn: () => apiFetch<StockSummaryView[]>("/api/v1/stock/summaries"),
-    enabled: stockEnabled,
-  });
+  const partIds = useMemo(() => parts.map((p) => p.id), [parts]);
 
-  const salesOrders = useMemo(() => salesPage?.content ?? [], [salesPage]);
-  const purchaseOrders = useMemo(() => purchasePage?.content ?? [], [purchasePage]);
-  const parts = useMemo(() => partsPage?.content ?? [], [partsPage]);
-  const stockItems = useMemo(() => stockItemsPage?.content ?? [], [stockItemsPage]);
+  const {
+    data: stockSummaries,
+    isLoading: stockSummariesLoading,
+    isError: stockSummariesError,
+    error: stockSummariesErrorObj,
+    refetch: refetchStockSummaries,
+  } = useQuery({
+    queryKey: ["dashboard", "stock-summaries", partIds],
+    queryFn: async () => {
+      const merged: Record<string, StockSummaryView> = {};
+      for (let i = 0; i < partIds.length; i += 500) {
+        const batch = partIds.slice(i, i + 500);
+        const res = await apiFetch<Record<string, StockSummaryView>>(
+          "/api/v1/stock/summaries",
+          {
+            method: "POST",
+            body: JSON.stringify({ partIds: batch }),
+          }
+        );
+        Object.assign(merged, res);
+      }
+      return merged;
+    },
+    enabled: stockEnabled && partIds.length > 0,
+  });
 
   const inventoryMetrics = useMemo(() => {
     let totalValue = 0;
@@ -151,14 +220,13 @@ export default function DashboardPage() {
   }, [purchaseOrders]);
 
   const lowStockAlerts = useMemo(() => {
-    const summaryByPart = new Map<string, number>();
-    for (const s of stockSummaries ?? []) {
-      summaryByPart.set(s.partId, s.inStock ?? 0);
+    if (!stockSummaries) {
+      return { items: [], criticalCount: 0, belowMinCount: 0 };
     }
     const alerts = parts
       .filter((p) => p.minimumStock > 0)
       .map((p) => {
-        const onHand = summaryByPart.get(p.id) ?? 0;
+        const onHand = stockSummaries[p.id]?.inStock ?? 0;
         return {
           id: p.id,
           name: p.name,
@@ -229,7 +297,7 @@ export default function DashboardPage() {
         amount: o.totalAmount ?? 0,
         currency: o.currency || baseCurrency,
         href: `/sales/${o.id}`,
-        sortDate: o.orderDate ?? o.createdAt ?? "",
+        sortDate: o.createdAt ?? o.orderDate ?? "",
       })),
       ...purchaseOrders.map((o) => ({
         id: o.id,
@@ -243,9 +311,29 @@ export default function DashboardPage() {
         sortDate: o.createdAt ?? "",
       })),
     ];
-    combined.sort((a, b) => b.sortDate.localeCompare(a.sortDate));
+    combined.sort(
+      (a, b) =>
+        toTimestamp(b.sortDate) - toTimestamp(a.sortDate) ||
+        b.sortDate.localeCompare(a.sortDate)
+    );
     return combined.slice(0, 5);
   }, [salesOrders, purchaseOrders, baseCurrency]);
+
+  const inventoryIsLoading =
+    (stockEnabled && stockItemsLoading) || (partsEnabled && partsLoading);
+  const inventoryIsError =
+    (stockEnabled && stockItemsError) || (partsEnabled && partsError);
+
+  const ordersIsLoading =
+    (salesEnabled && salesLoading) || (purchasingEnabled && purchaseLoading);
+  const ordersIsError =
+    (salesEnabled && salesError) || (purchasingEnabled && purchaseError);
+
+  const lowStockIsLoading =
+    (partsEnabled && partsLoading) ||
+    (stockEnabled && partIds.length > 0 && stockSummariesLoading);
+  const lowStockIsError =
+    (partsEnabled && partsError) || (stockEnabled && stockSummariesError);
 
   if (isLoading) {
     return <LoadingScreen fullScreen description="Loading dashboard…" />;
@@ -259,54 +347,159 @@ export default function DashboardPage() {
           <div className="text-[12px] font-medium text-muted-foreground">
             Total Inventory Value
           </div>
-          <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-            {formatCurrency(inventoryMetrics.totalValue, baseCurrency)}
-          </div>
-          <div className="mt-1 text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
-            {inventoryMetrics.totalUnits.toLocaleString("en-US")} units across{" "}
-            {inventoryMetrics.partsCount} parts
-          </div>
+          {inventoryIsError ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+                Unavailable
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                {(stockItemsErrorObj || partsErrorObj)?.message ?? "Failed to load inventory data"}
+              </div>
+            </>
+          ) : inventoryIsLoading ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">Loading inventory…</div>
+            </>
+          ) : (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
+                {formatCurrency(inventoryMetrics.totalValue, baseCurrency)}
+              </div>
+              <div className="mt-1 text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
+                {inventoryMetrics.totalUnits.toLocaleString("en-US")} units across{" "}
+                {inventoryMetrics.partsCount} parts
+              </div>
+            </>
+          )}
         </div>
 
         <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
           <div className="text-[12px] font-medium text-muted-foreground">Open Sales Orders</div>
-          <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-            {openSalesMetrics.count}
-          </div>
-          <div className="mt-1 text-[12px] text-muted-foreground">
-            {formatCurrency(openSalesMetrics.pendingValue, baseCurrency)} pending shipment
-          </div>
+          {!salesEnabled ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">Sales module disabled</div>
+            </>
+          ) : salesError ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+                Unavailable
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                {salesErrorObj?.message ?? "Failed to load sales orders"}
+              </div>
+            </>
+          ) : salesLoading ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">Loading sales orders…</div>
+            </>
+          ) : (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
+                {openSalesMetrics.count}
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                {formatCurrency(openSalesMetrics.pendingValue, baseCurrency)} pending shipment
+              </div>
+            </>
+          )}
         </div>
 
         <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
           <div className="text-[12px] font-medium text-muted-foreground">
             Open Purchase Orders
           </div>
-          <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-            {openPurchaseMetrics.count}
-          </div>
-          <div className="mt-1 text-[12px] text-muted-foreground">
-            {openPurchaseMetrics.inTransit} in transit, {openPurchaseMetrics.awaitingReceipt}{" "}
-            awaiting receipt
-          </div>
+          {!purchasingEnabled ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                Purchasing module disabled
+              </div>
+            </>
+          ) : purchaseError ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+                Unavailable
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                {purchaseErrorObj?.message ?? "Failed to load purchase orders"}
+              </div>
+            </>
+          ) : purchaseLoading ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                Loading purchase orders…
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
+                {openPurchaseMetrics.count}
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                {openPurchaseMetrics.inTransit} in transit, {openPurchaseMetrics.awaitingReceipt}{" "}
+                awaiting receipt
+              </div>
+            </>
+          )}
         </div>
 
         <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
           <div className="text-[12px] font-medium text-muted-foreground">Low Stock Alerts</div>
-          <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-            {lowStockAlerts.items.length}
-          </div>
-          <div
-            className={`mt-1 text-[12px] font-medium ${
-              lowStockAlerts.items.length > 0
-                ? "text-red-700 dark:text-red-400"
-                : "text-emerald-700 dark:text-emerald-400"
-            }`}
-          >
-            {lowStockAlerts.items.length > 0
-              ? `${lowStockAlerts.criticalCount} critical, ${lowStockAlerts.belowMinCount} below minimum`
-              : "All parts above minimum"}
-          </div>
+          {!partsEnabled || !stockEnabled ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">Stock alerts unavailable</div>
+            </>
+          ) : lowStockIsError ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+                Unavailable
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">
+                {(partsErrorObj || stockSummariesErrorObj)?.message ?? "Failed to load stock alerts"}
+              </div>
+            </>
+          ) : lowStockIsLoading ? (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+                —
+              </div>
+              <div className="mt-1 text-[12px] text-muted-foreground">Loading stock alerts…</div>
+            </>
+          ) : (
+            <>
+              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
+                {lowStockAlerts.items.length}
+              </div>
+              <div
+                className={`mt-1 text-[12px] font-medium ${
+                  lowStockAlerts.items.length > 0
+                    ? "text-red-700 dark:text-red-400"
+                    : "text-emerald-700 dark:text-emerald-400"
+                }`}
+              >
+                {lowStockAlerts.items.length > 0
+                  ? `${lowStockAlerts.criticalCount} critical, ${lowStockAlerts.belowMinCount} below minimum`
+                  : "All parts above minimum"}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -397,11 +590,32 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-              {orderVolume30Days.totalOrders} Total Orders
+              {ordersIsLoading || ordersIsError
+                ? "—"
+                : `${orderVolume30Days.totalOrders} Total Orders`}
             </div>
           </div>
         </div>
 
+        {ordersIsError ? (
+          <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
+            <div>Unable to load order volume data.</div>
+            <button
+              type="button"
+              onClick={() => {
+                if (salesError) void refetchSales();
+                if (purchaseError) void refetchPurchase();
+              }}
+              className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+            >
+              Retry
+            </button>
+          </div>
+        ) : ordersIsLoading ? (
+          <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
+            Loading order volume…
+          </div>
+        ) : (
         <div className="w-full">
           <svg
             className="h-auto w-full"
@@ -488,6 +702,7 @@ export default function DashboardPage() {
             })}
           </svg>
         </div>
+        )}
       </div>
 
       {/* Bottom 2-Column Grid */}
@@ -506,7 +721,25 @@ export default function DashboardPage() {
             </Link>
           </div>
           <div className="overflow-x-auto">
-            {recentOrders.length === 0 ? (
+            {ordersIsError ? (
+              <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+                <div>Unable to load recent orders.</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (salesError) void refetchSales();
+                    if (purchaseError) void refetchPurchase();
+                  }}
+                  className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : ordersIsLoading ? (
+              <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+                Loading recent orders…
+              </div>
+            ) : recentOrders.length === 0 ? (
               <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
                 No recent sales or purchase orders yet.
               </div>
@@ -560,7 +793,30 @@ export default function DashboardPage() {
             </Link>
           </div>
           <div className="divide-y divide-border">
-            {lowStockAlerts.items.length === 0 ? (
+            {!partsEnabled || !stockEnabled ? (
+              <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+                Stock alerts are unavailable for your current plan.
+              </div>
+            ) : lowStockIsError ? (
+              <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+                <div>Unable to load low stock alerts.</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (partsError) void refetchParts();
+                    if (stockSummariesError) void refetchStockSummaries();
+                    if (stockItemsError) void refetchStockItems();
+                  }}
+                  className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : lowStockIsLoading ? (
+              <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+                Loading low stock alerts…
+              </div>
+            ) : lowStockAlerts.items.length === 0 ? (
               <div className="px-5 py-8 text-center text-[13px] text-muted-foreground">
                 All tracked parts are currently above their minimum stock threshold.
               </div>

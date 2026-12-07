@@ -311,6 +311,13 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
             );
           })}
         </div>
+
+        {selectedNode?.description && (
+          <div className="mt-2 shrink-0 rounded-[8px] border border-border bg-muted/40 px-2.5 py-2 text-[12px] text-muted-foreground">
+            <div className="font-medium text-foreground">{selectedNode.name}</div>
+            <p className="mt-0.5 break-words">{selectedNode.description}</p>
+          </div>
+        )}
       </>
     );
   }

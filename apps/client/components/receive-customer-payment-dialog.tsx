@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   apiFetch,
+  CompanyView,
   CustomerPaymentReceiptView,
   PageResponse,
   SalesOrderView,
@@ -47,7 +48,11 @@ export function ReceiveCustomerPaymentDialog({
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
   const [customerId, setCustomerId] = useState(defaultCustomerId ?? "");
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState(defaultCurrency);
+  const [currency, setCurrency] = useState((defaultCurrency || "LKR").toUpperCase());
+  const [resolvedCustomerCurrency, setResolvedCustomerCurrency] = useState<string | null>(null);
+  const currencyOverriddenRef = useRef(false);
+  const [initializedForOpen, setInitializedForOpen] = useState(false);
+  const loadOrdersSeqRef = useRef(0);
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
@@ -57,20 +62,69 @@ export function ReceiveCustomerPaymentDialog({
   const [manualAllocations, setManualAllocations] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
+  const effectiveCurrency = (
+    currency.trim() ||
+    resolvedCustomerCurrency ||
+    defaultCurrency ||
+    "LKR"
+  ).toUpperCase();
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      loadOrdersSeqRef.current += 1;
+      setInitializedForOpen(false);
+      setLoadingOrders(false);
+      setOpenOrders([]);
+      return;
+    }
+    currencyOverriddenRef.current = false;
     setCustomerId(defaultCustomerId ?? "");
-    setCurrency(defaultCurrency || "LKR");
+    setCurrency((defaultCurrency || "LKR").toUpperCase());
+    setResolvedCustomerCurrency(null);
     setAmount("");
     setReference("");
     setNotes("");
     setAutoFifo(true);
     setManualAllocations({});
+    setInitializedForOpen(true);
   }, [open, defaultCustomerId, defaultCurrency]);
 
+  useEffect(() => {
+    if (!open || !initializedForOpen || !customerId) {
+      setResolvedCustomerCurrency(null);
+      return;
+    }
+    let active = true;
+    apiFetch<CompanyView>(`/api/v1/companies/${customerId}`)
+      .then((company) => {
+        if (!active) return;
+        const custCurrency = company.defaultCurrency?.trim().toUpperCase() || null;
+        setResolvedCustomerCurrency(custCurrency);
+        if (!currencyOverriddenRef.current) {
+          setCurrency(custCurrency || (defaultCurrency || "LKR").toUpperCase());
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setResolvedCustomerCurrency(null);
+        if (!currencyOverriddenRef.current) {
+          setCurrency((defaultCurrency || "LKR").toUpperCase());
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, initializedForOpen, customerId, defaultCurrency]);
+
+  useEffect(() => {
+    setManualAllocations({});
+  }, [customerId, effectiveCurrency]);
+
   const loadOpenOrders = useCallback(async (cid: string, curr: string) => {
+    const seq = ++loadOrdersSeqRef.current;
     if (!cid) {
       setOpenOrders([]);
+      setLoadingOrders(false);
       return;
     }
     setLoadingOrders(true);
@@ -78,6 +132,7 @@ export function ReceiveCustomerPaymentDialog({
       const page = await apiFetch<PageResponse<SalesOrderView>>(
         `/api/v1/sales-orders?customerId=${cid}&size=100`
       );
+      if (seq !== loadOrdersSeqRef.current) return;
       const filtered = page.content
         .filter(
           (so) =>
@@ -92,19 +147,24 @@ export function ReceiveCustomerPaymentDialog({
         });
       setOpenOrders(filtered);
     } catch {
+      if (seq !== loadOrdersSeqRef.current) return;
       setOpenOrders([]);
     } finally {
-      setLoadingOrders(false);
+      if (seq === loadOrdersSeqRef.current) {
+        setLoadingOrders(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (open && customerId) {
-      loadOpenOrders(customerId, currency);
+    if (open && initializedForOpen && customerId) {
+      loadOpenOrders(customerId, effectiveCurrency);
     } else {
+      loadOrdersSeqRef.current += 1;
       setOpenOrders([]);
+      setLoadingOrders(false);
     }
-  }, [open, customerId, currency, loadOpenOrders]);
+  }, [open, initializedForOpen, customerId, effectiveCurrency, loadOpenOrders]);
 
   const numericAmount = Math.max(0, Number(amount) || 0);
 
@@ -159,7 +219,7 @@ export function ReceiveCustomerPaymentDialog({
       const payload: Record<string, unknown> = {
         customerId,
         amount: numericAmount,
-        currency: currency || "LKR",
+        currency: effectiveCurrency,
         paymentMethod,
         reference: reference.trim() || null,
         notes: notes.trim() || null,
@@ -233,7 +293,10 @@ export function ReceiveCustomerPaymentDialog({
                   className="w-20 font-mono uppercase"
                   maxLength={3}
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    currencyOverriddenRef.current = true;
+                    setCurrency(e.target.value.toUpperCase());
+                  }}
                 />
               </div>
             </FormField>
@@ -273,7 +336,7 @@ export function ReceiveCustomerPaymentDialog({
           <div className="rounded-lg border border-border p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-medium">
-                Invoice Allocation Preview ({openOrders.length} open in {currency})
+                Invoice Allocation Preview ({openOrders.length} open in {effectiveCurrency})
               </div>
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input
@@ -291,7 +354,7 @@ export function ReceiveCustomerPaymentDialog({
               </div>
             ) : openOrders.length === 0 ? (
               <div className="text-xs text-muted-foreground py-4 text-center">
-                No open invoices in {currency}. Full amount will be stored as Customer Advance Credit.
+                No open invoices in {effectiveCurrency}. Full amount will be stored as Customer Advance Credit.
               </div>
             ) : (
               <div className="max-h-56 overflow-y-auto border rounded-md">
@@ -357,13 +420,13 @@ export function ReceiveCustomerPaymentDialog({
               <span>
                 Allocated to Invoices:{" "}
                 <strong className="font-mono">
-                  {currency} {totalAllocated.toFixed(2)}
+                  {effectiveCurrency} {totalAllocated.toFixed(2)}
                 </strong>
               </span>
               <span className={unappliedExcess > 0 ? "text-amber-600 font-medium" : "text-muted-foreground"}>
                 Unapplied Excess → Customer Credit:{" "}
                 <strong className="font-mono">
-                  {currency} {unappliedExcess.toFixed(2)}
+                  {effectiveCurrency} {unappliedExcess.toFixed(2)}
                 </strong>
               </span>
             </div>

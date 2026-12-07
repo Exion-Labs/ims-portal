@@ -31,18 +31,20 @@ const EntitlementContext = createContext<{
 const SESSION_KEEPALIVE_MS = 20 * 60 * 1000;
 
 export function EntitlementProvider({ children }: { children: React.ReactNode }) {
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["me"],
     queryFn: () => apiFetch<MeResponse>("/api/v1/me"),
   });
 
   const lastKeepaliveRef = useRef<number>(Date.now());
+  const isFetchingRef = useRef(isFetching);
+  isFetchingRef.current = isFetching;
 
   useEffect(() => {
     if (!data) return;
 
     const triggerKeepalive = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || isFetchingRef.current) return;
       const now = Date.now();
       if (now - lastKeepaliveRef.current >= SESSION_KEEPALIVE_MS) {
         lastKeepaliveRef.current = now;

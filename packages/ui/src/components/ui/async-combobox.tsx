@@ -152,23 +152,21 @@ export function AsyncCombobox({
     (resolvedOption?.value === value ? resolvedOption.label : undefined) ??
     (value ? selectedLabel : undefined);
 
-  const labelRef = React.useRef<HTMLSpanElement | null>(null);
+  const [labelEl, setLabelEl] = React.useState<HTMLSpanElement | null>(null);
   const [isOverflowing, setIsOverflowing] = React.useState(false);
 
-  const measureOverflow = React.useCallback(() => {
-    const el = labelRef.current;
+  const measureOverflow = React.useCallback((el: HTMLSpanElement | null) => {
     if (!el) return;
     setIsOverflowing(el.scrollWidth > el.clientWidth + 1);
   }, []);
 
   React.useEffect(() => {
-    measureOverflow();
-    const el = labelRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measureOverflow);
-    observer.observe(el);
+    measureOverflow(labelEl);
+    if (!labelEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureOverflow(labelEl));
+    observer.observe(labelEl);
     return () => observer.disconnect();
-  }, [displayLabel, measureOverflow]);
+  }, [labelEl, displayLabel, measureOverflow]);
 
   const commandContent = (
     <Command shouldFilter={false}>
@@ -243,7 +241,7 @@ export function AsyncCombobox({
         className
       )}
     >
-      <span ref={labelRef} className="truncate">
+      <span ref={setLabelEl} className="truncate">
         {displayLabel ?? placeholder}
       </span>
       <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />

@@ -34,25 +34,27 @@ export function TruncatedText({
   alwaysInteractive = false,
 }: TruncatedTextProps) {
   const value = text?.trim() ?? "";
-  const textRef = useRef<HTMLSpanElement | null>(null);
+  const [textEl, setTextEl] = useState<HTMLSpanElement | null>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const measureOverflow = useCallback(() => {
-    const el = textRef.current;
+  const measureOverflow = useCallback((el: HTMLSpanElement | null) => {
     if (!el) return;
     const overflowing = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
     setIsOverflowing(overflowing);
   }, []);
 
   useEffect(() => {
-    measureOverflow();
-    const el = textRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measureOverflow);
-    observer.observe(el);
+    if (!value) {
+      setIsOverflowing(false);
+      return;
+    }
+    measureOverflow(textEl);
+    if (!textEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureOverflow(textEl));
+    observer.observe(textEl);
     return () => observer.disconnect();
-  }, [value, measureOverflow]);
+  }, [textEl, value, measureOverflow]);
 
   if (!value) {
     return <span className={cn("text-muted-foreground", className)}>{fallback}</span>;
@@ -63,7 +65,7 @@ export function TruncatedText({
 
   const contentSpan = (
     <span
-      ref={textRef}
+      ref={setTextEl}
       className={cn(
         "block",
         clampClass,

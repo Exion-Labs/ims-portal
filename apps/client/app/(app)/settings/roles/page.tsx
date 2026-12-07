@@ -63,9 +63,12 @@ export default function RolesSettingsPage() {
 
   async function handleCreateRole(e: React.FormEvent) {
     e.preventDefault();
+    const filteredSelected = Array.from(selectedPerms).filter(
+      (p) => manufacturingEnabled || !p.startsWith("BUILD:")
+    );
     const allowedPerms = availablePerms
-      ? Array.from(selectedPerms).filter((p) => availablePerms.includes(p))
-      : Array.from(selectedPerms);
+      ? filteredSelected.filter((p) => availablePerms.includes(p))
+      : filteredSelected;
 
     const parsed = validateWithZod(roleSchema, {
       name,

@@ -80,10 +80,14 @@ describe("@ims/ui widgets", () => {
     errSpy.mockRestore();
   });
 
-  it("CurrencySelect automatically locks to LKR", () => {
-    render(<CurrencySelect value="USD" onValueChange={vi.fn()} />);
+  it("CurrencySelect displays its controlled value and falls back to LKR when empty", () => {
+    const { rerender } = render(<CurrencySelect value="USD" onValueChange={vi.fn()} />);
     const combo = screen.getByRole("combobox");
     expect(combo).toBeInTheDocument();
+    expect(combo).not.toBeDisabled();
+    expect(combo).toHaveTextContent(/USD/);
+
+    rerender(<CurrencySelect value="" onValueChange={vi.fn()} disabled />);
     expect(combo).toBeDisabled();
     expect(combo).toHaveTextContent(/LKR/);
   });
@@ -111,12 +115,20 @@ describe("@ims/ui widgets", () => {
     expect(onPrimary).toHaveBeenCalledTimes(2);
   });
 
-  it("Input auto-selects numeric values on focus", () => {
+  it("Input auto-selects numeric values on focus and preserves selection on pointer mouseup", () => {
     render(<Input type="number" defaultValue="0" aria-label="Qty" />);
     const input = screen.getByLabelText("Qty") as HTMLInputElement;
     const selectSpy = vi.spyOn(input, "select");
-    fireEvent.focus(input);
+    fireEvent.mouseDown(input);
+    input.focus();
+    const upAllowed = fireEvent.mouseUp(input);
     expect(selectSpy).toHaveBeenCalledTimes(1);
+    expect(upAllowed).toBe(false);
+
+    // Subsequent click while already focused does not prevent mouseup deselection
+    fireEvent.mouseDown(input);
+    const secondUpAllowed = fireEvent.mouseUp(input);
+    expect(secondUpAllowed).toBe(true);
   });
 
   it("TruncatedText renders fallback when empty and opens popover with full text when interactive", () => {

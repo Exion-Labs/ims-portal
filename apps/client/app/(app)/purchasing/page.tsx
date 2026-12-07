@@ -9,6 +9,7 @@ import {
   OrderDiscountType,
   PageResponse,
   PurchaseOrderView,
+  SupplierFinancialSummaryView,
 } from "@ims/api-client";
 import {
   AsyncCombobox,
@@ -81,11 +82,12 @@ function PurchaseOrdersPageContent() {
   const [sorting, setSorting] = useState<SortingState>([]);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [currencyOverridden, setCurrencyOverridden] = useState(false);
   const [form, setForm] = useState({
     supplierId: "",
     description: "",
     supplierReference: "",
-    currency: "LKR",
+    currency: me?.baseCurrency ?? "LKR",
     destinationLocationId: "",
     targetDate: "",
     notes: "",
@@ -125,14 +127,36 @@ function PurchaseOrdersPageContent() {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!showCreate || !form.supplierId) return;
+    let active = true;
+    apiFetch<SupplierFinancialSummaryView>(
+      `/api/v1/purchase-orders/supplier-summary/${form.supplierId}`
+    )
+      .then((summary) => {
+        if (!active || currencyOverridden) return;
+        setForm((prev) => ({
+          ...prev,
+          currency: summary.defaultCurrency || me?.baseCurrency || "LKR",
+        }));
+      })
+      .catch(() => {
+        // Keep current currency fallback if summary lookup fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, [showCreate, form.supplierId, currencyOverridden, me?.baseCurrency]);
+
   function openCreateModal() {
     setFormError(null);
     setFormFieldErrors({});
+    setCurrencyOverridden(false);
     setForm({
       supplierId: "",
       description: "",
       supplierReference: "",
-      currency: "LKR",
+      currency: me?.baseCurrency ?? "LKR",
       destinationLocationId: "",
       targetDate: "",
       notes: "",
@@ -433,7 +457,10 @@ function PurchaseOrdersPageContent() {
             <FormField label="Currency">
               <CurrencySelect
                 value={form.currency}
-                onValueChange={(val) => setForm({ ...form, currency: val })}
+                onValueChange={(val) => {
+                  setCurrencyOverridden(true);
+                  setForm({ ...form, currency: val });
+                }}
               />
             </FormField>
             <FormField label="Default Receiving Bin">

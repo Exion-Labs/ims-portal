@@ -62,9 +62,11 @@ async function proxyToBackend(
   let accessToken = req.cookies.get(ACCESS_COOKIE_NAME)?.value;
   const refreshToken = req.cookies.get(REFRESH_COOKIE_NAME)?.value;
   let refreshedTokens: SpringAuthTokensResponse | null = null;
+  let refreshAttempted = false;
   let clearCookiesOnResponse = false;
 
   if (!accessToken && refreshToken) {
+    refreshAttempted = true;
     const refreshResult = await refreshTokensWithBackend(req, refreshToken);
     if (refreshResult.ok) {
       refreshedTokens = refreshResult.tokens;
@@ -91,14 +93,32 @@ async function proxyToBackend(
     }
   }
 
-  let upstream = await fetch(targetUrl, init);
+  const badGatewayResponse = () => {
+    const res = NextResponse.json(
+      { code: "BAD_GATEWAY", message: "Upstream service is unavailable" },
+      { status: 502 }
+    );
+    return refreshedTokens ? attachAuthCookies(res, refreshedTokens) : res;
+  };
 
-  if (upstream.status === 401 && refreshToken && !refreshedTokens) {
+  let upstream: Response;
+  try {
+    upstream = await fetch(targetUrl, init);
+  } catch {
+    return badGatewayResponse();
+  }
+
+  if (upstream.status === 401 && refreshToken && !refreshAttempted) {
+    refreshAttempted = true;
     const refreshResult = await refreshTokensWithBackend(req, refreshToken);
     if (refreshResult.ok) {
       refreshedTokens = refreshResult.tokens;
       headers.set("Authorization", `Bearer ${refreshResult.tokens.accessToken}`);
-      upstream = await fetch(targetUrl, init);
+      try {
+        upstream = await fetch(targetUrl, init);
+      } catch {
+        return badGatewayResponse();
+      }
     } else if (refreshResult.status === 401 || refreshResult.status === 403) {
       clearCookiesOnResponse = true;
     }
@@ -125,7 +145,12 @@ async function proxyToBackend(
     return refreshedTokens ? attachAuthCookies(res, refreshedTokens) : res;
   }
 
-  const body = await upstream.arrayBuffer();
+  let body: ArrayBuffer;
+  try {
+    body = await upstream.arrayBuffer();
+  } catch {
+    return badGatewayResponse();
+  }
   const res = new NextResponse(body, {
     status: upstream.status,
     headers: responseHeaders,
