@@ -153,7 +153,7 @@ export default function ApiTokensSettingsPage() {
 
   return (
     <FeatureGate feature="API_ACCESS" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <Card>
           <form onSubmit={handleCreate} noValidate>
             <div className="flex items-center gap-2">
@@ -219,6 +219,7 @@ export default function ApiTokensSettingsPage() {
         </Card>
 
         <DataTable
+          fillHeight
           columns={columns}
           data={tokensPage?.content ?? []}
           isLoading={isLoading}

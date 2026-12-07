@@ -1,11 +1,11 @@
 import React from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "./utils";
+import { BoxesLoader } from "./boxes-loader";
 import { Alert, AlertDescription, AlertTitle } from "./components/ui/alert";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
-import { Skeleton } from "./components/ui/skeleton";
 
 export type BadgeTone = "success" | "warning" | "danger" | "neutral" | "primary" | "violet";
 
@@ -94,13 +94,20 @@ export function EmptyState({
   title,
   description,
   action,
+  className,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <Card className="flex flex-col items-center justify-center border-dashed px-6 py-12 text-center">
+    <Card
+      className={cn(
+        "flex flex-col items-center justify-center border-dashed px-6 py-12 text-center",
+        className
+      )}
+    >
       <div className="text-[15px] font-semibold text-foreground">{title}</div>
       <p className="mt-1 max-w-md text-[13px] text-muted-foreground">{description}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -238,35 +245,16 @@ export function PageSkeleton({
 }: {
   variant?: "table" | "detail" | "cards";
 }) {
-  if (variant === "table") {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-14 w-full rounded-[12px]" />
-        <Skeleton className="h-72 w-full rounded-[12px]" />
-      </div>
-    );
-  }
-  if (variant === "cards") {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-24 rounded-[12px]" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const description =
+    variant === "table"
+      ? "Loading table records…"
+      : variant === "cards"
+        ? "Loading summary metrics…"
+        : "Loading workspace…";
+
   return (
-    <div className="space-y-4">
-      <Skeleton className="h-8 w-64" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-12 rounded-[8px]" />
-        ))}
-      </div>
-      <Skeleton className="h-56 w-full rounded-[12px]" />
+    <div className="flex min-h-[280px] items-center justify-center rounded-[12px] border border-border bg-card px-4 py-12">
+      <BoxesLoader size="lg" variant="outline" label="Loading" description={description} />
     </div>
   );
 }

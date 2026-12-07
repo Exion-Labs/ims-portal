@@ -1,20 +1,96 @@
 export * from "./types";
 
-let refreshPromise: Promise<boolean> | null = null;
+type RefreshOutcome = "ok" | "unauthorized" | "error";
 
-async function tryRefreshSession(): Promise<boolean> {
-  if (!refreshPromise) {
-    refreshPromise = fetch("/api/auth/refresh", {
-      method: "POST",
-      credentials: "same-origin",
-    })
-      .then((res) => res.ok)
-      .catch(() => false)
-      .finally(() => {
-        refreshPromise = null;
+let refreshPromise: Promise<RefreshOutcome> | null = null;
+let lastRefreshedAt = 0;
+const RECENT_REFRESH_MS = 5_000;
+
+if (typeof BroadcastChannel !== "undefined") {
+  try {
+    const channel = new BroadcastChannel("ims-auth");
+    channel.addEventListener("message", (event) => {
+      if (event.data?.type === "refreshed" && typeof event.data.at === "number") {
+        lastRefreshedAt = Math.max(lastRefreshedAt, event.data.at);
+      } else if (event.data?.type === "signed-out") {
+        lastRefreshedAt = 0;
+      }
+    });
+  } catch {
+    // ignore restricted environments
+  }
+}
+
+async function performRefresh(): Promise<RefreshOutcome> {
+  if (Date.now() - lastRefreshedAt < RECENT_REFRESH_MS) {
+    return "ok";
+  }
+
+  const runFetch = async (): Promise<RefreshOutcome> => {
+    if (Date.now() - lastRefreshedAt < RECENT_REFRESH_MS) {
+      return "ok";
+    }
+    try {
+      const res = await fetch("/api/auth/refresh", {
+        method: "POST",
+        credentials: "same-origin",
       });
+      if (res.ok) {
+        const now = Date.now();
+        lastRefreshedAt = now;
+        if (typeof BroadcastChannel !== "undefined") {
+          try {
+            const channel = new BroadcastChannel("ims-auth");
+            channel.postMessage({ type: "refreshed", at: now });
+            channel.close();
+          } catch {
+            // ignore
+          }
+        }
+        return "ok";
+      }
+      return res.status === 401 || res.status === 403 ? "unauthorized" : "error";
+    } catch {
+      return "error";
+    }
+  };
+
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request("ims-auth-refresh", runFetch);
+  }
+  return runFetch();
+}
+
+async function tryRefreshSession(): Promise<RefreshOutcome> {
+  if (!refreshPromise) {
+    refreshPromise = performRefresh().finally(() => {
+      refreshPromise = null;
+    });
   }
   return refreshPromise;
+}
+
+/**
+ * Proactively refreshes the current browser session cookies if needed.
+ */
+export async function refreshSession(): Promise<boolean> {
+  return (await tryRefreshSession()) === "ok";
+}
+
+/**
+ * Resets client-side refresh deduplication state and notifies other tabs on sign-out.
+ */
+export function notifyAuthSignedOut(): void {
+  lastRefreshedAt = 0;
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const channel = new BroadcastChannel("ims-auth");
+      channel.postMessage({ type: "signed-out" });
+      channel.close();
+    } catch {
+      // ignore restricted environments
+    }
+  }
 }
 
 export class ApiError extends Error {
@@ -77,10 +153,14 @@ export async function apiFetch<T>(path: string, init?: ApiFetchOptions): Promise
   let response = await execute();
 
   if (response.status === 401 && !path.startsWith("/api/auth/")) {
-    const refreshed = await tryRefreshSession();
-    if (refreshed) {
+    const outcome = await tryRefreshSession();
+    if (outcome === "ok") {
       response = await execute();
-    } else if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    } else if (
+      outcome === "unauthorized" &&
+      typeof window !== "undefined" &&
+      !window.location.pathname.startsWith("/login")
+    ) {
       window.location.href = "/login";
     }
   }
