@@ -12,7 +12,7 @@ import {
   StockItemView,
   StockSummaryView,
 } from "@ims/api-client";
-import { Card, PageSkeleton } from "@ims/ui";
+import { Card, LoadingScreen } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { Boxes, Cpu, Package, ShoppingCart } from "lucide-react";
 
@@ -268,7 +268,7 @@ export default function DashboardPage() {
   }, [salesOrders, purchaseOrders, baseCurrency]);
 
   if (isLoading) {
-    return <PageSkeleton variant="cards" />;
+    return <LoadingScreen fullScreen description="Loading dashboard…" />;
   }
 
   return (
