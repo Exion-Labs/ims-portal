@@ -53,6 +53,7 @@ import {
   SheetHeader,
   SheetTitle,
   StatusBadge,
+  TruncatedText,
   Textarea,
   TreeExplorerPane,
   toast,
@@ -700,9 +701,12 @@ function StockAndLocationsPageContent() {
             >
               {row.original.partIpn}
             </Link>
-            <div className="max-w-[220px] truncate text-[12px] text-[var(--text-secondary)]">
-              {row.original.partName}
-            </div>
+            <TruncatedText
+              text={row.original.partName}
+              label="Item Name"
+              maxWidthClass="max-w-[220px]"
+              className="text-[12px] text-[var(--text-secondary)]"
+            />
           </div>
         ),
       },
@@ -711,9 +715,13 @@ function StockAndLocationsPageContent() {
         header: "Warehouse Location",
         cell: ({ row }) =>
           row.original.locationPathString ? (
-            <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]">
-              <MapPin className="h-3 w-3 text-[var(--brand-primary)]" />
-              <span>{row.original.locationPathString}</span>
+            <span className="inline-flex max-w-[240px] items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]">
+              <MapPin className="h-3 w-3 shrink-0 text-[var(--brand-primary)]" />
+              <TruncatedText
+                text={row.original.locationPathString}
+                label="Warehouse Location"
+                maxWidthClass="max-w-[200px]"
+              />
             </span>
           ) : (
             <span className="text-[12px] text-[var(--text-muted)]">Unassigned</span>

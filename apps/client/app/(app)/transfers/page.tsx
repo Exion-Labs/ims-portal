@@ -30,6 +30,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  TruncatedText,
   toast,
   toastApiError,
   validateWithZod,
@@ -204,9 +205,12 @@ export default function StockTransfersPage() {
         id: "route",
         header: "Route",
         cell: ({ row }) => (
-          <div className="max-w-md truncate text-[13px] font-medium text-foreground">
-            {row.original.sourceLocationPath} → {row.original.destinationLocationPath}
-          </div>
+          <TruncatedText
+            text={`${row.original.sourceLocationPath} → ${row.original.destinationLocationPath}`}
+            label="Transfer Route"
+            maxWidthClass="max-w-md"
+            className="text-[13px] font-medium text-foreground"
+          />
         ),
       },
       {

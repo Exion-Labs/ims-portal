@@ -10,6 +10,7 @@ import { Toaster, toast, toastApiError } from "../toast";
 import { CurrencySelect } from "../currency-select";
 import { ListToolbar, MobileFab } from "../list-toolbar";
 import { Input } from "../components/ui/input";
+import { TruncatedText } from "../truncated-text";
 
 describe("@ims/ui widgets", () => {
   it("ConfirmDialog invokes onConfirm and closes", async () => {
@@ -116,5 +117,18 @@ describe("@ims/ui widgets", () => {
     const selectSpy = vi.spyOn(input, "select");
     fireEvent.focus(input);
     expect(selectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("TruncatedText renders fallback when empty and opens popover with full text when interactive", () => {
+    const { rerender } = render(<TruncatedText text="" fallback="—" />);
+    expect(screen.getByText("—")).toBeInTheDocument();
+
+    const longVal = "Electronics / Passives / High-Voltage Ceramic Capacitors / 0603 X7R";
+    rerender(<TruncatedText text={longVal} label="Category" alwaysInteractive />);
+    const trigger = screen.getByRole("button", { name: "View full Category" });
+    fireEvent.click(trigger);
+    expect(screen.getByText("Category")).toBeInTheDocument();
+    expect(screen.getAllByText(longVal).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("button", { name: "Copy full value" })).toBeInTheDocument();
   });
 });

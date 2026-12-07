@@ -49,6 +49,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TruncatedText,
   toast,
   toastApiError,
   trimmedRequired,
@@ -315,9 +316,12 @@ export default function CompaniesPage() {
         accessorKey: "email",
         header: "Contact / Website",
         cell: ({ row }) => (
-          <div className="text-[12px] text-[var(--text-secondary)]">
-            {row.original.email?.trim() || row.original.website?.trim() || "—"}
-          </div>
+          <TruncatedText
+            text={row.original.email?.trim() || row.original.website?.trim()}
+            label="Contact / Website"
+            maxWidthClass="max-w-xs"
+            className="text-[12px] text-[var(--text-secondary)]"
+          />
         ),
       },
     ],

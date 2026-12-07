@@ -38,6 +38,7 @@ import {
   optionalTrimmed,
   StatusBadge,
   TreeExplorerPane,
+  TruncatedText,
   toast,
   toastApiError,
   trimmedRequired,
@@ -398,7 +399,11 @@ function PartsCatalogPageContent() {
           row.original.categoryPathString ? (
             <span className="inline-flex max-w-[220px] items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-secondary)]">
               <Folder className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
-              <span className="truncate">{row.original.categoryPathString}</span>
+              <TruncatedText
+                text={row.original.categoryPathString}
+                label="Category"
+                maxWidthClass="max-w-[180px]"
+              />
             </span>
           ) : (
             <span className="text-[12px] text-[var(--text-muted)]">Uncategorized</span>

@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
   toast,
+  TruncatedText,
   toastApiError,
   todayIsoDate,
   validateWithZod,
@@ -202,9 +203,12 @@ function PurchaseOrdersPageContent() {
         accessorKey: "supplierName",
         header: "Supplier",
         cell: ({ row }) => (
-          <div className="max-w-xs truncate font-medium text-[var(--text-primary)]">
-            {row.original.supplierName}
-          </div>
+          <TruncatedText
+            text={row.original.supplierName}
+            label="Supplier"
+            maxWidthClass="max-w-xs"
+            className="font-medium text-[var(--text-primary)]"
+          />
         ),
       },
       {

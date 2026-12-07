@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
   StatGrid,
+  TruncatedText,
   toast,
   toastApiError,
   todayIsoDate,
@@ -158,7 +159,7 @@ function SalesOrdersPageContent() {
       customerId: z.string().min(1, "Customer is required"),
       customerReference: z.string().trim().max(128).transform((v) => v || null),
       description: z.string().trim().max(500).transform((v) => v || null),
-      currency: z.string().trim().transform((v) => v || "USD"),
+      currency: z.string().trim().transform((v) => v || "LKR"),
       targetDate: z
         .string()
         .refine((v) => v === "" || v >= today, "Target ship date cannot be in the past")
@@ -219,9 +220,12 @@ function SalesOrdersPageContent() {
         accessorKey: "description",
         header: "Description",
         cell: ({ row }) => (
-          <span className="block max-w-xs truncate text-sm text-muted-foreground">
-            {row.original.description ?? "—"}
-          </span>
+          <TruncatedText
+            text={row.original.description}
+            label="Description"
+            maxWidthClass="max-w-xs"
+            className="text-sm text-muted-foreground"
+          />
         ),
       },
       {

@@ -13,6 +13,7 @@ import {
   CommandList,
 } from "./command";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
 export interface ComboboxOption {
   value: string;
@@ -46,28 +47,60 @@ export function Combobox({
 }) {
   const [open, setOpen] = React.useState(false);
   const selected = options.find((o) => o.value === value);
+  const labelRef = React.useRef<HTMLSpanElement | null>(null);
+  const [isOverflowing, setIsOverflowing] = React.useState(false);
+
+  const measureOverflow = React.useCallback(() => {
+    const el = labelRef.current;
+    if (!el) return;
+    setIsOverflowing(el.scrollWidth > el.clientWidth + 1);
+  }, []);
+
+  React.useEffect(() => {
+    measureOverflow();
+    const el = labelRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selected?.label, measureOverflow]);
+
+  const triggerButton = (
+    <Button
+      id={id}
+      type="button"
+      variant="outline"
+      role="combobox"
+      aria-expanded={open}
+      aria-invalid={ariaInvalid}
+      disabled={disabled}
+      className={cn(
+        "h-10 w-full justify-between px-3 font-normal aria-invalid:border-[var(--status-danger-fg)] aria-invalid:ring-2 aria-invalid:ring-[var(--status-danger-fg)]/20 sm:h-9",
+        !selected && "text-muted-foreground",
+        className
+      )}
+    >
+      <span ref={labelRef} className="truncate">
+        {selected ? selected.label : placeholder}
+      </span>
+      <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+    </Button>
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          aria-invalid={ariaInvalid}
-          disabled={disabled}
-          className={cn(
-            "h-10 w-full justify-between px-3 font-normal aria-invalid:border-[var(--status-danger-fg)] aria-invalid:ring-2 aria-invalid:ring-[var(--status-danger-fg)]/20 sm:h-9",
-            !selected && "text-muted-foreground",
-            className
-          )}
-        >
-          <span className="truncate">{selected ? selected.label : placeholder}</span>
-          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
+      {selected && isOverflowing ? (
+        <TooltipProvider delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs break-words">{selected.label}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ) : (
+        <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+      )}
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] min-w-[220px] p-0">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
@@ -90,7 +123,9 @@ export function Combobox({
                       value === opt.value ? "opacity-100 text-primary" : "opacity-0"
                     )}
                   />
-                  <span className="truncate">{opt.label}</span>
+                  <span className="truncate" title={opt.label}>
+                    {opt.label}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>
