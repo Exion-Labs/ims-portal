@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn, useIsMobileBreakpoint } from "./utils";
 import { EmptyState } from "./primitives";
+import { BoxesLoader } from "./boxes-loader";
 import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
 import {
@@ -38,7 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./components/ui/select";
-import { Skeleton } from "./components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -331,13 +331,9 @@ export function DataTable<TData>({
       {showMobileCards && renderMobileCard ? (
         <div className="divide-y divide-border md:hidden">
           {isLoading ? (
-            Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="space-y-2 p-3.5">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-3.5 w-1/2" />
-              </div>
-            ))
+            <div className="px-4 py-10">
+              <BoxesLoader size="md" label="Loading records…" />
+            </div>
           ) : table.getRowModel().rows.length === 0 ? (
             <div className="p-4">
               <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
@@ -403,15 +399,11 @@ export function DataTable<TData>({
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              Array.from({ length: 5 }).map((_, rIdx) => (
-                <TableRow key={rIdx} className="hover:bg-transparent">
-                  {tableColumns.map((_, cIdx) => (
-                    <TableCell key={cIdx}>
-                      <Skeleton className="h-4 w-24" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={tableColumns.length} className="py-12">
+                  <BoxesLoader size="md" label="Loading records…" />
+                </TableCell>
+              </TableRow>
             ) : table.getRowModel().rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={tableColumns.length} className="p-6">
