@@ -197,5 +197,8 @@ describe("client dialogs and AppShell", () => {
     const saved = JSON.parse(window.localStorage.getItem("ims.sidebar.openDomains.v1") ?? "{}");
     expect(saved.purchasing).toBe(true);
     expect(saved.sales).toBe(true);
+    expect(screen.getByText(/Powered By/i)).toBeInTheDocument();
+    expect(screen.getByText("Exion Labs")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
   });
 });

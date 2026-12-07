@@ -624,34 +624,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ? renderSettingsNav(SETTINGS_GROUPS, sidebarCollapsed)
             : renderWorkspaceNav(sidebarCollapsed)}
 
-          {/* Pinned Settings Footer (hidden when already in Settings Mode) */}
-          {!isSettingsMode && (
-            <div className={`border-t border-border ${sidebarCollapsed ? "p-2" : "p-3"}`}>
-              {sidebarCollapsed ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href="/settings"
-                      className="flex h-9 items-center justify-center rounded-[8px] text-[13px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                    >
-                      <Settings className="h-4 w-4 shrink-0" />
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">Settings</TooltipContent>
-                </Tooltip>
-              ) : (
-                <Link
-                  href="/settings"
-                  className="flex h-9 items-center justify-between rounded-[8px] px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Settings className="h-4 w-4 shrink-0" />
-                    <span>Settings</span>
+          {/* Pinned Branding Footer */}
+          <div
+            className={`border-t border-border text-[12px] text-muted-foreground ${
+              sidebarCollapsed ? "px-2 py-3 text-center" : "px-4 py-3"
+            }`}
+          >
+            {sidebarCollapsed ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex cursor-default items-center justify-center font-semibold text-foreground">
+                    EL
                   </span>
-                </Link>
-              )}
-            </div>
-          )}
+                </TooltipTrigger>
+                <TooltipContent side="right">Powered By Exion Labs</TooltipContent>
+              </Tooltip>
+            ) : (
+              <div className="truncate">
+                <span>Powered By </span>
+                <span className="font-medium text-foreground underline underline-offset-2">
+                  Exion Labs
+                </span>
+              </div>
+            )}
+          </div>
         </aside>
 
         {/* Mobile Slide-Out Navigation Drawer */}
