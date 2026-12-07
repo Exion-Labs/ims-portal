@@ -43,10 +43,13 @@ function formatEntitlementKey(key: string, map: Record<string, string>): string 
 }
 
 export default function PlanAndFeaturesPage() {
-  const { me } = useEntitlements();
+  const { me, hasFeature } = useEntitlements();
+  const manufacturingEnabled = hasFeature("MANUFACTURING");
 
   const booleanFeatures =
-    me?.featureDetails.filter((f) => f.type === "BOOLEAN") ?? [];
+    me?.featureDetails.filter(
+      (f) => f.type === "BOOLEAN" && (manufacturingEnabled || f.featureKey !== "MANUFACTURING")
+    ) ?? [];
   const limitFeatures =
     me?.featureDetails.filter((f) => f.type === "LIMIT") ?? [];
 

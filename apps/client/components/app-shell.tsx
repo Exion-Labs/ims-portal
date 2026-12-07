@@ -735,7 +735,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                title="Quick jump (⌘K)"
+                title="Quick jump"
                 className="hidden h-9 w-64 items-center justify-between rounded-[8px] border border-border bg-background px-3 text-[12px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground lg:flex"
               >
                 <span className="flex items-center gap-2">

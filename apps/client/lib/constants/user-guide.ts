@@ -31,9 +31,9 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
           "Use the top KPI cards to check Total Inventory Value (in LKR), Open Sales Orders, Open Purchase Orders, and Low Stock Alerts.",
       },
       {
-        title: "Use Quick Jump (⌘K / Ctrl+K)",
+        title: "Use Quick Jump",
         description:
-          "Click the Quick jump search bar in the top header (or press ⌘K / Ctrl+K) to jump directly to any page or search records.",
+          "Click the Quick jump search bar in the top header to jump directly to any page or search records.",
       },
       {
         title: "View Only vs. Edit Mode",

@@ -22,6 +22,7 @@ import {
   z,
 } from "@ims/ui";
 import { Plus, Trash2 } from "lucide-react";
+import { useEntitlements } from "@/lib/entitlements";
 
 const roleSchema = z.object({
   name: trimmedRequired("Role Name", 100),
@@ -30,6 +31,8 @@ const roleSchema = z.object({
 });
 
 export default function RolesSettingsPage() {
+  const { hasFeature } = useEntitlements();
+  const manufacturingEnabled = hasFeature("MANUFACTURING");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [selectedPerms, setSelectedPerms] = useState<Set<string>>(new Set(["PART:VIEW", "STOCK:VIEW"]));
@@ -175,7 +178,9 @@ export default function RolesSettingsPage() {
             className="mt-4"
             mono
             size="compact"
-            options={(availablePerms ?? []).map((p) => ({ id: p, label: p }))}
+            options={(availablePerms ?? [])
+              .filter((p) => manufacturingEnabled || !p.startsWith("BUILD:"))
+              .map((p) => ({ id: p, label: p }))}
             isSelected={(p) => selectedPerms.has(p)}
             onToggle={togglePerm}
           />

@@ -58,7 +58,7 @@ describe("operations and settings pages", () => {
     fireEvent.change(screen.getByPlaceholderText("Search topics or steps…"), {
       target: { value: "invoice" },
     });
-    expect(screen.getByText("Sales Orders & Shipments")).toBeInTheDocument();
+    expect(screen.getAllByText("Sales Orders & Shipments").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("Parts Catalog & Categories")).not.toBeInTheDocument();
   });
 });

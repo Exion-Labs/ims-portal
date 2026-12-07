@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch, AuditEntryDto, CursorPage } from "@ims/api-client";
 import { Badge, Button, ColumnDef, DataTable } from "@ims/ui";
 import { AuditEntryDetailDrawer } from "../../../../components/audit-entry-detail-drawer";
+import { useEntitlements } from "@/lib/entitlements";
 import {
   AUDIT_ACTION_LABELS,
   AUDIT_ACTOR_TYPE_LABELS,
@@ -22,6 +23,8 @@ function outcomeVariant(outcome: string): "success" | "warning" | "destructive" 
 }
 
 export default function AuditLogPage() {
+  const { hasFeature } = useEntitlements();
+  const manufacturingEnabled = hasFeature("MANUFACTURING");
   const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
   const currentCursor = cursorStack[cursorStack.length - 1];
 
@@ -231,11 +234,13 @@ export default function AuditLogPage() {
             className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
           >
             <option value="">All Categories</option>
-            {Object.entries(AUDIT_CATEGORY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(AUDIT_CATEGORY_LABELS)
+              .filter(([k]) => manufacturingEnabled || k !== "MANUFACTURING")
+              .map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
 
@@ -251,11 +256,13 @@ export default function AuditLogPage() {
             className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
           >
             <option value="">All Entities</option>
-            {Object.entries(AUDIT_ENTITY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(AUDIT_ENTITY_LABELS)
+              .filter(([k]) => manufacturingEnabled || (k !== "BUILD_ORDER" && k !== "BOM_ITEM"))
+              .map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
 

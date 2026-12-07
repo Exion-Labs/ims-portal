@@ -706,7 +706,7 @@ export default function PartDetailPage() {
 
   const itemTypeLabel = part.virtual
     ? "Service / Non-Physical"
-    : part.assembly
+    : hasFeature("MANUFACTURING") && part.assembly
       ? "Kit / Bundle"
       : "Standard Item";
 
@@ -716,7 +716,7 @@ export default function PartDetailPage() {
     { id: "activity", label: `Stock History (${trackingHistory.length})`, icon: History },
     { id: "suppliers", label: `Suppliers (${supplierParts.length})`, icon: Building2 },
     { id: "specs", label: `Specs (${part.parameters.length})`, icon: SlidersHorizontal },
-    ...(part.assembly || bomItems.length > 0 || whereUsed.length > 0
+    ...(hasFeature("MANUFACTURING") && (part.assembly || bomItems.length > 0 || whereUsed.length > 0)
       ? [{ id: "kit" as DetailTab, label: `Kit / Bundle (${bomItems.length})`, icon: Layers }]
       : []),
     { id: "variants", label: `Variants (${variants.length})`, icon: Layers },
@@ -1021,7 +1021,9 @@ export default function PartDetailPage() {
                 { label: "For Sale", enabled: part.salable },
                 { label: "Purchased from Suppliers", enabled: part.purchaseable },
                 { label: "Track Serial Numbers", enabled: part.trackable },
-                { label: "Kit / Bundle", enabled: part.assembly },
+                ...(hasFeature("MANUFACTURING")
+                  ? [{ label: "Kit / Bundle", enabled: part.assembly }]
+                  : []),
               ].map((flag) => (
                 <div
                   key={flag.label}
@@ -2200,7 +2202,9 @@ export default function PartDetailPage() {
             { key: "salable", label: "For Sale" },
             { key: "purchaseable", label: "Purchased from Suppliers" },
             { key: "trackable", label: "Track Serial Numbers" },
-            { key: "assembly", label: "Kit / Bundle" },
+            ...(hasFeature("MANUFACTURING")
+              ? [{ key: "assembly", label: "Kit / Bundle" }]
+              : []),
             { key: "virtual", label: "Non-Physical Service" },
           ].map((opt) => (
             <label key={opt.key} className="flex cursor-pointer items-center gap-2 text-foreground">
