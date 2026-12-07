@@ -86,7 +86,7 @@ describe("@ims/ui primitives, FormModal, and DataTable", () => {
   });
 
   it("DataTable renders loading, empty, and populated states with search and export", () => {
-    const { rerender } = render(<DataTable columns={columns} data={[]} isLoading />);
+    const { container, rerender } = render(<DataTable columns={columns} data={[]} isLoading />);
     expect(screen.queryByText("No records found")).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading records…" })).toBeInTheDocument();
 
@@ -112,6 +112,9 @@ describe("@ims/ui primitives, FormModal, and DataTable", () => {
       />
     );
     expect(screen.getByText("Resistor 10k")).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass("min-w-0", "max-w-full", "overflow-hidden");
+    const tableContainer = container.querySelector('[data-slot="table-container"]');
+    expect(tableContainer).toHaveClass("overflow-x-auto", "md:overflow-y-auto");
     fireEvent.change(screen.getByPlaceholderText("Filter rows…"), { target: { value: "Res" } });
     expect(onSearchChange).toHaveBeenCalledWith("Res");
     fireEvent.click(screen.getByRole("button", { name: /Export/i }));

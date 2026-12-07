@@ -209,7 +209,7 @@ export default function ManufacturingPage() {
 
   return (
     <FeatureGate feature="MANUFACTURING" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <StatGrid
           columns={3}
           items={[
@@ -261,6 +261,7 @@ export default function ManufacturingPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            fillHeight
             columns={columns}
             data={items}
             isLoading={loading}

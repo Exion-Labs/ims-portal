@@ -193,7 +193,7 @@ export default function ReceivablesPage() {
 
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <StatGrid
           columns={4}
           items={[
@@ -271,6 +271,7 @@ export default function ReceivablesPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            fillHeight
             columns={arColumns}
             data={receivables?.rows ?? []}
             isLoading={loading}

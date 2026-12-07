@@ -375,22 +375,15 @@ function PartsCatalogPageContent() {
         accessorKey: "name",
         header: "Item Name",
         cell: ({ row }) => (
-          <div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/parts/${row.original.id}`}
-                className="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--brand-primary)]"
-              >
-                {row.original.name}
-              </Link>
-              {!row.original.active && (
-                <StatusBadge label="Inactive" tone="neutral" showDot={false} />
-              )}
-            </div>
-            {row.original.description && (
-              <div className="mt-0.5 max-w-md truncate text-[12px] text-[var(--text-muted)]">
-                {row.original.description}
-              </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/parts/${row.original.id}`}
+              className="max-w-md truncate text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--brand-primary)]"
+            >
+              {row.original.name}
+            </Link>
+            {!row.original.active && (
+              <StatusBadge label="Inactive" tone="neutral" showDot={false} />
             )}
           </div>
         ),
@@ -414,7 +407,7 @@ function PartsCatalogPageContent() {
         cell: ({ row }) => {
           const p = row.original;
           return (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-nowrap gap-1">
               {p.purchaseable && <StatusBadge label="Buy" tone="success" showDot={false} />}
               {p.salable && <StatusBadge label="Sell" tone="primary" showDot={false} />}
               {p.trackable && <StatusBadge label="Serial" tone="violet" showDot={false} />}
@@ -475,7 +468,7 @@ function PartsCatalogPageContent() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       {/* Dialog: Import Wizard */}
       <Dialog open={showImporter} onOpenChange={setShowImporter}>
         <DialogContent className="sm:max-w-3xl">
@@ -511,8 +504,8 @@ function PartsCatalogPageContent() {
       </Dialog>
 
       {/* Split-Pane Layout: Left Category Tree + Right Items DataTable */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-3 lg:h-full lg:min-h-0">
           <TreeExplorerPane
             title="Categories"
             subtitle="Filter items by folder"
@@ -590,7 +583,7 @@ function PartsCatalogPageContent() {
         </div>
 
         {/* Right Pane: Search & Filters + Items DataTable */}
-        <div className="space-y-4 lg:col-span-9">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-9 lg:h-full lg:min-h-0">
           <ListToolbar
             searchQuery={searchQuery}
             onSearchChange={(val) => {
@@ -648,6 +641,7 @@ function PartsCatalogPageContent() {
             <ErrorState message={error} onRetry={loadParts} />
           ) : (
             <DataTable
+              fillHeight
               columns={columns}
               data={displayedParts}
               isLoading={loading}

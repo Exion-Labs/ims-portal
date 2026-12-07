@@ -213,7 +213,7 @@ export default function CustomerReturnsPage() {
 
   return (
     <FeatureGate feature="RETURNS" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={(val) => {
@@ -259,6 +259,7 @@ export default function CustomerReturnsPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            fillHeight
             columns={rmaColumns}
             data={rmaItems}
             isLoading={loading}

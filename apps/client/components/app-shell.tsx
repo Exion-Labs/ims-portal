@@ -559,7 +559,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-dvh bg-background text-foreground">
+      <div className="flex min-h-dvh w-full max-w-full overflow-x-clip bg-background text-foreground lg:h-dvh lg:overflow-hidden">
         {/* Desktop Left Sidebar */}
         <aside
           className={`hidden shrink-0 flex-col border-r border-border bg-card transition-all duration-200 lg:flex ${
@@ -692,9 +692,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Sheet>
 
         {/* Main Content Area */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
           {/* Top Bar */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-6">
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
               <Button
                 type="button"
@@ -858,7 +858,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="min-w-0 flex-1 p-3 pb-24 sm:p-6 lg:pb-6">{children}</main>
+          <main className="min-w-0 flex-1 p-3 pb-24 sm:p-6 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pb-6">{children}</main>
         </div>
 
         {/* Mobile Bottom Navigation Bar */}

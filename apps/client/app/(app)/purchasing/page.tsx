@@ -202,13 +202,8 @@ function PurchaseOrdersPageContent() {
         accessorKey: "supplierName",
         header: "Supplier",
         cell: ({ row }) => (
-          <div>
-            <div className="font-medium text-[var(--text-primary)]">{row.original.supplierName}</div>
-            {row.original.description && (
-              <div className="max-w-xs truncate text-[12px] text-[var(--text-muted)]">
-                {row.original.description}
-              </div>
-            )}
+          <div className="max-w-xs truncate font-medium text-[var(--text-primary)]">
+            {row.original.supplierName}
           </div>
         ),
       },
@@ -268,7 +263,7 @@ function PurchaseOrdersPageContent() {
 
   return (
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={(val) => {
@@ -354,6 +349,7 @@ function PurchaseOrdersPageContent() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            fillHeight
             columns={columns}
             data={poPage?.content ?? []}
             isLoading={loading}

@@ -513,7 +513,7 @@ export default function DashboardPage() {
       {/* Bottom 2-Column Grid */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Recent Sales & Purchase Orders */}
-        <div className="rounded-[12px] border border-border bg-card shadow-xs">
+        <div className="min-w-0 overflow-hidden rounded-[12px] border border-border bg-card shadow-xs">
           <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Recent Sales &amp; Purchase Orders
@@ -571,7 +571,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Low Stock & Reorder Alerts */}
-        <div className="rounded-[12px] border border-border bg-card shadow-xs">
+        <div className="min-w-0 overflow-hidden rounded-[12px] border border-border bg-card shadow-xs">
           <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Low Stock &amp; Reorder Alerts

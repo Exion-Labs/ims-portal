@@ -201,13 +201,8 @@ export default function StockTransfersPage() {
         id: "route",
         header: "Route",
         cell: ({ row }) => (
-          <div>
-            <div className="text-[13px] font-medium text-foreground">
-              {row.original.sourceLocationPath} → {row.original.destinationLocationPath}
-            </div>
-            {row.original.description && (
-              <div className="text-[12px] text-muted-foreground">{row.original.description}</div>
-            )}
+          <div className="max-w-md truncate text-[13px] font-medium text-foreground">
+            {row.original.sourceLocationPath} → {row.original.destinationLocationPath}
           </div>
         ),
       },
@@ -267,7 +262,7 @@ export default function StockTransfersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <ListToolbar
         hideActionsOnMobile
         mobileTopAction={
@@ -338,6 +333,7 @@ export default function StockTransfersPage() {
         <PageSkeleton variant="table" />
       ) : (
         <DataTable
+          fillHeight
           columns={transferColumns}
           data={transfersPage?.content ?? []}
           emptyTitle="No transfer orders"

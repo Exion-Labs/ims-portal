@@ -268,24 +268,17 @@ export default function CompaniesPage() {
         accessorKey: "name",
         header: "Company Name",
         cell: ({ row }) => (
-          <div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/companies/${row.original.id}`}
-                className="text-[13px] font-semibold text-[var(--brand-primary)] hover:underline"
-              >
-                {row.original.name}
-              </Link>
-              {row.original.code && (
-                <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                  {row.original.code}
-                </span>
-              )}
-            </div>
-            {row.original.description && (
-              <div className="mt-0.5 max-w-md truncate text-[12px] text-[var(--text-muted)]">
-                {row.original.description}
-              </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/companies/${row.original.id}`}
+              className="max-w-xs truncate text-[13px] font-semibold text-[var(--brand-primary)] hover:underline"
+            >
+              {row.original.name}
+            </Link>
+            {row.original.code && (
+              <span className="shrink-0 rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                {row.original.code}
+              </span>
             )}
           </div>
         ),
@@ -296,7 +289,7 @@ export default function CompaniesPage() {
         cell: ({ row }) => {
           const c = row.original;
           return (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-nowrap gap-1">
               {c.supplier && <StatusBadge label="Supplier" tone="primary" showDot={false} />}
               {c.manufacturer && (
                 <StatusBadge label="Manufacturer" tone="violet" showDot={false} />
@@ -351,7 +344,7 @@ export default function CompaniesPage() {
   }, [hasFeature, showImporter, rates.length]);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <Dialog open={showImporter} onOpenChange={setShowImporter}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
@@ -445,6 +438,7 @@ export default function CompaniesPage() {
         <ErrorState message={error} onRetry={loadCompanies} />
       ) : (
         <DataTable
+          fillHeight
           columns={columns}
           data={companiesPage?.content ?? []}
           isLoading={loading}

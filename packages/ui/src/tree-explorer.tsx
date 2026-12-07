@@ -63,7 +63,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
   onMove,
   onDelete,
   editLabel = "Edit",
-  footerHint,
+  footerHint: _footerHint,
   mobileRightActions,
   mobileTriggerIcon,
 }: {
@@ -137,7 +137,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
   function renderTreeBody(onSelectDone?: () => void) {
     return (
       <>
-        <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-border pb-3">
           <div>
             <div className="text-[14px] font-semibold text-foreground">{title}</div>
             <div className="text-[11px] text-muted-foreground">{subtitle}</div>
@@ -159,7 +159,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
           )}
         </div>
 
-        <label className="mt-3 flex cursor-pointer items-center gap-2 text-[12px] text-muted-foreground">
+        <label className="mt-3 flex shrink-0 cursor-pointer items-center gap-2 text-[12px] text-muted-foreground">
           <Checkbox
             checked={includeSubtree}
             onCheckedChange={(v) => onToggleIncludeSubtree(Boolean(v))}
@@ -168,7 +168,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
         </label>
 
         {nodes.length > 8 && (
-          <div className="relative mt-2.5">
+          <div className="relative mt-2.5 shrink-0">
             <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="search"
@@ -180,7 +180,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
           </div>
         )}
 
-        <div className="mt-3 max-h-[50dvh] space-y-0.5 overflow-y-auto lg:max-h-[500px]">
+        <div className="mt-3 max-h-[50dvh] space-y-0.5 overflow-y-auto lg:min-h-0 lg:flex-1 lg:max-h-none">
           <button
             type="button"
             onClick={() => {
@@ -311,65 +311,6 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
             );
           })}
         </div>
-
-        {selectedNode && (
-          <div className="mt-4 space-y-2 border-t border-border pt-3">
-            <div className="text-[12px] font-medium text-foreground">
-              {selectedNode.pathString}
-            </div>
-            {selectedNode.description && (
-              <div className="text-[11px] text-muted-foreground">{selectedNode.description}</div>
-            )}
-            {canEdit ? (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {onEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      onSelectDone?.();
-                      onEdit(selectedNode);
-                    }}
-                  >
-                    <Edit3 className="h-3 w-3" />
-                    <span>{editLabel}</span>
-                  </Button>
-                )}
-                {onMove && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      onSelectDone?.();
-                      onMove(selectedNode);
-                    }}
-                  >
-                    <ArrowRightLeft className="h-3 w-3" />
-                    <span>Move</span>
-                  </Button>
-                )}
-                {onDelete && (
-                  <Button
-                    type="button"
-                    variant="destructive-outline"
-                    size="xs"
-                    onClick={() => {
-                      onSelectDone?.();
-                      onDelete(selectedNode);
-                    }}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Delete</span>
-                  </Button>
-                )}
-              </div>
-            ) : (
-              footerHint
-            )}
-          </div>
-        )}
       </>
     );
   }
@@ -401,7 +342,7 @@ export function TreeExplorerPane<T extends TreeExplorerNode>({
         </Sheet>
       </div>
 
-      <Card className="hidden p-3 lg:block">{renderTreeBody()}</Card>
+      <Card className="hidden p-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col">{renderTreeBody()}</Card>
     </>
   );
 }

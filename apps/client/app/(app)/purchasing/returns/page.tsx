@@ -148,7 +148,7 @@ export default function SupplierReturnsPage() {
 
   return (
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={(val) => {
@@ -226,6 +226,7 @@ export default function SupplierReturnsPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            fillHeight
             columns={rtvColumns}
             data={rtvPage?.content ?? []}
             isLoading={loading}

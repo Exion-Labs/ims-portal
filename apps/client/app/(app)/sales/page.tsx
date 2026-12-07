@@ -219,7 +219,11 @@ function SalesOrdersPageContent() {
       {
         accessorKey: "description",
         header: "Description",
-        cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.description ?? "—"}</span>,
+        cell: ({ row }) => (
+          <span className="block max-w-xs truncate text-sm text-muted-foreground">
+            {row.original.description ?? "—"}
+          </span>
+        ),
       },
       {
         accessorKey: "status",
@@ -270,7 +274,7 @@ function SalesOrdersPageContent() {
 
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <StatGrid
           columns={3}
           items={[
@@ -331,6 +335,7 @@ function SalesOrdersPageContent() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            fillHeight
             columns={columns}
             data={items}
             isLoading={loading}

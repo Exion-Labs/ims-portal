@@ -189,7 +189,7 @@ export default function AuditLogPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Audit Trail</h1>
@@ -366,6 +366,7 @@ export default function AuditLogPage() {
 
       {/* Results Table */}
       <DataTable
+        fillHeight
         columns={columns}
         data={data?.content ?? []}
         isLoading={isLoading}

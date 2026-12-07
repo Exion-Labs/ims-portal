@@ -940,7 +940,7 @@ function StockAndLocationsPageContent() {
   }, [hasFeature, showImporter, reconciling]);
 
   return (
-    <div className="space-y-4 lg:space-y-6">
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:gap-6">
       {reconcileBanner && (
         <Alert variant="success" className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-medium">
@@ -980,8 +980,8 @@ function StockAndLocationsPageContent() {
       )}
 
       {/* Split-Pane Layout: Left Warehouse Location Tree + Right Stock Items Table */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-3 lg:h-full lg:min-h-0">
           <TreeExplorerPane
             title="Locations"
             subtitle="Warehouse / Room / Aisle / Bin"
@@ -1082,7 +1082,7 @@ function StockAndLocationsPageContent() {
         </div>
 
         {/* Right Pane: Stock Filters + DataTable */}
-        <div className="space-y-4 lg:col-span-9">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-9 lg:h-full lg:min-h-0">
           <ListToolbar
             searchQuery={searchQuery}
             onSearchChange={(val) => {
@@ -1131,6 +1131,7 @@ function StockAndLocationsPageContent() {
             <ErrorState message={error} onRetry={loadStock} />
           ) : (
             <DataTable
+              fillHeight
               columns={columns}
               data={stockPage?.content ?? []}
               isLoading={loading}

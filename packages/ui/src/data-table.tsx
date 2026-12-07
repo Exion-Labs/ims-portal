@@ -74,6 +74,8 @@ export interface DataTableProps<TData> {
   sorting?: SortingState;
   onSortingChange?: (sorting: SortingState) => void;
   scrollable?: boolean;
+  fillHeight?: boolean;
+  className?: string;
   renderMobileCard?: (
     row: TData,
     meta: { isSelected: boolean; toggleSelected: () => void }
@@ -106,6 +108,8 @@ export function DataTable<TData>({
   sorting: controlledSorting,
   onSortingChange,
   scrollable,
+  fillHeight = false,
+  className,
   renderMobileCard,
 }: DataTableProps<TData>) {
   const isMobile = useIsMobileBreakpoint(767);
@@ -118,7 +122,7 @@ export function DataTable<TData>({
 
   const isManualSorting = Boolean(onSortingChange);
   const sorting = controlledSorting ?? internalSorting;
-  const useScrollableDesktop = scrollable ?? Boolean(onPageChange);
+  const useScrollableDesktop = scrollable ?? true;
 
   const resolvedGetRowId = useMemo(() => {
     if (getRowId) return getRowId;
@@ -238,9 +242,16 @@ export function DataTable<TData>({
     sorting.length > 0 ? `${sorting[0].id}:${sorting[0].desc ? "desc" : "asc"}` : "__default__";
 
   return (
-    <div ref={tableTopRef} className="rounded-[12px] border border-border bg-card">
+    <div
+      ref={tableTopRef}
+      className={cn(
+        "flex min-w-0 max-w-full flex-col overflow-hidden rounded-[12px] border border-border bg-card",
+        fillHeight && "lg:min-h-0 lg:flex-1",
+        className
+      )}
+    >
       {hasToolbar && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-3 py-3 sm:gap-3 sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-border px-3 py-3 sm:gap-3 sm:px-4">
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {onSearchChange && (
               <Input
@@ -356,7 +367,11 @@ export function DataTable<TData>({
         <Table
           containerRef={tableScrollRef}
           containerClassName={
-            useScrollableDesktop ? "md:max-h-[calc(100dvh-240px)] md:overflow-y-auto" : undefined
+            useScrollableDesktop
+              ? fillHeight
+                ? "lg:min-h-0 lg:flex-1 md:overflow-y-auto"
+                : "md:max-h-[calc(100dvh-280px)] md:overflow-y-auto"
+              : undefined
           }
         >
           <TableHeader
@@ -430,7 +445,7 @@ export function DataTable<TData>({
       )}
 
       {hasPagination && pageIndex !== undefined && totalCount !== undefined && (
-        <div className="flex flex-col gap-2.5 border-t border-border px-3 py-3 text-[12px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-2.5">
+        <div className="flex shrink-0 flex-col gap-2.5 border-t border-border px-3 py-3 text-[12px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               Showing{" "}
