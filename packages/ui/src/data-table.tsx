@@ -364,84 +364,113 @@ export function DataTable<TData>({
           )}
         </div>
       ) : (
-        <Table
-          containerRef={tableScrollRef}
-          containerClassName={
-            useScrollableDesktop
-              ? fillHeight
-                ? "lg:min-h-0 lg:flex-1 md:overflow-y-auto"
-                : "md:max-h-[calc(100dvh-280px)] md:overflow-y-auto"
-              : undefined
-          }
+        <div
+          className={cn(
+            "flex min-w-0 flex-col",
+            useScrollableDesktop && (fillHeight ? "lg:min-h-0 lg:flex-1" : "md:max-h-[calc(100dvh-280px)]")
+          )}
         >
-          <TableHeader
-            className={
+          <Table
+            containerRef={tableScrollRef}
+            containerClassName={
               useScrollableDesktop
-                ? "md:sticky md:top-0 md:z-10 md:bg-card md:shadow-[0_1px_0_0_var(--border)]"
+                ? fillHeight
+                  ? isLoading || table.getRowModel().rows.length === 0
+                    ? "shrink-0 overflow-y-hidden"
+                    : "lg:min-h-0 lg:flex-1 md:overflow-y-auto"
+                  : isLoading || table.getRowModel().rows.length === 0
+                    ? "shrink-0 overflow-y-hidden"
+                    : "md:max-h-[calc(100dvh-280px)] md:overflow-y-auto"
                 : undefined
             }
           >
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-transparent">
-                {headerGroup.headers.map((header) => {
-                  const canSort = header.column.getCanSort();
-                  const sorted = header.column.getIsSorted();
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder ? null : canSort ? (
-                        <button
-                          type="button"
-                          onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex items-center gap-1 hover:text-foreground"
-                        >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {sorted === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5 text-primary" />
-                          ) : sorted === "desc" ? (
-                            <ArrowDown className="h-3.5 w-3.5 text-primary" />
-                          ) : (
-                            <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground/60" />
-                          )}
-                        </button>
-                      ) : (
-                        flexRender(header.column.columnDef.header, header.getContext())
-                      )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={tableColumns.length} className="py-12">
-                  <BoxesLoader size="md" label="Loading records…" />
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length === 0 ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={tableColumns.length} className="p-6">
-                  <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
-                </TableCell>
-              </TableRow>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() ? "selected" : undefined}
-                  className={cn(row.getIsSelected() && "bg-accent/60")}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="whitespace-nowrap">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
+            <TableHeader
+              className={
+                useScrollableDesktop
+                  ? "md:sticky md:top-0 md:z-10 md:bg-card md:shadow-[0_1px_0_0_var(--border)]"
+                  : undefined
+              }
+            >
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
+                  {headerGroup.headers.map((header) => {
+                    const canSort = header.column.getCanSort();
+                    const sorted = header.column.getIsSorted();
+                    const align = (
+                      header.column.columnDef.meta as { align?: "left" | "right" } | undefined
+                    )?.align;
+                    const isRight = align === "right";
+                    return (
+                      <TableHead key={header.id} className={isRight ? "text-right" : undefined}>
+                        {header.isPlaceholder ? null : canSort ? (
+                          <button
+                            type="button"
+                            onClick={header.column.getToggleSortingHandler()}
+                            className={cn(
+                              "inline-flex w-full items-center gap-1 hover:text-foreground",
+                              isRight ? "justify-end" : "justify-start"
+                            )}
+                          >
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            {sorted === "asc" ? (
+                              <ArrowUp className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            ) : sorted === "desc" ? (
+                              <ArrowDown className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            ) : (
+                              <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                            )}
+                          </button>
+                        ) : (
+                          flexRender(header.column.columnDef.header, header.getContext())
+                        )}
+                      </TableHead>
+                    );
+                  })}
                 </TableRow>
-              ))
+              ))}
+            </TableHeader>
+            {!isLoading && table.getRowModel().rows.length > 0 && (
+              <TableBody>
+                {table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    data-state={row.getIsSelected() ? "selected" : undefined}
+                    className={cn(row.getIsSelected() && "bg-accent/60")}
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const align = (
+                        cell.column.columnDef.meta as { align?: "left" | "right" } | undefined
+                      )?.align;
+                      return (
+                        <TableCell
+                          key={cell.id}
+                          className={cn("whitespace-nowrap", align === "right" && "text-right")}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableBody>
             )}
-          </TableBody>
-        </Table>
+          </Table>
+
+          {isLoading ? (
+            <div className="flex min-h-[240px] w-full flex-1 items-center justify-center px-4 py-12">
+              <BoxesLoader size="md" label="Loading records…" />
+            </div>
+          ) : table.getRowModel().rows.length === 0 ? (
+            <div className="flex min-h-[240px] w-full flex-1">
+              <EmptyState
+                title={emptyTitle}
+                description={emptyDescription}
+                action={emptyAction}
+                className="h-full w-full flex-1 rounded-none border-0"
+              />
+            </div>
+          ) : null}
+        </div>
       )}
 
       {hasPagination && pageIndex !== undefined && totalCount !== undefined && (

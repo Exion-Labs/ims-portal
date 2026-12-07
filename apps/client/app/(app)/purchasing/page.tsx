@@ -238,6 +238,7 @@ function PurchaseOrdersPageContent() {
       },
       {
         accessorKey: "totalAmount",
+        meta: { align: "right" },
         header: () => <div className="text-right">Order Total</div>,
         cell: ({ row }) => (
           <OrderAmountCell

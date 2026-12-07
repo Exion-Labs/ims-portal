@@ -758,6 +758,7 @@ function StockAndLocationsPageContent() {
       },
       {
         accessorKey: "quantity",
+        meta: { align: "right" },
         header: () => <div className="text-right">Quantity</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">

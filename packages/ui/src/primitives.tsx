@@ -94,13 +94,20 @@ export function EmptyState({
   title,
   description,
   action,
+  className,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <Card className="flex flex-col items-center justify-center border-dashed px-6 py-12 text-center">
+    <Card
+      className={cn(
+        "flex flex-col items-center justify-center border-dashed px-6 py-12 text-center",
+        className
+      )}
+    >
       <div className="text-[15px] font-semibold text-foreground">{title}</div>
       <p className="mt-1 max-w-md text-[13px] text-muted-foreground">{description}</p>
       {action && <div className="mt-4">{action}</div>}

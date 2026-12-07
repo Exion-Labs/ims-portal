@@ -185,6 +185,7 @@ export default function CustomerReturnsPage() {
       },
       {
         accessorKey: "returnCreditTotal",
+        meta: { align: "right" },
         header: () => <div className="text-right">Credit Total</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs">

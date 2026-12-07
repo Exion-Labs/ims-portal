@@ -425,6 +425,7 @@ function PartsCatalogPageContent() {
       },
       {
         id: "inStock",
+        meta: { align: "right" },
         header: () => <div className="text-right">Quantity</div>,
         cell: ({ row }) => {
           const p = row.original;

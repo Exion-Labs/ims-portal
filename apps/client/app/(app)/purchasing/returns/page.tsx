@@ -121,6 +121,7 @@ export default function SupplierReturnsPage() {
       },
       {
         accessorKey: "totalReturnValue",
+        meta: { align: "right" },
         header: () => <div className="text-right">Return Value</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs">

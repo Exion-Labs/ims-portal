@@ -110,19 +110,25 @@ export function LoadingScreen({
   description = "Loading workspace…",
   variant = "tile",
   fullScreen = false,
+  overlay = false,
   className,
 }: {
   title?: string;
   description?: string;
   variant?: "outline" | "tile";
   fullScreen?: boolean;
+  overlay?: boolean;
   className?: string;
 }) {
   return (
     <div
       className={cn(
         "flex w-full items-center justify-center px-4",
-        fullScreen ? "min-h-dvh bg-background" : "min-h-[320px] py-12",
+        overlay
+          ? "fixed inset-0 z-50 bg-background/80 backdrop-blur-xs"
+          : fullScreen
+            ? "min-h-dvh bg-background"
+            : "flex-1 min-h-[60dvh] py-12",
         className
       )}
     >

@@ -89,6 +89,7 @@ export default function ReceivablesPage() {
       },
       {
         accessorKey: "openReceivableInBase",
+        meta: { align: "right" },
         header: () => <div className="text-right">Open AR</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs font-semibold">
@@ -101,6 +102,7 @@ export default function ReceivablesPage() {
       },
       {
         accessorKey: "currentInBase",
+        meta: { align: "right" },
         header: () => <div className="text-right">Current</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-muted-foreground">
@@ -112,6 +114,7 @@ export default function ReceivablesPage() {
       },
       {
         accessorKey: "days1To30InBase",
+        meta: { align: "right" },
         header: () => <div className="text-right">1–30d</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-amber-600">
@@ -123,6 +126,7 @@ export default function ReceivablesPage() {
       },
       {
         accessorKey: "days31To60InBase",
+        meta: { align: "right" },
         header: () => <div className="text-right">31–60d</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-orange-600">
@@ -134,6 +138,7 @@ export default function ReceivablesPage() {
       },
       {
         accessorKey: "days61PlusInBase",
+        meta: { align: "right" },
         header: () => <div className="text-right">60+d</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs font-semibold text-red-600">
@@ -145,6 +150,7 @@ export default function ReceivablesPage() {
       },
       {
         accessorKey: "availableCreditInBase",
+        meta: { align: "right" },
         header: () => <div className="text-right">Avail. Credit</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-emerald-600">

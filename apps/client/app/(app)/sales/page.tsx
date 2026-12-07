@@ -22,6 +22,7 @@ import {
   FormField,
   FormModal,
   Input,
+  LoadingScreen,
   Select,
   SelectContent,
   SelectItem,
@@ -99,6 +100,7 @@ function SalesOrdersPageContent() {
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
+  const [navigatingToOrder, setNavigatingToOrder] = useState(false);
 
   useEffect(() => {
     if (!showCreate || !form.customerId) {
@@ -183,6 +185,7 @@ function SalesOrdersPageContent() {
         body: JSON.stringify(parsed.data),
       });
       setShowCreate(false);
+      setNavigatingToOrder(true);
       toast.success("Sales order created", { description: created.reference });
       router.push(`/sales/${created.id}`);
     } catch (err) {
@@ -246,6 +249,7 @@ function SalesOrdersPageContent() {
       },
       {
         accessorKey: "totalAmount",
+        meta: { align: "right" },
         header: () => <div className="text-right">Order Total / Due</div>,
         cell: ({ row }) => (
           <OrderAmountCell
@@ -277,6 +281,13 @@ function SalesOrdersPageContent() {
 
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
+      {(creatingOrder || navigatingToOrder) && (
+        <LoadingScreen
+          overlay
+          title="Creating Sales Order"
+          description="Preparing order workspace…"
+        />
+      )}
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <StatGrid
           columns={3}
@@ -503,7 +514,7 @@ function SalesOrdersPageContent() {
 
 export default function SalesOrdersPage() {
   return (
-    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading sales...</div>}>
+    <React.Suspense fallback={<LoadingScreen description="Loading sales orders…" />}>
       <SalesOrdersPageContent />
     </React.Suspense>
   );
