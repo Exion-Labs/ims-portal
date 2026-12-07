@@ -30,6 +30,71 @@ vi.mock("@ims/api-client", async (importOriginal) => {
   return {
     ...actual,
     apiFetch: vi.fn((url: string) => {
+      if (url.includes("/sales-orders")) {
+        return Promise.resolve({
+          content: [
+            {
+              id: "so-1",
+              reference: "SO-0009",
+              customerName: "Apex Automation Inc.",
+              status: "SHIPPED",
+              totalAmount: 18420,
+              totalAmountInBase: 18420,
+              currency: "USD",
+              orderDate: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            },
+            {
+              id: "so-2",
+              reference: "SO-0007",
+              customerName: "Vanguard Robotics",
+              status: "PENDING",
+              totalAmount: 9840,
+              totalAmountInBase: 9840,
+              currency: "USD",
+              orderDate: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        });
+      }
+      if (url.includes("/purchase-orders")) {
+        return Promise.resolve({
+          content: [
+            {
+              id: "po-1",
+              reference: "PO-0008",
+              supplierName: "Mouser Electronics",
+              status: "PLACED",
+              totalAmount: 6150,
+              totalAmountInBase: 6150,
+              currency: "USD",
+              orderDate: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        });
+      }
+      if (url.includes("/parts")) {
+        return Promise.resolve({
+          content: [
+            {
+              id: "part-1",
+              ipn: "MCU-01",
+              name: "STM32G474RET6 MCU",
+              minimumStock: 50,
+            },
+          ],
+        });
+      }
+      if (url.includes("/stock-items")) {
+        return Promise.resolve({
+          content: [{ id: "si-1", quantity: 12, purchasePrice: 100 }],
+        });
+      }
+      if (url.includes("/stock/summaries")) {
+        return Promise.resolve([{ partId: "part-1", inStock: 12 }]);
+      }
       if (url.includes("/audit-events/aud-1")) {
         return Promise.resolve({
           id: "aud-1",
@@ -84,13 +149,20 @@ vi.mock("@ims/api-client", async (importOriginal) => {
 });
 
 describe("client app pages and audit detail drawer", () => {
-  it("renders DashboardPage KPIs and tenant metadata", () => {
-    render(<DashboardPage />);
-    expect(screen.getByText("Parts in Catalog")).toBeInTheDocument();
-    expect(screen.getByText("Region & Currency")).toBeInTheDocument();
-    expect(screen.getByText("USD · UTC")).toBeInTheDocument();
-    expect(screen.getByText("12 / 5000")).toBeInTheDocument();
-    expect(screen.getByText("3 / 10")).toBeInTheDocument();
+  it("renders DashboardPage KPIs, order volume chart, and alerts", async () => {
+    renderWithQueryClient(<DashboardPage />);
+    expect(screen.getByText("Total Inventory Value")).toBeInTheDocument();
+    expect(screen.getByText("Open Sales Orders")).toBeInTheDocument();
+    expect(screen.getByText("Open Purchase Orders")).toBeInTheDocument();
+    expect(screen.getByText("Low Stock Alerts")).toBeInTheDocument();
+    expect(screen.getByText("30-Day Order Volume")).toBeInTheDocument();
+    expect(screen.getByText("Recent Sales & Purchase Orders")).toBeInTheDocument();
+    expect(screen.getByText("Low Stock & Reorder Alerts")).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByText("SO-0009")).toBeInTheDocument());
+    expect(screen.getByText("Apex Automation Inc.")).toBeInTheDocument();
+    expect(screen.getByText("STM32G474RET6 MCU")).toBeInTheDocument();
+    expect(screen.getByText("Critical")).toBeInTheDocument();
   });
 
   it("renders AuditLogPage filters, fetched rows, and updates filters", async () => {
