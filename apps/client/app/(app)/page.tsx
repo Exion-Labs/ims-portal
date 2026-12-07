@@ -12,7 +12,8 @@ import {
   StockItemView,
   StockSummaryView,
 } from "@ims/api-client";
-import { Card, LoadingScreen } from "@ims/ui";
+import { Card, LoadingScreen, StatusBadge } from "@ims/ui";
+import { getStatusTone } from "@/components/order-status-badge";
 import { useEntitlements } from "@/lib/entitlements";
 import { Boxes, Cpu, Package, ShoppingCart } from "lucide-react";
 
@@ -47,44 +48,23 @@ function formatOrderAmount(amount: number, currency: string): string {
   }
 }
 
-function getOrderStatusPill(status: string, kind: "SO" | "PO"): { label: string; className: string } {
+function getOrderStatusLabel(status: string, kind: "SO" | "PO"): string {
   switch (status) {
     case "SHIPPED":
-      return {
-        label: "Shipped",
-        className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
-      };
+      return "Shipped";
     case "COMPLETE":
-      return {
-        label: kind === "PO" ? "Received" : "Complete",
-        className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
-      };
+      return kind === "PO" ? "Received" : "Complete";
     case "PLACED":
     case "IN_PROGRESS":
-      return {
-        label: kind === "PO" ? "In Transit" : "In Progress",
-        className: "bg-blue-50 text-[#1D4ED8] border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800",
-      };
+      return kind === "PO" ? "In Transit" : "In Progress";
     case "PENDING":
-      return {
-        label: "Pending",
-        className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800",
-      };
+      return "Pending";
     case "ON_HOLD":
-      return {
-        label: "On Hold",
-        className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800",
-      };
+      return "On Hold";
     case "CANCELLED":
-      return {
-        label: "Cancelled",
-        className: "bg-muted text-muted-foreground border-border",
-      };
+      return "Cancelled";
     default:
-      return {
-        label: status,
-        className: "bg-muted text-muted-foreground border-border",
-      };
+      return status;
   }
 }
 
@@ -541,29 +521,25 @@ export default function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {recentOrders.map((order) => {
-                    const pill = getOrderStatusPill(order.status, order.kind);
-                    return (
-                      <tr key={`${order.kind}-${order.id}`} className="hover:bg-muted/30">
-                        <td className="px-5 py-3 font-mono font-medium text-foreground">
-                          <Link href={order.href} className="hover:underline">
-                            {order.reference}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 text-foreground">{order.partner}</td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${pill.className}`}
-                          >
-                            {pill.label}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right font-mono tabular-nums text-foreground">
-                          {formatOrderAmount(order.amount, order.currency)}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {recentOrders.map((order) => (
+                    <tr key={`${order.kind}-${order.id}`} className="hover:bg-muted/30">
+                      <td className="px-5 py-3 font-mono font-medium text-foreground">
+                        <Link href={order.href} className="hover:underline">
+                          {order.reference}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-foreground">{order.partner}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          label={getOrderStatusLabel(order.status, order.kind)}
+                          tone={getStatusTone(order.status)}
+                        />
+                      </td>
+                      <td className="px-5 py-3 text-right font-mono tabular-nums text-foreground">
+                        {formatOrderAmount(order.amount, order.currency)}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             )}
@@ -603,8 +579,8 @@ export default function DashboardPage() {
                       <span
                         className={`font-mono font-medium ${
                           item.critical
-                            ? "text-red-700 dark:text-red-400"
-                            : "text-amber-700 dark:text-amber-400"
+                            ? "text-[var(--status-danger-fg)]"
+                            : "text-[var(--status-warning-fg)]"
                         }`}
                       >
                         {item.onHand}
@@ -613,13 +589,9 @@ export default function DashboardPage() {
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     {item.critical ? (
-                      <span className="inline-flex items-center rounded-full border border-[var(--border-danger)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400">
-                        Critical
-                      </span>
+                      <StatusBadge label="Critical" tone="danger" />
                     ) : (
-                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                        Low Stock
-                      </span>
+                      <StatusBadge label="Low Stock" tone="warning" />
                     )}
                     <Link
                       className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
