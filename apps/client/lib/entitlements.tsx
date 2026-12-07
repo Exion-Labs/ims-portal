@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useMemo } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { apiFetch, MeResponse } from "@ims/api-client";
+import { apiFetch, MeResponse, refreshSession } from "@ims/api-client";
 import { NotInPlan } from "@ims/ui";
 
 const queryClient = new QueryClient({
@@ -28,11 +28,38 @@ const EntitlementContext = createContext<{
   refetch: () => {},
 });
 
+const SESSION_KEEPALIVE_MS = 20 * 60 * 1000;
+
 export function EntitlementProvider({ children }: { children: React.ReactNode }) {
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["me"],
     queryFn: () => apiFetch<MeResponse>("/api/v1/me"),
   });
+
+  const lastKeepaliveRef = useRef<number>(Date.now());
+  const isFetchingRef = useRef(isFetching);
+  isFetchingRef.current = isFetching;
+
+  useEffect(() => {
+    if (!data) return;
+
+    const triggerKeepalive = () => {
+      if (document.visibilityState !== "visible" || isFetchingRef.current) return;
+      const now = Date.now();
+      if (now - lastKeepaliveRef.current >= SESSION_KEEPALIVE_MS) {
+        lastKeepaliveRef.current = now;
+        void refreshSession();
+      }
+    };
+
+    const intervalId = window.setInterval(triggerKeepalive, SESSION_KEEPALIVE_MS);
+    document.addEventListener("visibilitychange", triggerKeepalive);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", triggerKeepalive);
+    };
+  }, [data]);
 
   return (
     <EntitlementContext.Provider value={{ me: data ?? null, isLoading, refetch }}>

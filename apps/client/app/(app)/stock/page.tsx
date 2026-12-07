@@ -53,6 +53,7 @@ import {
   SheetHeader,
   SheetTitle,
   StatusBadge,
+  TruncatedText,
   Textarea,
   TreeExplorerPane,
   toast,
@@ -700,9 +701,12 @@ function StockAndLocationsPageContent() {
             >
               {row.original.partIpn}
             </Link>
-            <div className="max-w-[220px] truncate text-[12px] text-[var(--text-secondary)]">
-              {row.original.partName}
-            </div>
+            <TruncatedText
+              text={row.original.partName}
+              label="Item Name"
+              maxWidthClass="max-w-[220px]"
+              className="text-[12px] text-[var(--text-secondary)]"
+            />
           </div>
         ),
       },
@@ -711,9 +715,13 @@ function StockAndLocationsPageContent() {
         header: "Warehouse Location",
         cell: ({ row }) =>
           row.original.locationPathString ? (
-            <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]">
-              <MapPin className="h-3 w-3 text-[var(--brand-primary)]" />
-              <span>{row.original.locationPathString}</span>
+            <span className="inline-flex max-w-[240px] items-center gap-1 rounded-[6px] bg-[var(--bg-muted)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]">
+              <MapPin className="h-3 w-3 shrink-0 text-[var(--brand-primary)]" />
+              <TruncatedText
+                text={row.original.locationPathString}
+                label="Warehouse Location"
+                maxWidthClass="max-w-[200px]"
+              />
             </span>
           ) : (
             <span className="text-[12px] text-[var(--text-muted)]">Unassigned</span>
@@ -750,6 +758,7 @@ function StockAndLocationsPageContent() {
       },
       {
         accessorKey: "quantity",
+        meta: { align: "right" },
         header: () => <div className="text-right">Quantity</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
@@ -940,7 +949,7 @@ function StockAndLocationsPageContent() {
   }, [hasFeature, showImporter, reconciling]);
 
   return (
-    <div className="space-y-4 lg:space-y-6">
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:gap-6">
       {reconcileBanner && (
         <Alert variant="success" className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-medium">
@@ -980,8 +989,8 @@ function StockAndLocationsPageContent() {
       )}
 
       {/* Split-Pane Layout: Left Warehouse Location Tree + Right Stock Items Table */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-3 lg:h-full lg:min-h-0">
           <TreeExplorerPane
             title="Locations"
             subtitle="Warehouse / Room / Aisle / Bin"
@@ -1082,7 +1091,7 @@ function StockAndLocationsPageContent() {
         </div>
 
         {/* Right Pane: Stock Filters + DataTable */}
-        <div className="space-y-4 lg:col-span-9">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-9 lg:h-full lg:min-h-0">
           <ListToolbar
             searchQuery={searchQuery}
             onSearchChange={(val) => {
@@ -1131,6 +1140,7 @@ function StockAndLocationsPageContent() {
             <ErrorState message={error} onRetry={loadStock} />
           ) : (
             <DataTable
+              fillHeight
               columns={columns}
               data={stockPage?.content ?? []}
               isLoading={loading}

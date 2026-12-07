@@ -14,6 +14,7 @@ import {
   CommandList,
 } from "./command";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./sheet";
 
 export interface AsyncComboboxPage {
@@ -151,6 +152,22 @@ export function AsyncCombobox({
     (resolvedOption?.value === value ? resolvedOption.label : undefined) ??
     (value ? selectedLabel : undefined);
 
+  const [labelEl, setLabelEl] = React.useState<HTMLSpanElement | null>(null);
+  const [isOverflowing, setIsOverflowing] = React.useState(false);
+
+  const measureOverflow = React.useCallback((el: HTMLSpanElement | null) => {
+    if (!el) return;
+    setIsOverflowing(el.scrollWidth > el.clientWidth + 1);
+  }, []);
+
+  React.useEffect(() => {
+    measureOverflow(labelEl);
+    if (!labelEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureOverflow(labelEl));
+    observer.observe(labelEl);
+    return () => observer.disconnect();
+  }, [labelEl, displayLabel, measureOverflow]);
+
   const commandContent = (
     <Command shouldFilter={false}>
       <CommandInput
@@ -186,7 +203,9 @@ export function AsyncCombobox({
                     value === opt.value ? "opacity-100 text-primary" : "opacity-0"
                   )}
                 />
-                <span className="truncate">{opt.label}</span>
+                <span className="truncate" title={opt.label}>
+                  {opt.label}
+                </span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -222,7 +241,9 @@ export function AsyncCombobox({
         className
       )}
     >
-      <span className="truncate">{displayLabel ?? placeholder}</span>
+      <span ref={setLabelEl} className="truncate">
+        {displayLabel ?? placeholder}
+      </span>
       <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
     </Button>
   );
@@ -245,7 +266,18 @@ export function AsyncCombobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      {displayLabel && isOverflowing ? (
+        <TooltipProvider delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs break-words">{displayLabel}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ) : (
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      )}
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] min-w-[240px] p-0">
         {commandContent}
       </PopoverContent>

@@ -26,7 +26,9 @@ describe("BFF helpers", () => {
     });
 
     expect(res.cookies.get(ACCESS_COOKIE_NAME)?.value).toBe("at-123");
+    expect(res.cookies.get(ACCESS_COOKIE_NAME)?.sameSite).toBe("lax");
     expect(res.cookies.get(REFRESH_COOKIE_NAME)?.value).toBe("rt-456");
+    expect(res.cookies.get(REFRESH_COOKIE_NAME)?.sameSite).toBe("lax");
 
     clearAuthCookies(res);
     expect(res.cookies.get(ACCESS_COOKIE_NAME)?.value).toBe("");

@@ -5,6 +5,9 @@ import { Toaster } from "@ims/ui";
 export const metadata: Metadata = {
   title: "IMS Platform Operator Console",
   description: "SaaS Platform Admin Console for Tenant & Entitlement Management",
+  icons: {
+    icon: "/platform/logo.svg",
+  },
 };
 
 export default function PlatformRootLayout({

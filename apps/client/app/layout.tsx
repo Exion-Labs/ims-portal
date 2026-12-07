@@ -6,6 +6,9 @@ import { Toaster } from "@ims/ui";
 export const metadata: Metadata = {
   title: "IMS — Multi-Tenant Inventory Management",
   description: "Enterprise multi-tenant inventory, warehouse, purchasing, and manufacturing platform",
+  icons: {
+    icon: "/logo.svg",
+  },
 };
 
 export const viewport: Viewport = {

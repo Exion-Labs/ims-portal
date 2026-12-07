@@ -15,6 +15,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { useEntitlements } from "@/lib/entitlements";
 
 const sequenceSchema = z.object({
   prefix: trimmedRequired("Prefix", 20).regex(
@@ -174,6 +175,8 @@ function SequenceRow({
 }
 
 export default function SequencesSettingsPage() {
+  const { hasFeature } = useEntitlements();
+  const manufacturingEnabled = hasFeature("MANUFACTURING");
   const { data: sequences, refetch } = useQuery({
     queryKey: ["settings-sequences"],
     queryFn: () => apiFetch<ReferenceSequenceView[]>("/api/v1/settings/sequences"),
@@ -189,9 +192,11 @@ export default function SequencesSettingsPage() {
       </p>
 
       <div className="mt-5 divide-y divide-border rounded-[8px] border border-border">
-        {(sequences ?? []).map((seq) => (
-          <SequenceRow key={seq.id} seq={seq} onSaved={refetch} />
-        ))}
+        {(sequences ?? [])
+          .filter((seq) => manufacturingEnabled || seq.sequenceKey !== "BUILD_ORDER")
+          .map((seq) => (
+            <SequenceRow key={seq.id} seq={seq} onSaved={refetch} />
+          ))}
       </div>
     </Card>
   );

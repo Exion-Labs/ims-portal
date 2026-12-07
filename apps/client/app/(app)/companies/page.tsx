@@ -49,6 +49,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TruncatedText,
   toast,
   toastApiError,
   trimmedRequired,
@@ -93,7 +94,7 @@ export default function CompaniesPage() {
     email: "",
     phone: "",
     taxId: "",
-    defaultCurrency: me?.baseCurrency ?? "USD",
+    defaultCurrency: "LKR",
     supplier: true,
     manufacturer: false,
     customer: false,
@@ -209,7 +210,7 @@ export default function CompaniesPage() {
         email: "",
         phone: "",
         taxId: "",
-        defaultCurrency: me?.baseCurrency ?? "USD",
+        defaultCurrency: "LKR",
         supplier: true,
         manufacturer: false,
         customer: false,
@@ -268,24 +269,17 @@ export default function CompaniesPage() {
         accessorKey: "name",
         header: "Company Name",
         cell: ({ row }) => (
-          <div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/companies/${row.original.id}`}
-                className="text-[13px] font-semibold text-[var(--brand-primary)] hover:underline"
-              >
-                {row.original.name}
-              </Link>
-              {row.original.code && (
-                <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                  {row.original.code}
-                </span>
-              )}
-            </div>
-            {row.original.description && (
-              <div className="mt-0.5 max-w-md truncate text-[12px] text-[var(--text-muted)]">
-                {row.original.description}
-              </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/companies/${row.original.id}`}
+              className="max-w-xs truncate text-[13px] font-semibold text-[var(--brand-primary)] hover:underline"
+            >
+              {row.original.name}
+            </Link>
+            {row.original.code && (
+              <span className="shrink-0 rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                {row.original.code}
+              </span>
             )}
           </div>
         ),
@@ -296,7 +290,7 @@ export default function CompaniesPage() {
         cell: ({ row }) => {
           const c = row.original;
           return (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-nowrap gap-1">
               {c.supplier && <StatusBadge label="Supplier" tone="primary" showDot={false} />}
               {c.manufacturer && (
                 <StatusBadge label="Manufacturer" tone="violet" showDot={false} />
@@ -322,9 +316,12 @@ export default function CompaniesPage() {
         accessorKey: "email",
         header: "Contact / Website",
         cell: ({ row }) => (
-          <div className="text-[12px] text-[var(--text-secondary)]">
-            {row.original.email?.trim() || row.original.website?.trim() || "—"}
-          </div>
+          <TruncatedText
+            text={row.original.email?.trim() || row.original.website?.trim()}
+            label="Contact / Website"
+            maxWidthClass="max-w-xs"
+            className="text-[12px] text-[var(--text-secondary)]"
+          />
         ),
       },
     ],
@@ -333,6 +330,14 @@ export default function CompaniesPage() {
 
   const companyMenuItems = useMemo<ListToolbarMenuItem[]>(() => {
     const items: ListToolbarMenuItem[] = [];
+    if (hasFeature("MULTI_CURRENCY") || hasPermission("COMPANY:UPDATE")) {
+      items.push({
+        key: "exchange-rates",
+        label: "Exchange Rates",
+        icon: <Coins className="h-4 w-4 text-[var(--brand-primary)]" />,
+        onClick: () => setShowRatesModal(true),
+      });
+    }
     if (hasFeature("IMPORT_EXPORT")) {
       items.push({
         key: "import",
@@ -341,17 +346,11 @@ export default function CompaniesPage() {
         onClick: () => setShowImporter((v) => !v),
       });
     }
-    items.push({
-      key: "rates",
-      label: `Exchange Rates (${rates.length})`,
-      icon: <Coins className="h-4 w-4 text-[var(--brand-primary)]" />,
-      onClick: () => setShowRatesModal(true),
-    });
     return items;
-  }, [hasFeature, showImporter, rates.length]);
+  }, [hasFeature, hasPermission, showImporter]);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <Dialog open={showImporter} onOpenChange={setShowImporter}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
@@ -445,6 +444,7 @@ export default function CompaniesPage() {
         <ErrorState message={error} onRetry={loadCompanies} />
       ) : (
         <DataTable
+          fillHeight
           columns={columns}
           data={companiesPage?.content ?? []}
           isLoading={loading}
