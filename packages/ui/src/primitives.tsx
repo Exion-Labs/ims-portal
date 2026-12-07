@@ -254,7 +254,7 @@ export function PageSkeleton({
 
   return (
     <div className="flex min-h-[280px] items-center justify-center rounded-[12px] border border-border bg-card px-4 py-12">
-      <BoxesLoader size="lg" variant="tile" label="Loading" description={description} />
+      <BoxesLoader size="lg" variant="outline" label="Loading" description={description} />
     </div>
   );
 }

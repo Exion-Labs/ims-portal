@@ -108,7 +108,7 @@ export function BoxesLoader({
 export function LoadingScreen({
   title = "IMS Enterprise Console",
   description = "Loading workspace…",
-  variant = "tile",
+  variant = "outline",
   fullScreen = false,
   overlay = false,
   className,
