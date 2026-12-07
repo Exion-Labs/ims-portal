@@ -1,0 +1,359 @@
+export interface UserGuideStep {
+  title: string;
+  description: string;
+}
+
+export interface UserGuideSection {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  /** Route prefixes matched to automatically show this guide when `?` is clicked on a page. */
+  routePrefixes: string[];
+  feature?: string;
+  permission?: string;
+  steps: UserGuideStep[];
+  tips?: string[];
+}
+
+export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
+  {
+    id: "dashboard",
+    title: "Dashboard & Navigation",
+    category: "Getting Started",
+    summary:
+      "Monitor inventory value, open sales and purchase orders, low-stock alerts, and jump quickly to any screen.",
+    routePrefixes: ["/"],
+    steps: [
+      {
+        title: "Review KPIs & 30-Day Order Volume",
+        description:
+          "Use the top KPI cards to check Total Inventory Value (in LKR), Open Sales Orders, Open Purchase Orders, and Low Stock Alerts.",
+      },
+      {
+        title: "Use Quick Jump (⌘K / Ctrl+K)",
+        description:
+          "Click the Quick jump search bar in the top header (or press ⌘K / Ctrl+K) to jump directly to any page or search records.",
+      },
+      {
+        title: "View Only vs. Edit Mode",
+        description:
+          "Administrators can toggle Edit Mode from the user profile menu (top-right) to unlock structural edits such as renaming, moving, or deleting categories and warehouse locations.",
+      },
+    ],
+    tips: [
+      "Click the notification bell in the top-right header to review low-stock and order alerts.",
+      "On any truncated table cell or dropdown, hover to preview the full value or click to copy it.",
+    ],
+  },
+  {
+    id: "parts",
+    title: "Parts Catalog & Categories",
+    category: "Inventory",
+    summary:
+      "Organize items into hierarchical categories, manage SKUs and low-stock thresholds, and import/export catalogs.",
+    routePrefixes: ["/parts"],
+    feature: "PARTS",
+    steps: [
+      {
+        title: "Filter by Category",
+        description:
+          "Select a folder in the Categories panel on the left to filter items. Toggle 'Include subcategories' to view items inside nested folders.",
+      },
+      {
+        title: "Create a New Item",
+        description:
+          "Click '+ New Item', enter a unique SKU / Item Code and Item Name, optionally set Unit of Measure (defaults to pcs) and Low Stock Alert Threshold (defaults to 0), and choose whether you buy, sell, or serial-track the item.",
+      },
+      {
+        title: "Manage Categories (Edit Mode)",
+        description:
+          "Enable Edit Mode from your profile menu to see the '+ New' category button and the edit menu next to each category for renaming, moving, or deleting.",
+      },
+      {
+        title: "Import or Export CSV / XLSX",
+        description:
+          "Open the menu (⋯) in the toolbar to bulk-import items from CSV/XLSX or export your current catalog.",
+      },
+    ],
+    tips: [
+      "Click any SKU / Item Code or Item Name to open the item detail page for pricing, suppliers, and stock history.",
+    ],
+  },
+  {
+    id: "stock",
+    title: "Warehouse Locations & Stock",
+    category: "Inventory",
+    summary:
+      "Track physical quantities across warehouses, aisles, and bins; transfer, count, split, or serialize stock.",
+    routePrefixes: ["/stock"],
+    feature: "STOCK",
+    steps: [
+      {
+        title: "Browse by Warehouse Location",
+        description:
+          "Use the Locations tree on the left to filter stock by warehouse, room, aisle, or bin. Enable Edit Mode to add, edit, move, or delete locations.",
+      },
+      {
+        title: "Add or Adjust Stock",
+        description:
+          "Click '+ New Stock Item' to record initial stock, or use 'Count / +/-' on an existing row to record a physical stock count or adjustment.",
+      },
+      {
+        title: "Transfer, Split, or Change Status",
+        description:
+          "Use 'Transfer' on a row to move full or partial stock to another bin, or open the '⋯' menu on a row to Change Status, Split Lot, or Serialize trackable items.",
+      },
+      {
+        title: "Inspect Audit History",
+        description:
+          "Click 'History' on any stock row to see every movement, count, and transfer recorded for that lot or serial.",
+      },
+    ],
+    tips: [
+      "Use 'Scan Barcode' from the toolbar menu to quickly look up stock items by barcode or serial number.",
+    ],
+  },
+  {
+    id: "transfers",
+    title: "Stock Transfers",
+    category: "Inventory",
+    summary:
+      "Create and dispatch formal transfer orders to move inventory between warehouse locations.",
+    routePrefixes: ["/transfers"],
+    feature: "TRANSFERS",
+    steps: [
+      {
+        title: "Create a Transfer Order",
+        description:
+          "Click '+ New Transfer Order', choose the Source Location, Destination Location, Stock Item, and Quantity, then submit.",
+      },
+      {
+        title: "Dispatch & Complete",
+        description:
+          "Track transfer statuses from Pending through Complete to maintain a clear record of inter-bin or inter-warehouse stock movements.",
+      },
+    ],
+  },
+  {
+    id: "purchasing",
+    title: "Purchase Orders & Receiving",
+    category: "Purchasing",
+    summary:
+      "Create supplier purchase orders, apply line or order discounts, receive stock into bins, and record payments.",
+    routePrefixes: ["/purchasing"],
+    feature: "PURCHASING",
+    steps: [
+      {
+        title: "Create a Purchase Order",
+        description:
+          "Click '+ New Purchase Order', select the Supplier, optional Default Receiving Bin, Target Delivery Date, and any Order Discount, then submit.",
+      },
+      {
+        title: "Add Line Items & Issue Order",
+        description:
+          "Open the PO detail page, add supplier SKUs with pack quantity and unit price (in LKR), then change the order status to Placed / Issued.",
+      },
+      {
+        title: "Receive Stock into Warehouse",
+        description:
+          "Click 'Receive' on any open PO line, confirm the quantity of packs and destination bin, and optionally enter a batch code. Stock is added automatically.",
+      },
+      {
+        title: "Record Supplier Payments",
+        description:
+          "Use the Payments section on the PO detail page to record partial or full payments and track remaining balance due.",
+      },
+    ],
+    tips: [
+      "Note: Supplier Returns (RTV) under Purchasing lets you return defective or excess received stock back to a supplier.",
+    ],
+  },
+  {
+    id: "purchasing-returns",
+    title: "Supplier Returns (RTV)",
+    category: "Purchasing",
+    summary:
+      "Return defective or excess stock back to suppliers and track debit notes and settlements.",
+    routePrefixes: ["/purchasing/returns"],
+    feature: "PURCHASING",
+    steps: [
+      {
+        title: "Create an RTV",
+        description:
+          "Click '+ New Supplier Return (RTV)', select the supplier and original Purchase Order, and specify the items and quantities being returned.",
+      },
+      {
+        title: "Ship & Settle",
+        description:
+          "Confirm return dispatch to deduct stock, then record the supplier debit note or refund settlement.",
+      },
+    ],
+  },
+  {
+    id: "sales",
+    title: "Sales Orders & Shipments",
+    category: "Sales",
+    summary:
+      "Create customer sales orders, allocate warehouse stock, ship orders, generate invoices, and record payments.",
+    routePrefixes: ["/sales"],
+    feature: "SALES",
+    steps: [
+      {
+        title: "Create a Sales Order",
+        description:
+          "Click '+ New Sales Order', choose the Customer, Payment Terms, optional Due Date, and any Order Discount.",
+      },
+      {
+        title: "Add Lines & Allocate Stock",
+        description:
+          "On the Sales Order detail page, add salable items and allocate available warehouse stock to each line.",
+      },
+      {
+        title: "Ship & Print Invoice",
+        description:
+          "Create and complete a shipment to deduct allocated stock, then open the Sales Invoice dialog to print or save an A4 invoice.",
+      },
+      {
+        title: "Record Customer Payments",
+        description:
+          "Record payments directly on the Sales Order or collect lump-sum payments across multiple orders from Receivables (AR).",
+      },
+    ],
+  },
+  {
+    id: "sales-receivables",
+    title: "Receivables (AR) & Aging",
+    category: "Sales",
+    summary:
+      "Monitor customer open balances, overdue aging buckets, credit limits, and collect lump-sum payments.",
+    routePrefixes: ["/sales/receivables"],
+    feature: "SALES",
+    steps: [
+      {
+        title: "Review Aging & Credit Alerts",
+        description:
+          "Use the top summary tiles and 'Overdue Only' / 'Credit Hold / Over Limit' filters to identify customers requiring follow-up.",
+      },
+      {
+        title: "Receive Customer Payment",
+        description:
+          "Click 'Receive Customer Payment' to record a lump-sum receipt and allocate it across one or more open Sales Orders.",
+      },
+    ],
+  },
+  {
+    id: "sales-returns",
+    title: "Customer Returns (RMA)",
+    category: "Sales",
+    summary:
+      "Authorize customer returns, inspect returned items for restocking or scrap, and issue credit notes.",
+    routePrefixes: ["/sales/returns"],
+    feature: "RETURNS",
+    steps: [
+      {
+        title: "Create an RMA",
+        description:
+          "Click '+ New Return (RMA)', link the customer and Sales Order, and select the returned items and quantities.",
+      },
+      {
+        title: "Inspect & Issue Credit Note",
+        description:
+          "Mark each line outcome (e.g., Restock or Scrap), complete the RMA, and print the Return Credit Note if needed.",
+      },
+    ],
+  },
+  {
+    id: "manufacturing",
+    title: "Manufacturing & Build Orders",
+    category: "Manufacturing",
+    summary:
+      "Manage Bills of Materials (BOM), allocate component stock, and complete assembly build orders.",
+    routePrefixes: ["/manufacturing"],
+    feature: "MANUFACTURING",
+    steps: [
+      {
+        title: "Create a Build Order",
+        description:
+          "Click '+ New Build Order', select the assembly part, quantity, source/destination locations, and target date.",
+      },
+      {
+        title: "Allocate Components & Complete",
+        description:
+          "Allocate required BOM components from warehouse stock and complete the build output to add finished assemblies into inventory.",
+      },
+    ],
+  },
+  {
+    id: "companies",
+    title: "Companies & Partners",
+    category: "Partners",
+    summary:
+      "Manage suppliers, manufacturers, and customers along with contacts, addresses, supplier SKUs, and credit limits.",
+    routePrefixes: ["/companies"],
+    feature: "COMPANIES",
+    steps: [
+      {
+        title: "Create a Partner",
+        description:
+          "Click '+ New Company', enter the company name, contact details, payment terms, credit limit (LKR), and check one or more roles (Supplier, Manufacturer, Customer).",
+      },
+      {
+        title: "Manage Supplier SKUs & Price Breaks",
+        description:
+          "Open a supplier's detail page to link internal parts to Vendor SKUs, pack sizes, MOQs, and tiered unit prices.",
+      },
+    ],
+  },
+  {
+    id: "settings",
+    title: "Settings, Users, Roles & Audit Log",
+    category: "Settings",
+    summary:
+      "Configure organization details, invite team members, assign RBAC roles, customize order numbering, and inspect the audit trail.",
+    routePrefixes: ["/settings", "/help"],
+    steps: [
+      {
+        title: "Access Settings from Profile Menu",
+        description:
+          "Click your user avatar in the top-right header and choose 'Tenant Settings' or 'Personal information' to open Settings.",
+      },
+      {
+        title: "Users & Roles",
+        description:
+          "Invite team members under Users & Invitations and control granular module permissions under Roles & Permissions.",
+      },
+      {
+        title: "Reference Formats & Audit Log",
+        description:
+          "Customize PO/SO/RMA numbering prefixes under Reference Formats, and review every field-level change in the immutable Audit Log.",
+      },
+    ],
+  },
+];
+
+/**
+ * Finds the most specific UserGuideSection for a given pathname.
+ */
+export function findGuideForPath(
+  pathname: string,
+  sections: UserGuideSection[] = USER_GUIDE_SECTIONS
+): UserGuideSection {
+  let best: UserGuideSection | undefined;
+  let bestLen = -1;
+
+  for (const section of sections) {
+    for (const prefix of section.routePrefixes) {
+      const matches =
+        prefix === "/"
+          ? pathname === "/"
+          : pathname === prefix || pathname.startsWith(`${prefix}/`);
+      if (matches && prefix.length > bestLen) {
+        best = section;
+        bestLen = prefix.length;
+      }
+    }
+  }
+
+  return best ?? sections[0];
+}

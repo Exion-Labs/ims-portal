@@ -9,6 +9,7 @@ import {
   Boxes,
   ChevronDown,
   Cpu,
+  HelpCircle,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -53,6 +54,7 @@ import {
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { CommandPalette } from "./command-palette";
+import { HelpDrawer } from "./help-drawer";
 import { NotificationBell } from "./notification-bell";
 
 const OPEN_DOMAINS_STORAGE_KEY = "ims.sidebar.openDomains.v1";
@@ -89,6 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { me, hasFeature, hasPermission } = useEntitlements();
   const { editMode, canUseEditMode, setEditMode, toggleEditMode } = useEditMode();
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [lastWorkspacePath, setLastWorkspacePath] = useState("/");
@@ -746,6 +749,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <NotificationBell />
 
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setHelpOpen(true)}
+                    aria-label="Page Help"
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Help for this page</TooltipContent>
+              </Tooltip>
+
               {canUseEditMode && (
                 <span
                   title={
@@ -892,6 +910,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
+        <HelpDrawer open={helpOpen} onOpenChange={setHelpOpen} />
       </div>
     </TooltipProvider>
   );

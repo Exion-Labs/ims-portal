@@ -384,4 +384,11 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     subtitle: "Active subscription plan, feature entitlements, and usage quotas",
     href: "/settings/plan",
   },
+  {
+    category: "Help",
+    id: "nav-help",
+    title: "User Guide & Documentation",
+    subtitle: "Step-by-step instructions for every module in the system",
+    href: "/help",
+  },
 ];

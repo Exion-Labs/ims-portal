@@ -200,5 +200,9 @@ describe("client dialogs and AppShell", () => {
     expect(screen.getByText(/Powered By/i)).toBeInTheDocument();
     expect(screen.getByText("Exion Labs")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Page Help" }));
+    expect(screen.getByText("Dashboard & Navigation")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Full User Guide/i })).toHaveAttribute("href", "/help");
   });
 });
