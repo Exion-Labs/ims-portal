@@ -95,8 +95,8 @@ function PartsCatalogPageContent() {
     name: "",
     description: "",
     categoryId: "",
-    unit: "pcs",
-    minimumStock: "0",
+    unit: "",
+    minimumStock: "",
     purchaseable: true,
     salable: true,
     trackable: false,
@@ -206,7 +206,10 @@ function PartsCatalogPageContent() {
         maxDecimals: 4,
       }),
     });
-    const parsed = validateWithZod(schema, partForm);
+    const parsed = validateWithZod(schema, {
+      ...partForm,
+      minimumStock: partForm.minimumStock.trim() || "0",
+    });
     if (!parsed.ok) {
       setPartFieldErrors(parsed.fieldErrors);
       setPartFormError(parsed.firstError);
@@ -244,8 +247,8 @@ function PartsCatalogPageContent() {
         name: "",
         description: "",
         categoryId: selectedCategory && !selectedCategory.structural ? selectedCategory.id : "",
-        unit: "pcs",
-        minimumStock: "0",
+        unit: "",
+        minimumStock: "",
         purchaseable: true,
         salable: true,
         trackable: false,
@@ -808,6 +811,7 @@ function PartsCatalogPageContent() {
                 setPartForm({ ...partForm, minimumStock: e.target.value });
                 setPartFieldErrors((p) => ({ ...p, minimumStock: "" }));
               }}
+              placeholder="0"
               className="font-mono"
             />
           </FormField>

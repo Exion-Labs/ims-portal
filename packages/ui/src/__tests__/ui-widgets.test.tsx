@@ -9,6 +9,7 @@ import { DetailPageHeader } from "../page-header";
 import { Toaster, toast, toastApiError } from "../toast";
 import { CurrencySelect } from "../currency-select";
 import { ListToolbar, MobileFab } from "../list-toolbar";
+import { Input } from "../components/ui/input";
 
 describe("@ims/ui widgets", () => {
   it("ConfirmDialog invokes onConfirm and closes", async () => {
@@ -104,5 +105,13 @@ describe("@ims/ui widgets", () => {
     fireEvent.click(screen.getByRole("button", { name: "New Part" }));
     fireEvent.click(screen.getByRole("button", { name: "Quick Add" }));
     expect(onPrimary).toHaveBeenCalledTimes(2);
+  });
+
+  it("Input auto-selects numeric values on focus", () => {
+    render(<Input type="number" defaultValue="0" aria-label="Qty" />);
+    const input = screen.getByLabelText("Qty") as HTMLInputElement;
+    const selectSpy = vi.spyOn(input, "select");
+    fireEvent.focus(input);
+    expect(selectSpy).toHaveBeenCalledTimes(1);
   });
 });

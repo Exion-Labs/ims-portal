@@ -68,7 +68,7 @@ export default function StockTransfersPage() {
     sourceLocationId: "",
     destinationLocationId: "",
     stockItemId: "",
-    quantity: "1",
+    quantity: "",
     description: "",
   });
   const fetchTransferableStock = useMemo(
@@ -121,7 +121,7 @@ export default function StockTransfersPage() {
       sourceLocationId: "",
       destinationLocationId: "",
       stockItemId: "",
-      quantity: "1",
+      quantity: "",
       description: "",
     });
     setShowCreateTransfer(true);
@@ -156,7 +156,10 @@ export default function StockTransfersPage() {
         path: ["destinationLocationId"],
         message: "Source and destination locations must differ",
       });
-    const parsed = validateWithZod(schema, trfForm);
+    const parsed = validateWithZod(schema, {
+      ...trfForm,
+      quantity: trfForm.quantity.trim() || "1",
+    });
     if (!parsed.ok) {
       setTrfFieldErrors(parsed.fieldErrors);
       setActionError(parsed.firstError);
@@ -476,12 +479,12 @@ export default function StockTransfersPage() {
             type="number"
             step="any"
             min="0.0001"
-            required
             value={trfForm.quantity}
             onChange={(e) => {
               setTrfFieldErrors((p) => ({ ...p, quantity: "" }));
               setTrfForm({ ...trfForm, quantity: e.target.value });
             }}
+            placeholder="1"
           />
         </FormField>
         <FormField label="Description" error={trfFieldErrors.description}>

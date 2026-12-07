@@ -93,8 +93,8 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
   const [form, setForm] = useState({
     targetId: "",
     sku: "",
-    packQuantity: "1",
-    moq: "1",
+    packQuantity: "",
+    moq: "",
     unitPrice: "",
     currency: defaultCurrency || "USD",
   });
@@ -105,7 +105,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
 
   const [priceBreakTarget, setPriceBreakTarget] = useState<SupplierPartView | null>(null);
   const [pbForm, setPbForm] = useState({
-    minQuantity: "1",
+    minQuantity: "",
     unitPrice: "",
     currency: defaultCurrency || "USD",
   });
@@ -120,8 +120,8 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       setForm({
         targetId: "",
         sku: `${props.partIpn}-SUP`,
-        packQuantity: "1",
-        moq: "1",
+        packQuantity: "",
+        moq: "",
         unitPrice: "",
         currency: defaultCurrency || "USD",
       });
@@ -129,8 +129,8 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       setForm({
         targetId: "",
         sku: "",
-        packQuantity: "1",
-        moq: "1",
+        packQuantity: "",
+        moq: "",
         unitPrice: "",
         currency: defaultCurrency || "USD",
       });
@@ -149,7 +149,11 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 6 }),
       currency: isoCurrencySchema,
     });
-    const parsed = validateWithZod(schema, form);
+    const parsed = validateWithZod(schema, {
+      ...form,
+      packQuantity: form.packQuantity.trim() || "1",
+      moq: form.moq.trim() || "1",
+    });
     if (!parsed.ok) {
       setFormFieldErrors(parsed.fieldErrors);
       setFormError(parsed.firstError);
@@ -525,9 +529,9 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               type="number"
               step="any"
               min="0.0001"
-              required
               value={form.packQuantity}
               onChange={(e) => setForm({ ...form, packQuantity: e.target.value })}
+              placeholder="1"
               className="font-mono"
             />
           </FormField>
@@ -541,6 +545,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               min="1"
               value={form.moq}
               onChange={(e) => setForm({ ...form, moq: e.target.value })}
+              placeholder="1"
               className="font-mono"
             />
           </FormField>
@@ -580,9 +585,9 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               type="number"
               step="any"
               min="1"
-              required
               value={pbForm.minQuantity}
               onChange={(e) => setPbForm({ ...pbForm, minQuantity: e.target.value })}
+              placeholder="1"
               className="font-mono"
             />
           </FormField>

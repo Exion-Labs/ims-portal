@@ -60,7 +60,7 @@ export default function ManufacturingPage() {
   const [form, setForm] = useState({
     partId: "",
     title: "",
-    quantity: "1",
+    quantity: "",
     sourceLocationId: "",
     destinationLocationId: "",
     targetDate: "",
@@ -118,7 +118,10 @@ export default function ManufacturingPage() {
       notes: z.string().trim().max(2000).transform((v) => v || null),
       createChildBuilds: z.boolean(),
     });
-    const parsed = validateWithZod(schema, form);
+    const parsed = validateWithZod(schema, {
+      ...form,
+      quantity: form.quantity.trim() || "1",
+    });
     if (!parsed.ok) {
       setFormError(parsed.firstError);
       return;
@@ -340,9 +343,9 @@ export default function ManufacturingPage() {
                 type="number"
                 step="any"
                 min="0.0001"
-                required
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                placeholder="1"
               />
             </FormField>
             <FormField label="Target Date">
