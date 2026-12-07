@@ -28,7 +28,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatGrid,
   TruncatedText,
   toast,
   toastApiError,
@@ -289,15 +288,6 @@ function SalesOrdersPageContent() {
         />
       )}
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
-        <StatGrid
-          columns={3}
-          items={[
-            { label: "Total Sales Orders", value: soPage?.totalElements ?? 0 },
-            { label: "Pending (Page)", value: items.filter((s) => s.status === "PENDING").length },
-            { label: "Shipped (Page)", value: items.filter((s) => s.status === "SHIPPED").length },
-          ]}
-        />
-
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={(val) => {
@@ -350,6 +340,11 @@ function SalesOrdersPageContent() {
         ) : (
           <DataTable
             fillHeight
+            headerStats={[
+              { label: "Total", value: soPage?.totalElements ?? 0 },
+              { label: "Pending", value: items.filter((s) => s.status === "PENDING").length },
+              { label: "Shipped", value: items.filter((s) => s.status === "SHIPPED").length },
+            ]}
             columns={columns}
             data={items}
             isLoading={loading}

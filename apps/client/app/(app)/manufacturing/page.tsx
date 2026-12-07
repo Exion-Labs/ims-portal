@@ -23,7 +23,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatGrid,
   toast,
   toastApiError,
   todayIsoDate,
@@ -213,15 +212,6 @@ export default function ManufacturingPage() {
   return (
     <FeatureGate feature="MANUFACTURING" fallback="not-in-plan">
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
-        <StatGrid
-          columns={3}
-          items={[
-            { label: "Total Build Orders", value: buildPage?.totalElements ?? 0 },
-            { label: "Pending", value: pendingCount },
-            { label: "In Production", value: inProdCount },
-          ]}
-        />
-
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={(val) => {
@@ -265,6 +255,11 @@ export default function ManufacturingPage() {
         ) : (
           <DataTable
             fillHeight
+            headerStats={[
+              { label: "Total", value: buildPage?.totalElements ?? 0 },
+              { label: "Pending", value: pendingCount },
+              { label: "In Production", value: inProdCount },
+            ]}
             columns={columns}
             data={items}
             isLoading={loading}

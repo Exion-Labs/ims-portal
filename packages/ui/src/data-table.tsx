@@ -48,6 +48,14 @@ import {
   TableRow,
 } from "./components/ui/table";
 
+export interface DataTableStatItem {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  tone?: "default" | "warning" | "danger" | "success";
+  mono?: boolean;
+}
+
 export interface DataTableProps<TData> {
   columns: ColumnDef<TData, any>[];
   data: TData[];
@@ -60,6 +68,7 @@ export interface DataTableProps<TData> {
   searchValue?: string;
   onSearchChange?: (val: string) => void;
   filterChips?: React.ReactNode;
+  headerStats?: DataTableStatItem[];
   onExportCsv?: () => void;
   enableRowSelection?: boolean;
   onSelectedRowsChange?: (rows: TData[]) => void;
@@ -94,6 +103,7 @@ export function DataTable<TData>({
   searchValue,
   onSearchChange,
   filterChips,
+  headerStats,
   onExportCsv,
   enableRowSelection = false,
   onSelectedRowsChange,
@@ -232,6 +242,7 @@ export function DataTable<TData>({
   const hasToolbar = Boolean(
     onSearchChange ||
       filterChips ||
+      (headerStats && headerStats.length > 0) ||
       onExportCsv ||
       rightActions ||
       showColumnToggle ||
@@ -263,6 +274,41 @@ export function DataTable<TData>({
               />
             )}
             {filterChips}
+            {headerStats && headerStats.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {headerStats.map((stat, idx) => {
+                  const valueColor =
+                    stat.tone === "danger"
+                      ? "text-[var(--status-danger-fg)]"
+                      : stat.tone === "warning"
+                        ? "text-[var(--status-warning-fg)]"
+                        : stat.tone === "success"
+                          ? "text-[var(--status-success-fg)]"
+                          : "text-foreground";
+                  return (
+                    <div
+                      key={stat.label}
+                      title={stat.hint}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-[12px]",
+                        idx > 0 && "sm:border-l sm:border-border sm:pl-3"
+                      )}
+                    >
+                      <span className="font-medium text-muted-foreground">{stat.label}</span>
+                      <span
+                        className={cn(
+                          "font-semibold tracking-tight tabular-nums",
+                          valueColor,
+                          stat.mono && "font-mono"
+                        )}
+                      >
+                        {stat.value}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">

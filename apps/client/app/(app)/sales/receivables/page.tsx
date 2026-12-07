@@ -12,7 +12,6 @@ import {
   Button,
   DataTable,
   ErrorState,
-  StatGrid,
   StatusBadge,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
@@ -200,41 +199,6 @@ export default function ReceivablesPage() {
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
-        <StatGrid
-          columns={4}
-          items={[
-            {
-              label: "Total Open AR",
-              value: `${receivables?.tenantBaseCurrency ?? me?.baseCurrency ?? "LKR"} ${Number(
-                receivables?.totalOpenReceivableInBase ?? 0
-              ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-              mono: true,
-            },
-            {
-              label: "Current",
-              value: `${Number(receivables?.totalCurrentInBase ?? 0).toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-              })}`,
-              mono: true,
-            },
-            {
-              label: "1–30 Days Overdue",
-              value: `${Number(receivables?.totalDays1To30InBase ?? 0).toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-              })}`,
-              mono: true,
-            },
-            {
-              label: "31+ Days Overdue",
-              value: `${(
-                Number(receivables?.totalDays31To60InBase ?? 0) +
-                Number(receivables?.totalDays61PlusInBase ?? 0)
-              ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-              mono: true,
-            },
-          ]}
-        />
-
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={(val) => setSearchQuery(val)}
@@ -278,6 +242,37 @@ export default function ReceivablesPage() {
         ) : (
           <DataTable
             fillHeight
+            headerStats={[
+              {
+                label: "Total Open AR",
+                value: `${receivables?.tenantBaseCurrency ?? me?.baseCurrency ?? "LKR"} ${Number(
+                  receivables?.totalOpenReceivableInBase ?? 0
+                ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                mono: true,
+              },
+              {
+                label: "Current",
+                value: `${Number(receivables?.totalCurrentInBase ?? 0).toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                })}`,
+                mono: true,
+              },
+              {
+                label: "1–30 Days Overdue",
+                value: `${Number(receivables?.totalDays1To30InBase ?? 0).toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                })}`,
+                mono: true,
+              },
+              {
+                label: "31+ Days Overdue",
+                value: `${(
+                  Number(receivables?.totalDays31To60InBase ?? 0) +
+                  Number(receivables?.totalDays61PlusInBase ?? 0)
+                ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                mono: true,
+              },
+            ]}
             columns={arColumns}
             data={receivables?.rows ?? []}
             isLoading={loading}
