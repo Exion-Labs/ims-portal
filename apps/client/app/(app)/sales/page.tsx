@@ -88,7 +88,7 @@ function SalesOrdersPageContent() {
     customerId: "",
     customerReference: "",
     description: "",
-    currency: me?.baseCurrency ?? "USD",
+    currency: "LKR",
     targetDate: "",
     notes: "",
     discountType: "NONE" as OrderDiscountType,
@@ -113,7 +113,6 @@ function SalesOrdersPageContent() {
           setForm((prev) => ({
             ...prev,
             paymentTerms: summary.defaultPaymentTerms as PaymentTerms,
-            currency: summary.defaultCurrency || prev.currency,
           }));
         }
       })

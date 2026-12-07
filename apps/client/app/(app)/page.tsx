@@ -23,11 +23,11 @@ function formatCurrency(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currency || "USD",
+      currency: currency || "LKR",
       maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
     }).format(amount);
   } catch {
-    return `${currency || "USD"} ${amount.toLocaleString("en-US", {
+    return `${currency || "LKR"} ${amount.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
@@ -38,12 +38,12 @@ function formatOrderAmount(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currency || "USD",
+      currency: currency || "LKR",
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(amount);
   } catch {
-    return `${currency || "USD"} ${amount.toFixed(2)}`;
+    return `${currency || "LKR"} ${amount.toFixed(2)}`;
   }
 }
 
@@ -97,7 +97,7 @@ function toDayKey(dateStr: string | null | undefined): string | null {
 
 export default function DashboardPage() {
   const { me, isLoading, hasFeature } = useEntitlements();
-  const baseCurrency = me?.baseCurrency ?? "USD";
+  const baseCurrency = me?.baseCurrency ?? "LKR";
 
   const salesEnabled = !isLoading && hasFeature("SALES");
   const purchasingEnabled = !isLoading && hasFeature("PURCHASING");

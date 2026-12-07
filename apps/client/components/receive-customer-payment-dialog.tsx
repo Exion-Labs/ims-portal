@@ -41,7 +41,7 @@ export function ReceiveCustomerPaymentDialog({
   onOpenChange,
   defaultCustomerId,
   defaultCustomerName,
-  defaultCurrency = "USD",
+  defaultCurrency = "LKR",
   onSuccess,
 }: ReceiveCustomerPaymentDialogProps) {
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
@@ -60,7 +60,7 @@ export function ReceiveCustomerPaymentDialog({
   useEffect(() => {
     if (!open) return;
     setCustomerId(defaultCustomerId ?? "");
-    setCurrency(defaultCurrency || "USD");
+    setCurrency(defaultCurrency || "LKR");
     setAmount("");
     setReference("");
     setNotes("");
@@ -159,7 +159,7 @@ export function ReceiveCustomerPaymentDialog({
       const payload: Record<string, unknown> = {
         customerId,
         amount: numericAmount,
-        currency: currency || "USD",
+        currency: currency || "LKR",
         paymentMethod,
         reference: reference.trim() || null,
         notes: notes.trim() || null,

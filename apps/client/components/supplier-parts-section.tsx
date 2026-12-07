@@ -96,7 +96,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
     packQuantity: "",
     moq: "",
     unitPrice: "",
-    currency: defaultCurrency || "USD",
+    currency: defaultCurrency || "LKR",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
@@ -107,7 +107,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
   const [pbForm, setPbForm] = useState({
     minQuantity: "",
     unitPrice: "",
-    currency: defaultCurrency || "USD",
+    currency: defaultCurrency || "LKR",
   });
   const [pbError, setPbError] = useState<string | null>(null);
   const [pbFieldErrors, setPbFieldErrors] = useState<Record<string, string>>({});
@@ -123,7 +123,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         packQuantity: "",
         moq: "",
         unitPrice: "",
-        currency: defaultCurrency || "USD",
+        currency: defaultCurrency || "LKR",
       });
     } else {
       setForm({
@@ -132,7 +132,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         packQuantity: "",
         moq: "",
         unitPrice: "",
-        currency: defaultCurrency || "USD",
+        currency: defaultCurrency || "LKR",
       });
     }
     setFormError(null);
@@ -221,7 +221,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         body: JSON.stringify({
           minQuantity: Number(pbForm.minQuantity || 1),
           unitPrice: Number(pbForm.unitPrice),
-          currency: pbForm.currency.trim() || priceBreakTarget.currency || "USD",
+          currency: pbForm.currency.trim() || priceBreakTarget.currency || "LKR",
         }),
       });
       setPriceBreakTarget(null);
@@ -355,7 +355,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
                   setPbForm({
                     minQuantity: "1",
                     unitPrice: "",
-                    currency: sp.currency || defaultCurrency || "USD",
+                    currency: sp.currency || defaultCurrency || "LKR",
                   });
                   setPbError(null);
                   setPriceBreakTarget(sp);
@@ -446,7 +446,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
                     setPbForm({
                       minQuantity: "1",
                       unitPrice: "",
-                      currency: sp.currency || defaultCurrency || "USD",
+                      currency: sp.currency || defaultCurrency || "LKR",
                     });
                     setPbError(null);
                     setPriceBreakTarget(sp);

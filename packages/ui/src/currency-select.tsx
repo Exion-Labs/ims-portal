@@ -9,12 +9,10 @@ import {
   SelectValue,
 } from "./components/ui/select";
 
+export const DEFAULT_CURRENCY = "LKR" as const;
+
 export const CURRENCY_OPTIONS = [
   { code: "LKR", label: "LKR — Sri Lankan Rupee" },
-  { code: "USD", label: "USD — US Dollar" },
-  { code: "EUR", label: "EUR — Euro" },
-  { code: "GBP", label: "GBP — British Pound" },
-  { code: "JPY", label: "JPY — Japanese Yen" },
 ] as const;
 
 export interface CurrencySelectProps {
@@ -25,24 +23,18 @@ export interface CurrencySelectProps {
 }
 
 export function CurrencySelect({
-  value,
+  value: _value,
   onValueChange,
   className,
   compact = false,
 }: CurrencySelectProps) {
-  const normalized = (value || "USD").trim().toUpperCase();
-  const hasKnown = CURRENCY_OPTIONS.some((c) => c.code === normalized);
-  const options = hasKnown
-    ? [...CURRENCY_OPTIONS]
-    : [{ code: normalized, label: normalized }, ...CURRENCY_OPTIONS];
-
   return (
-    <Select value={normalized} onValueChange={onValueChange}>
-      <SelectTrigger className={className}>
-        <SelectValue placeholder="Currency" />
+    <Select value={DEFAULT_CURRENCY} onValueChange={onValueChange} disabled>
+      <SelectTrigger className={className} aria-label="Currency">
+        <SelectValue placeholder={DEFAULT_CURRENCY} />
       </SelectTrigger>
       <SelectContent>
-        {options.map((c) => (
+        {CURRENCY_OPTIONS.map((c) => (
           <SelectItem key={c.code} value={c.code}>
             {compact ? c.code : c.label}
           </SelectItem>

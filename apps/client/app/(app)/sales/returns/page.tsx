@@ -61,7 +61,7 @@ export default function CustomerReturnsPage() {
     customerId: "",
     salesOrderId: "",
     resolutionType: "REFUND" as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT",
-    currency: me?.baseCurrency ?? "USD",
+    currency: me?.baseCurrency ?? "LKR",
     description: "",
     targetDate: "",
     notes: "",
@@ -106,7 +106,7 @@ export default function CustomerReturnsPage() {
       customerId: z.string().min(1, "Customer is required"),
       salesOrderId: z.string().transform((v) => v || null),
       resolutionType: z.enum(["REFUND", "EXCHANGE", "MIXED", "STORE_CREDIT"]),
-      currency: z.string().trim().transform((v) => v || "USD"),
+      currency: z.string().trim().transform((v) => v || "LKR"),
       description: z.string().trim().max(500).transform((v) => v || null),
       targetDate: z
         .string()

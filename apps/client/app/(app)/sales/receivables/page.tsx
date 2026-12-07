@@ -199,7 +199,7 @@ export default function ReceivablesPage() {
           items={[
             {
               label: "Total Open AR",
-              value: `${receivables?.tenantBaseCurrency ?? me?.baseCurrency ?? "USD"} ${Number(
+              value: `${receivables?.tenantBaseCurrency ?? me?.baseCurrency ?? "LKR"} ${Number(
                 receivables?.totalOpenReceivableInBase ?? 0
               ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
               mono: true,

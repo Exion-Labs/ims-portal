@@ -79,9 +79,12 @@ describe("@ims/ui widgets", () => {
     errSpy.mockRestore();
   });
 
-  it("CurrencySelect renders current currency", () => {
-    render(<CurrencySelect value="lkr" onValueChange={vi.fn()} />);
-    expect(screen.getByRole("combobox")).toBeInTheDocument();
+  it("CurrencySelect automatically locks to LKR", () => {
+    render(<CurrencySelect value="USD" onValueChange={vi.fn()} />);
+    const combo = screen.getByRole("combobox");
+    expect(combo).toBeInTheDocument();
+    expect(combo).toBeDisabled();
+    expect(combo).toHaveTextContent(/LKR/);
   });
 
   it("ListToolbar triggers debounced search and MobileFab clicks", async () => {

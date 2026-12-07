@@ -591,7 +591,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                       <span className="truncate">{me?.tenantSlug ?? "—"}</span>
                       <span>·</span>
-                      <span>{me?.baseCurrency ?? "USD"}</span>
+                      <span>{me?.baseCurrency ?? "LKR"}</span>
                     </div>
                   </div>
                 </>
@@ -665,7 +665,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                 <span className="truncate">{me?.tenantSlug ?? "—"}</span>
                 <span>·</span>
-                <span>{me?.baseCurrency ?? "USD"}</span>
+                <span>{me?.baseCurrency ?? "LKR"}</span>
               </div>
 
               <button

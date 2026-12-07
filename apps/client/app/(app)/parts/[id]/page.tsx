@@ -184,7 +184,7 @@ export default function PartDetailPage() {
     costPrice: "",
     sellingPrice: "",
     taxRate: "",
-    currency: "USD",
+    currency: "LKR",
     barcode: "",
     active: true,
     assembly: false,
@@ -334,7 +334,7 @@ export default function PartDetailPage() {
   const costPrice = useMemo(() => readMetaNumber(part?.metadata, "costPrice"), [part]);
   const sellingPrice = useMemo(() => readMetaNumber(part?.metadata, "sellingPrice"), [part]);
   const taxRate = useMemo(() => readMetaNumber(part?.metadata, "taxRate"), [part]);
-  const currency = useMemo(() => readMetaString(part?.metadata, "currency", "USD"), [part]);
+  const currency = useMemo(() => readMetaString(part?.metadata, "currency", "LKR"), [part]);
   const barcodeValue = useMemo(
     () => readMetaString(part?.metadata, "barcode", part?.ipn ?? ""),
     [part]
@@ -402,7 +402,7 @@ export default function PartDetailPage() {
       if (parsed.data.taxRate !== null) nextMetadata.taxRate = parsed.data.taxRate;
       else delete nextMetadata.taxRate;
 
-      nextMetadata.currency = editForm.currency || "USD";
+      nextMetadata.currency = editForm.currency || "LKR";
       if (parsed.data.barcode !== null) nextMetadata.barcode = parsed.data.barcode;
       else delete nextMetadata.barcode;
 
@@ -1516,7 +1516,7 @@ export default function PartDetailPage() {
             partId={part.id}
             partIpn={part.ipn}
             partUnit={part.unit}
-            defaultCurrency={currency || "USD"}
+            defaultCurrency={currency || "LKR"}
             supplierParts={supplierParts}
             pageIndex={spPageIndex}
             pageSize={20}

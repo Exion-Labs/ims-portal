@@ -93,7 +93,7 @@ export default function CompaniesPage() {
     email: "",
     phone: "",
     taxId: "",
-    defaultCurrency: me?.baseCurrency ?? "USD",
+    defaultCurrency: "LKR",
     supplier: true,
     manufacturer: false,
     customer: false,
@@ -209,7 +209,7 @@ export default function CompaniesPage() {
         email: "",
         phone: "",
         taxId: "",
-        defaultCurrency: me?.baseCurrency ?? "USD",
+        defaultCurrency: "LKR",
         supplier: true,
         manufacturer: false,
         customer: false,
@@ -334,14 +334,8 @@ export default function CompaniesPage() {
         onClick: () => setShowImporter((v) => !v),
       });
     }
-    items.push({
-      key: "rates",
-      label: `Exchange Rates (${rates.length})`,
-      icon: <Coins className="h-4 w-4 text-[var(--brand-primary)]" />,
-      onClick: () => setShowRatesModal(true),
-    });
     return items;
-  }, [hasFeature, showImporter, rates.length]);
+  }, [hasFeature, showImporter]);
 
   return (
     <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">

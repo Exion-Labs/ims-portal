@@ -84,7 +84,7 @@ function PurchaseOrdersPageContent() {
     supplierId: "",
     description: "",
     supplierReference: "",
-    currency: me?.baseCurrency ?? "USD",
+    currency: "LKR",
     destinationLocationId: "",
     targetDate: "",
     notes: "",
@@ -131,7 +131,7 @@ function PurchaseOrdersPageContent() {
       supplierId: "",
       description: "",
       supplierReference: "",
-      currency: me?.baseCurrency ?? "USD",
+      currency: "LKR",
       destinationLocationId: "",
       targetDate: "",
       notes: "",
@@ -418,15 +418,6 @@ function PurchaseOrdersPageContent() {
               resolveSelected={resolveCompanyOption}
               onValueChange={(val) => {
                 setForm({ ...form, supplierId: val });
-                if (val) {
-                  apiFetch<{ defaultCurrency?: string }>(`/api/v1/companies/${val}`)
-                    .then((c) => {
-                      if (c.defaultCurrency) {
-                        setForm((prev) => ({ ...prev, currency: c.defaultCurrency! }));
-                      }
-                    })
-                    .catch(() => {});
-                }
               }}
               placeholder="Select supplier…"
               searchPlaceholder="Search suppliers…"

@@ -55,7 +55,7 @@ export default function SupplierReturnsPage() {
   const [rtvForm, setRtvForm] = useState({
     supplierId: "",
     resolutionType: "REPLACEMENT" as "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED",
-    currency: me?.baseCurrency ?? "USD",
+    currency: me?.baseCurrency ?? "LKR",
     description: "",
     targetDate: "",
   });
@@ -301,7 +301,7 @@ export default function SupplierReturnsPage() {
                   body: JSON.stringify({
                     supplierId: rtvForm.supplierId,
                     resolutionType: rtvForm.resolutionType,
-                    currency: rtvForm.currency || "USD",
+                    currency: rtvForm.currency || "LKR",
                     description: rtvForm.description.trim() || null,
                     targetDate: rtvForm.targetDate || null,
                   }),
