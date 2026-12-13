@@ -50,13 +50,12 @@ hotfix/* ──────────(Merge Commit PR)────► release 
 1. **Production Branch:** `Settings → Environments → Production` → set branch to `release`.
 2. **Staging Domain:** `Settings → Domains` → add `staging.<yourdomain>` and assign it to the **`main`** branch.
 3. **Scoped Environment Variables (`Settings → Environment Variables`):**
-   Both `PROXY_SECRET` (`@ims/client`) and `IMS_PROXY_SECRET` (`@ims/platform`) must match `IMS_PROXY_SECRET` on the target `ims-core-management` instance:
+   `PROXY_SECRET` (used by both `@ims/client` and `@ims/platform`) must match `IMS_PROXY_SECRET` on the target `ims-core-management` instance:
 
    | Variable | Production (`release`) | Preview / `main` (Staging) |
    | :--- | :--- | :--- |
    | `BACKEND_URL` | Prod backend URL | Staging backend URL |
    | `PROXY_SECRET` | Prod secret | Staging secret |
-   | `IMS_PROXY_SECRET` | Same prod secret | Same staging secret |
 
 ---
 
