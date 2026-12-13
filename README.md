@@ -39,8 +39,7 @@ pnpm build            # Builds all apps
 | Variable | App(s) | Default (Dev) | Purpose |
 | :--- | :--- | :--- | :--- |
 | `BACKEND_URL` | `@ims/client`, `@ims/platform` | `http://localhost:8080` | Upstream `ims-core-management` base URL |
-| `PROXY_SECRET` | `@ims/client` | `ims-dev-bff-proxy-secret-2026` | Shared secret sent as `X-Proxy-Secret` to backend |
-| `IMS_PROXY_SECRET` | `@ims/platform` | `ims-dev-bff-proxy-secret-2026` | Shared secret sent as `X-Proxy-Secret` from platform BFF |
+| `PROXY_SECRET` | `@ims/client`, `@ims/platform` | `ims-dev-bff-proxy-secret-2026` | Shared secret sent as `X-Proxy-Secret` to backend |
 
 ---
 

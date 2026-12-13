@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8080";
-const PROXY_SECRET = process.env.IMS_PROXY_SECRET ?? "ims-dev-bff-proxy-secret-2026";
+const PROXY_SECRET = process.env.PROXY_SECRET ?? "ims-dev-bff-proxy-secret-2026";
 
 export async function POST(req: NextRequest) {
   let body: { email?: unknown; password?: unknown };
