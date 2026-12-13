@@ -1,10 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithQueryClient } from "@/test-utils/render";
 import TransfersPage from "../transfers/page";
 import UsersSettingsPage from "../settings/users/page";
+import HelpPage from "../help/page";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -47,5 +48,17 @@ describe("operations and settings pages", () => {
   it("renders UsersSettingsPage", async () => {
     renderWithQueryClient(<UsersSettingsPage />);
     await waitFor(() => expect(screen.getAllByText(/Invite/i).length).toBeGreaterThan(0));
+  });
+
+  it("renders HelpPage and filters topics", () => {
+    renderWithQueryClient(<HelpPage />);
+    expect(screen.getByText("User Guide")).toBeInTheDocument();
+    expect(screen.getByText("Parts Catalog & Categories")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Search topics or steps…"), {
+      target: { value: "invoice" },
+    });
+    expect(screen.getAllByText("Sales Orders & Shipments").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("Parts Catalog & Categories")).not.toBeInTheDocument();
   });
 });

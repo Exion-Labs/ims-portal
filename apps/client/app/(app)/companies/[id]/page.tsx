@@ -79,7 +79,7 @@ export default function CompanyDetailPage() {
     email: "",
     phone: "",
     taxId: "",
-    defaultCurrency: "USD",
+    defaultCurrency: "LKR",
     supplier: true,
     manufacturer: false,
     customer: false,
@@ -429,7 +429,7 @@ export default function CompanyDetailPage() {
                   email: company.email ?? "",
                   phone: company.phone ?? "",
                   taxId: company.taxId ?? "",
-                  defaultCurrency: company.defaultCurrency || "USD",
+                  defaultCurrency: company.defaultCurrency || "LKR",
                   supplier: company.supplier,
                   manufacturer: company.manufacturer,
                   customer: company.customer,
@@ -739,7 +739,7 @@ export default function CompanyDetailPage() {
           mode="by-company"
           companyId={company.id}
           companyName={company.name}
-          defaultCurrency={company.defaultCurrency || "USD"}
+          defaultCurrency={company.defaultCurrency || "LKR"}
           supplierParts={supplierPartsPage?.content ?? []}
           pageIndex={spPageIndex}
           pageSize={20}

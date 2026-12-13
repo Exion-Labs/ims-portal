@@ -93,7 +93,7 @@ describe("@ims/ui ImportWizard, TreeExplorerPane, and ResponsiveSubTable", () =>
   });
 
   it("ResponsiveSubTable renders empty state and populated rows", () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <ResponsiveSubTable<{ id: string; name: string }>
         data={[]}
         getRowKey={(r) => r.id}
@@ -113,5 +113,8 @@ describe("@ims/ui ImportWizard, TreeExplorerPane, and ResponsiveSubTable", () =>
       />
     );
     expect(screen.getByText("Line 1")).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass("min-w-0", "max-w-full");
+    const tableContainer = container.querySelector('[data-slot="table-container"]');
+    expect(tableContainer).toHaveClass("overflow-x-auto", "md:overflow-y-auto");
   });
 });

@@ -914,7 +914,7 @@ export default function PurchaseOrderDetailPage() {
                       size="xs"
                       onClick={() => {
                         setOrderDiscountType(po.discountType === "NONE" ? "PERCENT" : po.discountType);
-                        setOrderDiscountValue(po.discountType === "NONE" ? "0" : String(po.discountValue));
+                        setOrderDiscountValue(po.discountType === "NONE" ? "" : String(po.discountValue));
                         setShowOrderDiscountModal(true);
                       }}
                     >

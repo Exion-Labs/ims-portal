@@ -32,7 +32,7 @@ const orgSchema = z.object({
 export default function OrganizationSettingsPage() {
   const { me, refetch } = useEntitlements();
   const [name, setName] = useState("");
-  const [baseCurrency, setBaseCurrency] = useState("USD");
+  const [baseCurrency, setBaseCurrency] = useState("LKR");
   const [timezone, setTimezone] = useState("UTC");
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);

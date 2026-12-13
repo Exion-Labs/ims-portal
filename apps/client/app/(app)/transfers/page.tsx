@@ -5,7 +5,6 @@ import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   PageResponse,
-  ReturnOrderView,
   TransferOrderView,
 } from "@ims/api-client";
 import {
@@ -31,35 +30,28 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Tabs,
-  TabsList,
-  TabsTrigger,
+  TruncatedText,
   toast,
   toastApiError,
   validateWithZod,
   z,
 } from "@ims/ui";
 import {
-  fetchCompanyOptions,
   fetchLocationOptions,
   fetchStockItemOptions,
-  resolveCompanyOption,
   resolveLocationOption,
   resolveStockItemOption,
 } from "@/lib/async-pickers";
 import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
-import { ArrowLeftRight, MoreVertical, RefreshCw, RotateCcw } from "lucide-react";
+import { MoreVertical, Plus, RefreshCw } from "lucide-react";
 
-export default function TransfersAndReturnsPage() {
+export default function StockTransfersPage() {
   const { me, isLoading: entitlementsLoading, hasFeature, hasPermission } = useEntitlements();
   const transfersEnabled = hasFeature("TRANSFERS");
-  const returnsEnabled = hasFeature("RETURNS");
-  const [tab, setTab] = useState<"transfers" | "returns">("transfers");
 
   const [transfersPage, setTransfersPage] = useState<PageResponse<TransferOrderView> | null>(null);
-  const [returnsPage, setReturnsPage] = useState<PageResponse<ReturnOrderView> | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
@@ -71,19 +63,13 @@ export default function TransfersAndReturnsPage() {
   const [acting, setActing] = useState(false);
   const [trfFieldErrors, setTrfFieldErrors] = useState<Record<string, string>>({});
   const [createdTransferId, setCreatedTransferId] = useState<string | null>(null);
-  const [rmaFieldErrors, setRmaFieldErrors] = useState<Record<string, string>>({});
-  const [createdReturnId, setCreatedReturnId] = useState<string | null>(null);
 
-  const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
-  const fetchShippedStock = useMemo(() => fetchStockItemOptions({ shippedOnly: true }), []);
-
-  // Create Transfer modal
   const [showCreateTransfer, setShowCreateTransfer] = useState(false);
   const [trfForm, setTrfForm] = useState({
     sourceLocationId: "",
     destinationLocationId: "",
     stockItemId: "",
-    quantity: "1",
+    quantity: "",
     description: "",
   });
   const fetchTransferableStock = useMemo(
@@ -96,27 +82,8 @@ export default function TransfersAndReturnsPage() {
     [trfForm.sourceLocationId]
   );
 
-  // Create Return modal
-  const [showCreateReturn, setShowCreateReturn] = useState(false);
-  const [rmaForm, setRmaForm] = useState({
-    customerId: "",
-    stockItemId: "",
-    description: "",
-  });
-
-  // Receive Return modal
-  const [receivingRma, setReceivingRma] = useState<{ rmaId: string; lineId: string } | null>(null);
-  const [receiveLocId, setReceiveLocId] = useState("");
-  const [receiveOutcome, setReceiveOutcome] = useState("RESTOCK");
-
-  useEffect(() => {
-    if (!entitlementsLoading && !transfersEnabled && returnsEnabled) {
-      setTab("returns");
-    }
-  }, [entitlementsLoading, transfersEnabled, returnsEnabled]);
-
   const loadData = useCallback(async () => {
-    if (entitlementsLoading || (!transfersEnabled && !returnsEnabled)) {
+    if (entitlementsLoading || !transfersEnabled) {
       return;
     }
     setLoading(true);
@@ -132,23 +99,16 @@ export default function TransfersAndReturnsPage() {
         params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
       }
 
-      if (tab === "transfers" && transfersEnabled) {
-        const res = await apiFetch<PageResponse<TransferOrderView>>(
-          `/api/v1/transfer-orders?${params.toString()}`
-        );
-        setTransfersPage(res);
-      } else if (returnsEnabled) {
-        const res = await apiFetch<PageResponse<ReturnOrderView>>(
-          `/api/v1/return-orders?${params.toString()}`
-        );
-        setReturnsPage(res);
-      }
+      const res = await apiFetch<PageResponse<TransferOrderView>>(
+        `/api/v1/transfer-orders?${params.toString()}`
+      );
+      setTransfersPage(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load transfers and returns");
+      setError(err instanceof Error ? err.message : "Failed to load transfer orders");
     } finally {
       setLoading(false);
     }
-  }, [entitlementsLoading, transfersEnabled, returnsEnabled, tab, pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [entitlementsLoading, transfersEnabled, pageIndex, pageSize, sorting, searchQuery, statusFilter]);
 
   useEffect(() => {
     loadData();
@@ -162,22 +122,10 @@ export default function TransfersAndReturnsPage() {
       sourceLocationId: "",
       destinationLocationId: "",
       stockItemId: "",
-      quantity: "1",
+      quantity: "",
       description: "",
     });
     setShowCreateTransfer(true);
-  }
-
-  function openCreateReturnModal() {
-    setActionError(null);
-    setRmaFieldErrors({});
-    setCreatedReturnId(null);
-    setRmaForm({
-      customerId: "",
-      stockItemId: "",
-      description: "",
-    });
-    setShowCreateReturn(true);
   }
 
   async function runAction(fn: () => Promise<unknown>, successTitle?: string) {
@@ -209,7 +157,10 @@ export default function TransfersAndReturnsPage() {
         path: ["destinationLocationId"],
         message: "Source and destination locations must differ",
       });
-    const parsed = validateWithZod(schema, trfForm);
+    const parsed = validateWithZod(schema, {
+      ...trfForm,
+      quantity: trfForm.quantity.trim() || "1",
+    });
     if (!parsed.ok) {
       setTrfFieldErrors(parsed.fieldErrors);
       setActionError(parsed.firstError);
@@ -243,43 +194,6 @@ export default function TransfersAndReturnsPage() {
     }, "Transfer order created");
   }
 
-  async function handleCreateReturn(e: React.FormEvent) {
-    e.preventDefault();
-    const schema = z.object({
-      customerId: z.string().min(1, "Customer is required"),
-      stockItemId: z.string().min(1, "Shipped stock item is required"),
-      description: optionalTrimmed(500),
-    });
-    const parsed = validateWithZod(schema, rmaForm);
-    if (!parsed.ok) {
-      setRmaFieldErrors(parsed.fieldErrors);
-      setActionError(parsed.firstError);
-      return;
-    }
-    setRmaFieldErrors({});
-
-    await runAction(async () => {
-      let returnId = createdReturnId;
-      if (!returnId) {
-        const created = await apiFetch<ReturnOrderView>("/api/v1/return-orders", {
-          method: "POST",
-          body: JSON.stringify({
-            customerId: parsed.data.customerId,
-            description: parsed.data.description,
-          }),
-        });
-        returnId = created.id;
-        setCreatedReturnId(returnId);
-      }
-      await apiFetch(`/api/v1/return-orders/${returnId}/lines`, {
-        method: "POST",
-        body: JSON.stringify({ stockItemId: parsed.data.stockItemId }),
-      });
-      setCreatedReturnId(null);
-      setShowCreateReturn(false);
-    }, "Return order created");
-  }
-
   const transferColumns = useMemo<ColumnDef<TransferOrderView, unknown>[]>(
     () => [
       {
@@ -291,12 +205,20 @@ export default function TransfersAndReturnsPage() {
         id: "route",
         header: "Route",
         cell: ({ row }) => (
-          <div>
-            <div className="text-[13px] font-medium text-foreground">
-              {row.original.sourceLocationPath} → {row.original.destinationLocationPath}
-            </div>
+          <div className="min-w-0">
+            <TruncatedText
+              text={`${row.original.sourceLocationPath} → ${row.original.destinationLocationPath}`}
+              label="Transfer Route"
+              maxWidthClass="max-w-md"
+              className="text-[13px] font-medium text-foreground"
+            />
             {row.original.description && (
-              <div className="text-[12px] text-muted-foreground">{row.original.description}</div>
+              <TruncatedText
+                text={row.original.description}
+                label="Transfer Description"
+                maxWidthClass="max-w-md"
+                className="mt-0.5 text-[12px] text-muted-foreground"
+              />
             )}
           </div>
         ),
@@ -352,96 +274,12 @@ export default function TransfersAndReturnsPage() {
     [hasPermission]
   );
 
-  const returnColumns = useMemo<ColumnDef<ReturnOrderView, unknown>[]>(
-    () => [
-      {
-        accessorKey: "reference",
-        header: "RMA Ref",
-        cell: ({ row }) => <span className="font-mono font-semibold">{row.original.reference}</span>,
-      },
-      {
-        accessorKey: "customerName",
-        header: "Customer",
-        cell: ({ row }) => (
-          <div>
-            <div className="font-medium text-foreground">{row.original.customerName}</div>
-            {row.original.description && (
-              <div className="text-[12px] text-muted-foreground">{row.original.description}</div>
-            )}
-          </div>
-        ),
-      },
-      {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
-      },
-      {
-        id: "actions",
-        header: () => <div className="text-right">Actions</div>,
-        cell: ({ row }) => {
-          const rma = row.original;
-          if (!hasPermission("ORDER:UPDATE") || rma.status === "COMPLETE") return null;
-          return (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="xs"
-                onClick={async () => {
-                  try {
-                    const detail = await apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rma.id}`);
-                    const pendingLine = detail.lines.find((l) => l.outcome === "PENDING");
-                    if (pendingLine) {
-                      setReceivingRma({ rmaId: rma.id, lineId: pendingLine.id });
-                    } else {
-                      toast.warning("No pending return lines to receive");
-                    }
-                  } catch (err) {
-                    toastApiError(err, "Failed to load return order");
-                  }
-                }}
-              >
-                Receive &amp; Disposition
-              </Button>
-            </div>
-          );
-        },
-      },
-    ],
-    [hasPermission]
-  );
-
-  if (!entitlementsLoading && !transfersEnabled && !returnsEnabled) {
+  if (!entitlementsLoading && !transfersEnabled) {
     return <NotInPlan featureKey="TRANSFERS" planName={me?.planName} />;
   }
 
   return (
-    <div className="space-y-6">
-      <Tabs
-        value={tab}
-        onValueChange={(v) => {
-          setTab(v as "transfers" | "returns");
-          setPageIndex(0);
-          setStatusFilter("");
-          setSorting([]);
-        }}
-      >
-        <TabsList>
-          {transfersEnabled && (
-            <TabsTrigger value="transfers">
-              <ArrowLeftRight className="h-4 w-4" />
-              <span>Transfer Orders ({transfersPage?.totalElements ?? 0})</span>
-            </TabsTrigger>
-          )}
-          {returnsEnabled && (
-            <TabsTrigger value="returns">
-              <RotateCcw className="h-4 w-4" />
-              <span>Return Orders ({returnsPage?.totalElements ?? 0})</span>
-            </TabsTrigger>
-          )}
-        </TabsList>
-      </Tabs>
-
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <ListToolbar
         hideActionsOnMobile
         mobileTopAction={
@@ -461,12 +299,6 @@ export default function TransfersAndReturnsPage() {
                 <RefreshCw className="h-4 w-4 text-primary" />
                 <span>Refresh</span>
               </DropdownMenuItem>
-              {hasPermission("ORDER:CREATE") && returnsEnabled && (
-                <DropdownMenuItem onSelect={openCreateReturnModal}>
-                  <RotateCcw className="h-4 w-4 text-muted-foreground" />
-                  <span>New RMA</span>
-                </DropdownMenuItem>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
         }
@@ -475,9 +307,7 @@ export default function TransfersAndReturnsPage() {
           setSearchQuery(val);
           setPageIndex(0);
         }}
-        searchPlaceholder={
-          tab === "transfers" ? "Search transfer reference or description…" : "Search RMA reference…"
-        }
+        searchPlaceholder="Search transfer reference or description…"
         filters={
           <Select
             value={statusFilter || "__all__"}
@@ -498,25 +328,12 @@ export default function TransfersAndReturnsPage() {
             </SelectContent>
           </Select>
         }
-        secondaryAction={
-          hasPermission("ORDER:CREATE") && returnsEnabled ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={openCreateReturnModal}
-            >
-              <RotateCcw className="h-4 w-4 text-muted-foreground" />
-              <span>New RMA</span>
-            </Button>
-          ) : undefined
-        }
         primaryAction={
           hasPermission("ORDER:CREATE")
-            ? tab === "returns" && returnsEnabled
-              ? { label: "New RMA", onClick: openCreateReturnModal }
-              : transfersEnabled
-                ? { label: "New Transfer", onClick: openCreateTransferModal }
-                : undefined
+            ? {
+                label: "New Transfer",
+                onClick: openCreateTransferModal,
+              }
             : undefined
         }
       />
@@ -531,12 +348,21 @@ export default function TransfersAndReturnsPage() {
         <ErrorState message={error} onRetry={loadData} />
       ) : loading ? (
         <PageSkeleton variant="table" />
-      ) : tab === "transfers" ? (
+      ) : (
         <DataTable
+          fillHeight
           columns={transferColumns}
           data={transfersPage?.content ?? []}
           emptyTitle="No transfer orders"
           emptyDescription="Create a transfer order to move stock between bins."
+          emptyAction={
+            hasPermission("ORDER:CREATE") ? (
+              <Button type="button" onClick={openCreateTransferModal}>
+                <Plus className="h-4 w-4" />
+                <span>New Transfer</span>
+              </Button>
+            ) : undefined
+          }
           pageIndex={pageIndex}
           pageSize={pageSize}
           onPageSizeChange={(next) => {
@@ -595,60 +421,6 @@ export default function TransfersAndReturnsPage() {
                     </Button>
                   )}
                 </div>
-              )}
-            </div>
-          )}
-        />
-      ) : (
-        <DataTable
-          columns={returnColumns}
-          data={returnsPage?.content ?? []}
-          emptyTitle="No return orders"
-          emptyDescription="Create an RMA to process customer returns."
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          onPageSizeChange={(next) => {
-            setPageSize(next);
-            setPageIndex(0);
-          }}
-          totalCount={returnsPage?.totalElements}
-          onPageChange={setPageIndex}
-          sorting={sorting}
-          onSortingChange={(next) => {
-            setSorting(next);
-            setPageIndex(0);
-          }}
-          renderMobileCard={(rma) => (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-semibold">{rma.reference}</span>
-                <OrderStatusBadge status={rma.status} />
-              </div>
-              <div className="text-[12px] text-muted-foreground">
-                Customer: {rma.customerName}
-                {rma.description ? ` · ${rma.description}` : ""}
-              </div>
-              {hasPermission("ORDER:UPDATE") && rma.status !== "COMPLETE" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  className="w-full"
-                  onClick={async () => {
-                    try {
-                      const detail = await apiFetch<ReturnOrderView>(`/api/v1/return-orders/${rma.id}`);
-                      const pendingLine = detail.lines.find((l) => l.outcome === "PENDING");
-                      if (pendingLine) {
-                        setReceivingRma({ rmaId: rma.id, lineId: pendingLine.id });
-                      } else {
-                        toast.warning("No pending return lines to receive");
-                      }
-                    } catch (err) {
-                      toastApiError(err, "Failed to load return order");
-                    }
-                  }}
-                >
-                  Receive &amp; Disposition
-                </Button>
               )}
             </div>
           )}
@@ -721,12 +493,12 @@ export default function TransfersAndReturnsPage() {
             type="number"
             step="any"
             min="0.0001"
-            required
             value={trfForm.quantity}
             onChange={(e) => {
               setTrfFieldErrors((p) => ({ ...p, quantity: "" }));
               setTrfForm({ ...trfForm, quantity: e.target.value });
             }}
+            placeholder="1"
           />
         </FormField>
         <FormField label="Description" error={trfFieldErrors.description}>
@@ -736,106 +508,6 @@ export default function TransfersAndReturnsPage() {
             value={trfForm.description}
             onChange={(e) => setTrfForm({ ...trfForm, description: e.target.value })}
             placeholder="Optional transfer notes…"
-          />
-        </FormField>
-      </FormModal>
-
-      <FormModal
-        open={showCreateReturn}
-        onOpenChange={setShowCreateReturn}
-        title="Create Return Order (RMA)"
-        maxWidthClass="sm:max-w-md"
-        error={actionError}
-        busy={acting}
-        submitDisabled={!rmaForm.customerId || !rmaForm.stockItemId}
-        submitLabel={acting ? "Creating…" : "Create RMA"}
-        onSubmit={handleCreateReturn}
-      >
-        <FormField label="Customer" required error={rmaFieldErrors.customerId}>
-          <AsyncCombobox
-            title="Select Customer"
-            value={rmaForm.customerId}
-            fetchOptions={fetchCustomers}
-            resolveSelected={resolveCompanyOption}
-            onValueChange={(val) => {
-              setRmaFieldErrors((p) => ({ ...p, customerId: "" }));
-              setRmaForm({ ...rmaForm, customerId: val, stockItemId: "" });
-            }}
-            placeholder="Select customer…"
-            searchPlaceholder="Search customers…"
-          />
-        </FormField>
-        <FormField label="Shipped Stock Item" required error={rmaFieldErrors.stockItemId}>
-          <AsyncCombobox
-            title="Select Shipped Stock Item"
-            value={rmaForm.stockItemId}
-            fetchOptions={fetchShippedStock}
-            resolveSelected={resolveStockItemOption}
-            onValueChange={(val) => {
-              setRmaFieldErrors((p) => ({ ...p, stockItemId: "" }));
-              setRmaForm({ ...rmaForm, stockItemId: val });
-            }}
-            placeholder="Select shipped stock item…"
-            searchPlaceholder="Search shipped items…"
-          />
-        </FormField>
-        <FormField label="Description" error={rmaFieldErrors.description}>
-          <Input
-            type="text"
-            maxLength={500}
-            value={rmaForm.description}
-            onChange={(e) => setRmaForm({ ...rmaForm, description: e.target.value })}
-            placeholder="Optional RMA reason…"
-          />
-        </FormField>
-      </FormModal>
-
-      <FormModal
-        open={Boolean(receivingRma)}
-        onOpenChange={(open) => !open && setReceivingRma(null)}
-        title="Receive & Disposition Return"
-        maxWidthClass="sm:max-w-md"
-        error={actionError}
-        busy={acting}
-        submitVariant="success"
-        submitLabel={acting ? "Confirming…" : "Confirm Receipt"}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!receivingRma) return;
-          void runAction(async () => {
-            await apiFetch(`/api/v1/return-orders/${receivingRma.rmaId}/lines/${receivingRma.lineId}/receive`, {
-              method: "POST",
-              body: JSON.stringify({
-                quarantineLocationId: receiveLocId || null,
-                outcome: receiveOutcome,
-              }),
-            });
-            setReceivingRma(null);
-          }, `Return received (${receiveOutcome})`);
-        }}
-      >
-        <FormField label="Outcome" required>
-          <Select value={receiveOutcome} onValueChange={setReceiveOutcome}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="RESTOCK">RESTOCK (Status: OK)</SelectItem>
-              <SelectItem value="REPAIR">QUARANTINE / REPAIR</SelectItem>
-              <SelectItem value="SCRAP">SCRAP (Status: DAMAGED)</SelectItem>
-              <SelectItem value="REJECTED">REJECTED</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-        <FormField label="Receiving / Quarantine Location">
-          <AsyncCombobox
-            title="Select Location"
-            value={receiveLocId}
-            fetchOptions={fetchLocationOptions}
-            resolveSelected={resolveLocationOption}
-            onValueChange={setReceiveLocId}
-            placeholder="Default location"
-            searchPlaceholder="Search locations…"
           />
         </FormField>
       </FormModal>

@@ -121,3 +121,133 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
+
+/* ==========================================================================
+   IMS 3-Box Cube Relay Loader (Clockwise Spinning-Wheel Replacement)
+   ========================================================================== */
+.ims-boxes-loader {
+  --ims-box-fill-active: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.ims-boxes-loader--tile {
+  --ims-box-fill-active: rgb(255 255 255 / 0.26);
+}
+
+.ims-box-group {
+  transform-box: view-box;
+}
+
+.ims-box-shell {
+  fill: transparent;
+}
+
+@keyframes ims-relay-top {
+  0%,
+  100% {
+    transform: translate(0px, -2.2px);
+    opacity: 1;
+  }
+  33%,
+  82% {
+    transform: translate(0px, 0px);
+    opacity: 0.32;
+  }
+}
+
+@keyframes ims-relay-br {
+  0%,
+  18%,
+  85%,
+  100% {
+    transform: translate(0px, 0px);
+    opacity: 0.32;
+  }
+  33% {
+    transform: translate(1.9px, 1.1px);
+    opacity: 1;
+  }
+  66% {
+    transform: translate(0px, 0px);
+    opacity: 0.32;
+  }
+}
+
+@keyframes ims-relay-bl {
+  0%,
+  50%,
+  100% {
+    transform: translate(0px, 0px);
+    opacity: 0.32;
+  }
+  66% {
+    transform: translate(-1.9px, 1.1px);
+    opacity: 1;
+  }
+}
+
+@keyframes ims-relay-shell-top {
+  0%,
+  100% {
+    fill: var(--ims-box-fill-active);
+  }
+  33%,
+  82% {
+    fill: transparent;
+  }
+}
+
+@keyframes ims-relay-shell-br {
+  0%,
+  18%,
+  66%,
+  100% {
+    fill: transparent;
+  }
+  33% {
+    fill: var(--ims-box-fill-active);
+  }
+}
+
+@keyframes ims-relay-shell-bl {
+  0%,
+  50%,
+  100% {
+    fill: transparent;
+  }
+  66% {
+    fill: var(--ims-box-fill-active);
+  }
+}
+
+.ims-boxes-loader .ims-box-top {
+  animation: ims-relay-top 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ims-boxes-loader .ims-box-br {
+  animation: ims-relay-br 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ims-boxes-loader .ims-box-bl {
+  animation: ims-relay-bl 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ims-boxes-loader .ims-box-top .ims-box-shell {
+  animation: ims-relay-shell-top 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ims-boxes-loader .ims-box-br .ims-box-shell {
+  animation: ims-relay-shell-br 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ims-boxes-loader .ims-box-bl .ims-box-shell {
+  animation: ims-relay-shell-bl 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ims-boxes-loader .ims-box-group,
+  .ims-boxes-loader .ims-box-shell {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

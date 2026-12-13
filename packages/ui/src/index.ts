@@ -1,6 +1,7 @@
 export * from "./utils";
 export * from "./components/ui";
 export * from "./primitives";
+export * from "./boxes-loader";
 export * from "./data-table";
 export * from "./import-wizard";
 export * from "./toast";
@@ -13,5 +14,6 @@ export * from "./responsive-sub-table";
 export * from "./tree-explorer";
 export * from "./currency-select";
 export * from "./auth-card-layout";
+export * from "./truncated-text";
 export * from "./validation";
 export type { ColumnDef } from "@tanstack/react-table";

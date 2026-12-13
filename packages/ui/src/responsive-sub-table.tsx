@@ -40,6 +40,7 @@ export function ResponsiveSubTable<T>({
   hasMore,
   onLoadMore,
   isLoadingMore = false,
+  scrollable = true,
 }: {
   data: T[];
   getRowKey: (row: T) => string;
@@ -55,6 +56,7 @@ export function ResponsiveSubTable<T>({
   hasMore?: boolean;
   onLoadMore?: () => void;
   isLoadingMore?: boolean;
+  scrollable?: boolean;
 }) {
   const isMobile = useIsMobileBreakpoint(767);
 
@@ -72,7 +74,7 @@ export function ResponsiveSubTable<T>({
     totalCount !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
 
   return (
-    <div className={className}>
+    <div className={cn("min-w-0 max-w-full", className)}>
       {isMobile ? (
         <div className="divide-y divide-border rounded-[8px] border border-border">
           {data.map((row) => (
@@ -82,9 +84,19 @@ export function ResponsiveSubTable<T>({
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-[8px] border border-border">
-          <Table>
-            <TableHeader>
+        <div className="overflow-hidden rounded-[8px] border border-border">
+          <Table
+            containerClassName={
+              scrollable ? "md:max-h-[min(60dvh,520px)] md:overflow-y-auto" : undefined
+            }
+          >
+            <TableHeader
+              className={
+                scrollable
+                  ? "md:sticky md:top-0 md:z-10 md:bg-card md:shadow-[0_1px_0_0_var(--border)]"
+                  : undefined
+              }
+            >
               <TableRow className="hover:bg-transparent">
                 {columns.map((col) => (
                   <TableHead

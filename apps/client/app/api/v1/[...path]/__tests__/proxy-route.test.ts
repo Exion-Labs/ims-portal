@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ACCESS_COOKIE_NAME } from "@/lib/bff";
+import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } from "@/lib/bff";
 import { GET, POST } from "../route";
 
 describe("client API v1 proxy route", () => {
@@ -84,5 +84,49 @@ describe("client API v1 proxy route", () => {
     const [, init] = fetchMock.mock.calls[0];
     expect((init.headers as Headers).get("Idempotency-Key")).toBe("idem-123");
     expect((init.headers as Headers).get("If-Match")).toBe('"1"');
+  });
+
+  it("refreshes expired/missing access cookie using refresh cookie and attaches rotated cookies", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            accessToken: "new-at",
+            refreshToken: "new-rt",
+            expiresInSeconds: 1800,
+            userId: "u-1",
+            tenantId: "t-1",
+            tenantName: "Acme",
+            tenantSlug: "acme",
+            email: "a@acme.dev",
+            fullName: "Alice",
+            permissions: [],
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const req = new NextRequest("http://localhost:3000/api/v1/parts/export?format=csv", {
+      method: "GET",
+      headers: {
+        cookie: `${REFRESH_COOKIE_NAME}=old-rt`,
+      },
+    });
+
+    const res = await GET(req, { params: Promise.resolve({ path: ["parts", "export"] }) });
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/v1/auth/refresh");
+    expect((fetchMock.mock.calls[1][1].headers as Headers).get("Authorization")).toBe("Bearer new-at");
+    expect(res.cookies.get(ACCESS_COOKIE_NAME)?.value).toBe("new-at");
+    expect(res.cookies.get(REFRESH_COOKIE_NAME)?.value).toBe("new-rt");
   });
 });

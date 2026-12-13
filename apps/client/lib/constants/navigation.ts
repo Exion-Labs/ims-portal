@@ -12,10 +12,12 @@ import {
   LayoutDashboard,
   Package,
   Plug,
+  RotateCcw,
   Shield,
   ShoppingCart,
   Truck,
   Users,
+  Wallet,
 } from "lucide-react";
 import type { SearchResultItem } from "@ims/api-client";
 
@@ -26,11 +28,36 @@ export interface NavItem {
   feature?: string;
   anyOfFeatures?: string[];
   permission?: string;
+  children?: NavItem[];
 }
 
 export interface NavGroup {
   group: string;
   items: NavItem[];
+}
+
+export interface NavLeafItem {
+  label: string;
+  href: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  feature?: string;
+  anyOfFeatures?: string[];
+  permission?: string;
+}
+
+export interface WorkspaceDomain {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  /** Direct route for standalone top-level pages (e.g. Dashboard, Companies & Partners). */
+  href?: string;
+  /** Breadcrumb section label for standalone top-level pages. */
+  section?: string;
+  feature?: string;
+  anyOfFeatures?: string[];
+  permission?: string;
+  /** Peer pages inside this domain folder. */
+  items?: NavLeafItem[];
 }
 
 export interface QuickLinkItem extends SearchResultItem {
@@ -50,92 +77,159 @@ export function isNavItemVisible(
   return true;
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+export const WORKSPACE_DOMAINS: WorkspaceDomain[] = [
   {
-    group: "Overview",
-    items: [{ label: "Dashboard", href: "/", icon: LayoutDashboard }],
+    id: "dashboard",
+    label: "Dashboard",
+    section: "Overview",
+    href: "/",
+    icon: LayoutDashboard,
   },
   {
-    group: "Inventory",
+    id: "inventory",
+    label: "Inventory",
+    icon: Boxes,
     items: [
       { label: "Parts Catalog", href: "/parts", icon: Cpu, feature: "PARTS" },
       { label: "Stock & Locations", href: "/stock", icon: Boxes, feature: "STOCK" },
+      { label: "Stock Transfers", href: "/transfers", icon: Truck, feature: "TRANSFERS" },
     ],
   },
   {
-    group: "Purchasing",
+    id: "purchasing",
+    label: "Purchasing",
+    icon: ShoppingCart,
     items: [
-      { label: "Companies & Suppliers", href: "/companies", icon: Building2, feature: "COMPANIES" },
       { label: "Purchase Orders", href: "/purchasing", icon: ShoppingCart, feature: "PURCHASING" },
+      {
+        label: "Supplier Returns (RTV)",
+        href: "/purchasing/returns",
+        icon: RotateCcw,
+        feature: "PURCHASING",
+      },
     ],
   },
   {
-    group: "Manufacturing",
-    items: [
-      { label: "Build Orders & BOM", href: "/manufacturing", icon: Factory, feature: "MANUFACTURING" },
-    ],
-  },
-  {
-    group: "Sales & Outbound",
+    id: "sales",
+    label: "Sales",
+    icon: Package,
     items: [
       { label: "Sales Orders", href: "/sales", icon: Package, feature: "SALES" },
+      { label: "Receivables (AR)", href: "/sales/receivables", icon: Wallet, feature: "SALES" },
       {
-        label: "Transfers",
-        href: "/transfers",
-        icon: Truck,
-        anyOfFeatures: ["TRANSFERS", "RETURNS"],
+        label: "Customer Returns (RMA)",
+        href: "/sales/returns",
+        icon: RotateCcw,
+        feature: "RETURNS",
+      },
+    ],
+  },
+  {
+    id: "manufacturing",
+    label: "Manufacturing",
+    icon: Factory,
+    items: [
+      {
+        label: "Build Orders & BOM",
+        href: "/manufacturing",
+        icon: Factory,
+        feature: "MANUFACTURING",
+      },
+    ],
+  },
+  {
+    id: "companies",
+    label: "Companies & Partners",
+    section: "Partners",
+    href: "/companies",
+    icon: Building2,
+    feature: "COMPANIES",
+  },
+];
+
+export const NAV_GROUPS: NavGroup[] = WORKSPACE_DOMAINS.map((domain) => ({
+  group: domain.section ?? domain.label,
+  items: domain.items
+    ? domain.items.map((item) => ({
+        ...item,
+        icon: item.icon ?? domain.icon,
+      }))
+    : [
+        {
+          label: domain.label,
+          href: domain.href ?? "/",
+          icon: domain.icon,
+          feature: domain.feature,
+          anyOfFeatures: domain.anyOfFeatures,
+          permission: domain.permission,
+        },
+      ],
+}));
+
+export const SETTINGS_GROUPS: NavGroup[] = [
+  {
+    group: "Workspace",
+    items: [
+      {
+        label: "Organization",
+        href: "/settings/organization",
+        icon: Building,
+        permission: "ADMIN:VIEW",
+      },
+      { label: "Plan & Features", href: "/settings/plan", icon: CreditCard },
+      {
+        label: "Reference Formats",
+        href: "/settings/sequences",
+        icon: Hash,
+        permission: "ADMIN:VIEW",
+      },
+    ],
+  },
+  {
+    group: "Access & Security",
+    items: [
+      {
+        label: "Users & Invitations",
+        href: "/settings/users",
+        icon: Users,
+        permission: "ADMIN:VIEW",
+      },
+      {
+        label: "Roles & Permissions",
+        href: "/settings/roles",
+        icon: Shield,
+        permission: "ADMIN:VIEW",
+      },
+      {
+        label: "API Tokens",
+        href: "/settings/api-tokens",
+        icon: KeyRound,
+        feature: "API_ACCESS",
+        permission: "ADMIN:VIEW",
+      },
+    ],
+  },
+  {
+    group: "System",
+    items: [
+      {
+        label: "Integrations",
+        href: "/settings/integrations",
+        icon: Plug,
+        anyOfFeatures: ["CUSTOM_REPORTS", "WEBHOOKS", "REALTIME"],
+        permission: "ADMIN:VIEW",
+      },
+      {
+        label: "Audit Log",
+        href: "/settings/audit-log",
+        icon: History,
+        permission: "ADMIN:VIEW",
       },
     ],
   },
 ];
 
-export const SETTINGS_NAV: NavItem[] = [
-  {
-    label: "Organization",
-    href: "/settings/organization",
-    icon: Building,
-    permission: "ADMIN:VIEW",
-  },
-  {
-    label: "Users & Invitations",
-    href: "/settings/users",
-    icon: Users,
-    permission: "ADMIN:VIEW",
-  },
-  {
-    label: "Roles & Permissions",
-    href: "/settings/roles",
-    icon: Shield,
-    permission: "ADMIN:VIEW",
-  },
-  {
-    label: "API Tokens",
-    href: "/settings/api-tokens",
-    icon: KeyRound,
-    feature: "API_ACCESS",
-    permission: "ADMIN:VIEW",
-  },
-  {
-    label: "Reference Formats",
-    href: "/settings/sequences",
-    icon: Hash,
-    permission: "ADMIN:VIEW",
-  },
-  {
-    label: "Integrations",
-    href: "/settings/integrations",
-    icon: Plug,
-    anyOfFeatures: ["CUSTOM_REPORTS", "WEBHOOKS", "REALTIME"],
-    permission: "ADMIN:VIEW",
-  },
-  {
-    label: "Audit Log",
-    href: "/settings/audit-log",
-    icon: History,
-    permission: "ADMIN:VIEW",
-  },
-  { label: "Plan & Features", href: "/settings/plan", icon: CreditCard },
-];
+export const SETTINGS_NAV: NavItem[] = SETTINGS_GROUPS.flatMap((g) => g.items);
 
 export const QUICK_LINKS: QuickLinkItem[] = [
   {
@@ -162,9 +256,17 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     feature: "STOCK",
   },
   {
-    category: "Purchasing",
+    category: "Inventory",
+    id: "nav-transfers",
+    title: "Stock Transfers",
+    subtitle: "Inter-warehouse stock movements and dispatch",
+    href: "/transfers",
+    feature: "TRANSFERS",
+  },
+  {
+    category: "Partners",
     id: "nav-companies",
-    title: "Companies & Suppliers",
+    title: "Companies & Partners",
     subtitle: "Vendors, manufacturers, customers, pack-size SKUs, and exchange rates",
     href: "/companies",
     feature: "COMPANIES",
@@ -178,6 +280,14 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     feature: "PURCHASING",
   },
   {
+    category: "Purchasing",
+    id: "nav-purchasing-returns",
+    title: "Supplier Returns (RTV)",
+    subtitle: "Return defective or excess stock back to suppliers",
+    href: "/purchasing/returns",
+    feature: "PURCHASING",
+  },
+  {
     category: "Manufacturing",
     id: "nav-manufacturing",
     title: "Manufacturing & Build Orders",
@@ -186,7 +296,7 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     feature: "MANUFACTURING",
   },
   {
-    category: "Sales & Outbound",
+    category: "Sales",
     id: "nav-sales",
     title: "Sales Orders & Shipments",
     subtitle: "Customer orders, stock allocations, and shipment dispatch",
@@ -194,12 +304,20 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     feature: "SALES",
   },
   {
-    category: "Sales & Outbound",
-    id: "nav-transfers",
-    title: "Transfers & Return Orders (RMA)",
-    subtitle: "Inter-warehouse transfers and customer returns",
-    href: "/transfers",
-    anyOfFeatures: ["TRANSFERS", "RETURNS"],
+    category: "Sales",
+    id: "nav-sales-receivables",
+    title: "Receivables (AR) & Aging",
+    subtitle: "Customer open balances, credit limits, and payment collection",
+    href: "/sales/receivables",
+    feature: "SALES",
+  },
+  {
+    category: "Sales",
+    id: "nav-sales-returns",
+    title: "Customer Returns (RMA)",
+    subtitle: "Customer return merchandise authorizations, credit notes, and restocking",
+    href: "/sales/returns",
+    feature: "RETURNS",
   },
   {
     category: "Settings",
@@ -265,5 +383,12 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     title: "Plan & Features",
     subtitle: "Active subscription plan, feature entitlements, and usage quotas",
     href: "/settings/plan",
+  },
+  {
+    category: "Help",
+    id: "nav-help",
+    title: "User Guide & Documentation",
+    subtitle: "Step-by-step instructions for every module in the system",
+    href: "/help",
   },
 ];

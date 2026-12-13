@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, AuditEntryDto, CursorPage } from "@ims/api-client";
 import { Badge, Button, ColumnDef, DataTable } from "@ims/ui";
 import { AuditEntryDetailDrawer } from "../../../../components/audit-entry-detail-drawer";
+import { useEntitlements } from "@/lib/entitlements";
 import {
   AUDIT_ACTION_LABELS,
   AUDIT_ACTOR_TYPE_LABELS,
@@ -22,6 +23,8 @@ function outcomeVariant(outcome: string): "success" | "warning" | "destructive" 
 }
 
 export default function AuditLogPage() {
+  const { hasFeature } = useEntitlements();
+  const manufacturingEnabled = hasFeature("MANUFACTURING");
   const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
   const currentCursor = cursorStack[cursorStack.length - 1];
 
@@ -34,6 +37,22 @@ export default function AuditLogPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (manufacturingEnabled) return;
+    let changed = false;
+    if (category === "MANUFACTURING") {
+      setCategory("");
+      changed = true;
+    }
+    if (entityType === "BUILD_ORDER" || entityType === "BOM_ITEM") {
+      setEntityType("");
+      changed = true;
+    }
+    if (changed) {
+      setCursorStack([null]);
+    }
+  }, [manufacturingEnabled, category, entityType]);
 
   const pageSize = 25;
 
@@ -189,7 +208,7 @@ export default function AuditLogPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Audit Trail</h1>
@@ -231,11 +250,13 @@ export default function AuditLogPage() {
             className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
           >
             <option value="">All Categories</option>
-            {Object.entries(AUDIT_CATEGORY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(AUDIT_CATEGORY_LABELS)
+              .filter(([k]) => manufacturingEnabled || k !== "MANUFACTURING")
+              .map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
 
@@ -251,11 +272,13 @@ export default function AuditLogPage() {
             className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
           >
             <option value="">All Entities</option>
-            {Object.entries(AUDIT_ENTITY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(AUDIT_ENTITY_LABELS)
+              .filter(([k]) => manufacturingEnabled || (k !== "BUILD_ORDER" && k !== "BOM_ITEM"))
+              .map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
 
@@ -366,6 +389,7 @@ export default function AuditLogPage() {
 
       {/* Results Table */}
       <DataTable
+        fillHeight
         columns={columns}
         data={data?.content ?? []}
         isLoading={isLoading}

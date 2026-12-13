@@ -143,7 +143,8 @@ describe("client dialogs and AppShell", () => {
     expect(mockPrint).toHaveBeenCalled();
   });
 
-  it("renders AppShell navigation and child content", () => {
+  it("renders AppShell Pattern B domain accordions, peer items, and persists open folders", () => {
+    window.localStorage.removeItem("ims.sidebar.openDomains.v1");
     renderWithQueryClient(
       <AppShell>
         <div>Inner Workspace Content</div>
@@ -151,5 +152,57 @@ describe("client dialogs and AppShell", () => {
     );
     expect(screen.getByText("Inner Workspace Content")).toBeInTheDocument();
     expect(screen.getAllByText(/Acme Corp/i).length).toBeGreaterThan(0);
+
+    // Direct 1-click links: Dashboard, Manufacturing (1-child domain), Companies & Partners
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Manufacturing" })).toHaveAttribute(
+      "href",
+      "/manufacturing"
+    );
+    expect(screen.getByRole("link", { name: "Companies & Partners" })).toHaveAttribute(
+      "href",
+      "/companies"
+    );
+
+    // Purchasing starts collapsed; expanding reveals Purchase Orders and Supplier Returns (RTV) at the same peer level
+    const purchasingBtn = screen.getByRole("button", { name: "Purchasing" });
+    expect(purchasingBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(purchasingBtn);
+    expect(purchasingBtn).toHaveAttribute("aria-expanded", "true");
+
+    expect(screen.getByRole("link", { name: "Purchase Orders" })).toHaveAttribute(
+      "href",
+      "/purchasing"
+    );
+    expect(screen.getByRole("link", { name: "Supplier Returns (RTV)" })).toHaveAttribute(
+      "href",
+      "/purchasing/returns"
+    );
+
+    // Sales expands alongside Purchasing (multi-open) and persists in localStorage
+    const salesBtn = screen.getByRole("button", { name: "Sales" });
+    fireEvent.click(salesBtn);
+    expect(salesBtn).toHaveAttribute("aria-expanded", "true");
+    expect(purchasingBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Sales Orders" })).toHaveAttribute("href", "/sales");
+    expect(screen.getByRole("link", { name: "Receivables (AR)" })).toHaveAttribute(
+      "href",
+      "/sales/receivables"
+    );
+    expect(screen.getByRole("link", { name: "Customer Returns (RMA)" })).toHaveAttribute(
+      "href",
+      "/sales/returns"
+    );
+
+    const saved = JSON.parse(window.localStorage.getItem("ims.sidebar.openDomains.v1") ?? "{}");
+    expect(saved.purchasing).toBe(true);
+    expect(saved.sales).toBe(true);
+    expect(screen.getByText(/Powered By/i)).toBeInTheDocument();
+    expect(screen.getByText("Exion Labs")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Page Help" }));
+    expect(screen.getByText("Dashboard & Navigation")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Full User Guide/i })).toHaveAttribute("href", "/help");
   });
 });

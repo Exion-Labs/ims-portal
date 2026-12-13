@@ -173,7 +173,7 @@ export default function UsersSettingsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <Card>
         <form onSubmit={handleInvite} noValidate>
           <div className="flex items-center gap-2">
@@ -255,6 +255,7 @@ export default function UsersSettingsPage() {
       </Card>
 
       <DataTable
+        fillHeight
         columns={columns}
         data={usersPage?.content ?? []}
         isLoading={isLoading}
