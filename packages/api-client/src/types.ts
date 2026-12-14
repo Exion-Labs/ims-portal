@@ -859,6 +859,23 @@ export interface SupplierPartView {
   createdAt: string;
 }
 
+export interface IpnAvailabilityView {
+  available: boolean;
+  validFormat: boolean;
+  existingPartId: string | null;
+  existingIpn: string | null;
+  existingName: string | null;
+}
+
+export interface SupplierSkuAvailabilityView {
+  available: boolean;
+  existingSupplierPartId: string | null;
+  existingSku: string | null;
+  existingPartId: string | null;
+  existingPartIpn: string | null;
+  existingPartName: string | null;
+}
+
 export interface PurchaseOrderLineView {
   id: string;
   purchaseOrderId: string;

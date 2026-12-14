@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
+import { renderWithQueryClient } from "@/test-utils/render";
 import { describe, expect, it, vi } from "vitest";
 import CompaniesPage from "../companies/page";
 import ManufacturingPage from "../manufacturing/page";
@@ -59,7 +60,7 @@ describe("core commercial and operations list pages", () => {
   });
 
   it("renders PartsPage", async () => {
-    render(<PartsPage />);
+    renderWithQueryClient(<PartsPage />);
     await waitFor(() => expect(screen.getAllByText(/All Categories/i).length).toBeGreaterThan(0));
   });
 

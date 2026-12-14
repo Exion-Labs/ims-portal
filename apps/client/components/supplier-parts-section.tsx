@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   apiFetch,
   CompanyView,
@@ -35,6 +36,7 @@ import {
   resolveCompanyOption,
   resolvePartOption,
 } from "@/lib/async-pickers";
+import { useSupplierSkuAvailability } from "@/lib/use-sku-availability";
 import { Plus, X } from "lucide-react";
 
 type SupplierPartsSectionProps =
@@ -101,6 +103,14 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [createdSpId, setCreatedSpId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const resolvedSupplierId = props.mode === "by-part" ? form.targetId : props.companyId;
+  const supplierSkuCheck = useSupplierSkuAvailability({
+    supplierId: resolvedSupplierId,
+    sku: form.sku,
+    enabled: showAddModal,
+  });
   const [saving, setSaving] = useState(false);
 
   const [priceBreakTarget, setPriceBreakTarget] = useState<SupplierPartView | null>(null);
@@ -195,6 +205,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       }
       setCreatedSpId(null);
       setShowAddModal(false);
+      await queryClient.invalidateQueries({ queryKey: ["sku-availability"] });
       toast.success(
         props.mode === "by-part" ? "Supplier linked" : "Supplied part linked",
         { description: parsed.data.sku }
@@ -471,7 +482,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         }
         error={formError}
         busy={saving}
-        submitDisabled={!form.targetId || !form.sku.trim()}
+        submitDisabled={!form.targetId || !form.sku.trim() || supplierSkuCheck.isTaken}
         submitLabel={
           saving ? "Saving…" : props.mode === "by-part" ? "Save Supplier" : "Save Supplied Part"
         }
@@ -511,15 +522,24 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Vendor SKU" required error={formFieldErrors.sku}>
+          <FormField
+            label="Vendor SKU"
+            required
+            reserveFeedbackSpace
+            error={formFieldErrors.sku || supplierSkuCheck.conflictMessage || undefined}
+            hint={!formFieldErrors.sku ? supplierSkuCheck.hintText : undefined}
+          >
             <Input
               type="text"
               maxLength={120}
               required
               value={form.sku}
-              onChange={(e) => setForm({ ...form, sku: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, sku: e.target.value.toUpperCase() });
+                setFormFieldErrors((prev) => ({ ...prev, sku: "" }));
+              }}
               placeholder="SUP-SKU-001"
-              className="font-mono"
+              className="font-mono uppercase"
             />
           </FormField>
           <FormField

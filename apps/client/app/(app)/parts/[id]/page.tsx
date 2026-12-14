@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   apiFetch,
   AttachmentView,
@@ -35,6 +36,7 @@ import {
   FormModal,
   getApiFieldErrors,
   Input,
+  internalSkuSchema,
   nonNegativeDecimalSchema,
   optionalNonNegativeDecimalSchema,
   optionalTrimmed,
@@ -55,6 +57,7 @@ import {
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
+import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { CurrencySelect } from "@/components/currency-select";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -112,9 +115,28 @@ function readMetaNumber(meta: Record<string, unknown> | undefined, key: string):
   return null;
 }
 
+function nextAvailableVariantSku(baseIpn: string, variants: PartView[]): string {
+  const upper = baseIpn.trim().toUpperCase();
+  const prefixMatch = /^[A-Z]{1,3}/.exec(upper);
+  const prefix = prefixMatch ? prefixMatch[0] : "SKU";
+  const taken = new Set([upper, ...variants.map((v) => v.ipn.trim().toUpperCase())]);
+  const baseDigitsMatch = /(\d{3})$/.exec(upper);
+  const start = baseDigitsMatch ? Number(baseDigitsMatch[1]) + 1 : 2;
+  for (let n = start; n <= 999; n += 1) {
+    const candidate = `${prefix}-${String(n).padStart(3, "0")}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  for (let n = 1; n < start; n += 1) {
+    const candidate = `${prefix}-${String(n).padStart(3, "0")}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${prefix}-001`;
+}
+
 export default function PartDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const partId = params.id;
   const { me, hasPermission, hasFeature } = useEntitlements();
   const { editMode } = useEditMode();
@@ -359,12 +381,26 @@ export default function PartDetailPage() {
     return Number(stockSummary.allocatedToSales ?? 0) + Number(stockSummary.allocatedToBuilds ?? 0);
   }, [stockSummary]);
 
+  const editIpnCheck = usePartIpnAvailability({
+    ipn: editForm.ipn,
+    revision: part?.revision,
+    excludeId: part?.id,
+    initialIpn: part?.ipn,
+    enabled: showEditModal,
+  });
+
+  const variantIpnCheck = usePartIpnAvailability({
+    ipn: variantSku,
+    revision: part?.revision || "A",
+    enabled: showVariantModal,
+  });
+
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!part) return;
     const schema = z
       .object({
-        ipn: trimmedRequired("SKU / Item Code", 100),
+        ipn: internalSkuSchema("SKU / Item Code"),
         name: trimmedRequired("Item Name", 200),
         description: optionalTrimmed(2000),
         unit: z
@@ -433,6 +469,7 @@ export default function PartDetailPage() {
       });
       setPart(updated);
       setShowEditModal(false);
+      await queryClient.invalidateQueries({ queryKey: ["sku-availability"] });
       toast.success("Item updated", { description: `${updated.ipn} saved` });
     } catch (err) {
       setEditFieldErrors(getApiFieldErrors(err));
@@ -578,7 +615,7 @@ export default function PartDetailPage() {
     e.preventDefault();
     if (!part) return;
     const variantSchema = z.object({
-      sku: trimmedRequired("Variant SKU", 100),
+      sku: internalSkuSchema("Variant SKU"),
       name: trimmedRequired("Variant Name", 200),
     });
     const parsed = validateWithZod(variantSchema, { sku: variantSku, name: variantName });
@@ -613,6 +650,7 @@ export default function PartDetailPage() {
         }),
       });
       setShowVariantModal(false);
+      await queryClient.invalidateQueries({ queryKey: ["sku-availability"] });
       toast.success("Variant created", { description: created.ipn });
       router.push(`/parts/${created.id}`);
     } catch (err) {
@@ -788,7 +826,7 @@ export default function PartDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setVariantSku(`${part.ipn}-V${variants.length + 1}`);
+                  setVariantSku(nextAvailableVariantSku(part.ipn, variants));
                   setVariantName(`${part.name} Variant ${variants.length + 1}`);
                   setVariantError(null);
                   setShowVariantModal(true);
@@ -1793,7 +1831,7 @@ export default function PartDetailPage() {
                 type="button"
                 size="sm"
                 onClick={() => {
-                  setVariantSku(`${part.ipn}-V${variants.length + 1}`);
+                  setVariantSku(nextAvailableVariantSku(part.ipn, variants));
                   setVariantName(`${part.name} Variant ${variants.length + 1}`);
                   setVariantError(null);
                   setShowVariantModal(true);
@@ -2052,17 +2090,28 @@ export default function PartDetailPage() {
         title="Create Product Variant"
         error={variantError}
         busy={savingVariant}
+        submitDisabled={variantIpnCheck.isTaken}
         submitLabel={savingVariant ? "Creating…" : "Create"}
         onSubmit={handleCreateVariant}
       >
-        <FormField label="Variant SKU" required>
+        <FormField
+          label="Variant SKU"
+          required
+          reserveFeedbackSpace
+          error={variantIpnCheck.conflictMessage || undefined}
+          hint={variantIpnCheck.hintText}
+        >
           <Input
             type="text"
             maxLength={100}
             required
             value={variantSku}
-            onChange={(e) => setVariantSku(e.target.value)}
-            className="font-mono"
+            onChange={(e) => {
+              setVariantSku(e.target.value.toUpperCase());
+              setVariantError(null);
+            }}
+            placeholder="EL-002"
+            className="font-mono uppercase"
           />
         </FormField>
         <FormField label="Variant Name" required>
@@ -2083,18 +2132,28 @@ export default function PartDetailPage() {
         title={`Edit Item · ${part.ipn}`}
         error={editError}
         busy={savingEdit}
+        submitDisabled={editIpnCheck.isTaken}
         submitLabel={savingEdit ? "Saving…" : "Save Changes"}
         onSubmit={handleSaveEdit}
       >
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="SKU / Item Code" required error={editFieldErrors.ipn}>
+          <FormField
+            label="SKU / Item Code"
+            required
+            reserveFeedbackSpace
+            error={editFieldErrors.ipn || editIpnCheck.conflictMessage || undefined}
+            hint={!editFieldErrors.ipn ? editIpnCheck.hintText : undefined}
+          >
             <Input
               type="text"
               maxLength={100}
               required
               value={editForm.ipn}
-              onChange={(e) => setEditForm({ ...editForm, ipn: e.target.value })}
-              className="font-mono"
+              onChange={(e) => {
+                setEditForm({ ...editForm, ipn: e.target.value.toUpperCase() });
+                setEditFieldErrors((p) => ({ ...p, ipn: "" }));
+              }}
+              className="font-mono uppercase"
             />
           </FormField>
           <FormField label="Barcode" error={editFieldErrors.barcode}>

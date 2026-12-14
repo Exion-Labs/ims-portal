@@ -63,7 +63,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create a New Item",
         description:
-          "Click '+ New Item', enter a unique SKU / Item Code and Item Name, optionally set Unit of Measure (defaults to pcs) and Low Stock Alert Threshold (defaults to 0), and choose whether you buy, sell, or serial-track the item.",
+          "Click '+ New Item', enter a unique SKU / Item Code (1–3 letters, hyphen, and 3 digits such as A-001, EL-001, or SCN-001; automatically saved in uppercase and checked live for duplicates) and Item Name, optionally set Unit of Measure (defaults to pcs) and Low Stock Alert Threshold (defaults to 0), and choose whether you buy, sell, or serial-track the item.",
       },
       {
         title: "Manage Categories (Edit Mode)",
