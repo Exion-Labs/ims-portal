@@ -96,7 +96,7 @@ export function usePartIpnAvailability({
       isAvailable: false,
       isTaken: false,
       conflictMessage: null,
-      hintText: "Format: 1–3 letters, hyphen, 3 digits (e.g. A-001, EL-001)",
+      hintText: "Format: A-001, EL-001 (3 digits)",
     };
   }
 

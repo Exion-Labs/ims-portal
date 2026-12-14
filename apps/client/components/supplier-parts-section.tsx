@@ -525,6 +525,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           <FormField
             label="Vendor SKU"
             required
+            reserveFeedbackSpace
             error={formFieldErrors.sku || supplierSkuCheck.conflictMessage || undefined}
             hint={!formFieldErrors.sku ? supplierSkuCheck.hintText : undefined}
           >

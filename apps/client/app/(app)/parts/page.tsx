@@ -765,6 +765,7 @@ function PartsCatalogPageContent() {
           <FormField
             label="SKU / Item Code"
             required
+            reserveFeedbackSpace
             error={partFieldErrors.ipn || ipnCheck.conflictMessage || undefined}
             hint={!partFieldErrors.ipn ? ipnCheck.hintText : undefined}
           >

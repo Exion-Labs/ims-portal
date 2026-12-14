@@ -2097,6 +2097,7 @@ export default function PartDetailPage() {
         <FormField
           label="Variant SKU"
           required
+          reserveFeedbackSpace
           error={variantIpnCheck.conflictMessage || undefined}
           hint={variantIpnCheck.hintText}
         >
@@ -2139,6 +2140,7 @@ export default function PartDetailPage() {
           <FormField
             label="SKU / Item Code"
             required
+            reserveFeedbackSpace
             error={editFieldErrors.ipn || editIpnCheck.conflictMessage || undefined}
             hint={!editFieldErrors.ipn ? editIpnCheck.hintText : undefined}
           >
