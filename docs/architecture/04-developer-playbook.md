@@ -28,9 +28,8 @@ Practical guide for adding new routes, updating OpenAPI types, and avoiding know
 
 ## 3. Environment Variable Gotchas
 
-- **Mismatched Proxy Secret Names**:
-  - `@ims/client` reads `PROXY_SECRET` (default `ims-dev-bff-proxy-secret-2026`).
-  - `@ims/platform` reads `IMS_PROXY_SECRET` (default `ims-dev-bff-proxy-secret-2026`).
+- **Proxy Secret Env Vars**:
+  - Both `@ims/client` and `@ims/platform` read `PROXY_SECRET` (default `ims-dev-bff-proxy-secret-2026`).
   - `ims-core-management` reads `IMS_PROXY_SECRET`.
-  - In production deployments, ensure **both** `PROXY_SECRET` (on `@ims/client`) and `IMS_PROXY_SECRET` (on `@ims/platform` and backend) are set to the same secret value.
+  - In production deployments, ensure `PROXY_SECRET` (on `ims-portal`) and `IMS_PROXY_SECRET` (on `ims-core-management`) are set to the same secret value.
 - **Next.js `basePath` in `@ims/platform`**: Platform API calls from the browser target `/platform/api/platform/v1/*` so they route through `@ims/platform`'s Next.js BFF rather than colliding with `@ims/client`.

@@ -40,7 +40,7 @@ sequenceDiagram
 
 ### Proxy & CSRF Guards (`apps/client/app/api/v1/[...path]/route.ts`)
 - **Origin Enforcement**: On all state-changing requests (methods other than `GET`/`HEAD`), if an `Origin` header is present, its host must strictly match the `Host` header—otherwise the BFF rejects the call with `403 CSRF_ORIGIN_MISMATCH`.
-- **Proxy Secret**: Injects `X-Proxy-Secret` (`PROXY_SECRET` in `@ims/client`, `IMS_PROXY_SECRET` in `@ims/platform`) on every upstream call.
+- **Proxy Secret**: Injects `X-Proxy-Secret` (`PROXY_SECRET`) on every upstream call.
 - **Binary Streaming**: Reads request and response bodies as `arrayBuffer()` and preserves `Content-Type` and `Content-Disposition`, enabling CSV/XLSX imports, barcode PNGs, and PDF downloads directly through the BFF.
 
 ### Single-Flight 401 Refresh (`packages/api-client/src/index.ts`)
