@@ -14,6 +14,23 @@ export function trimmedRequired(label: string, max = 255) {
     .max(max, `${label} must be at most ${max} characters`);
 }
 
+export const INTERNAL_SKU_REGEX = /^[A-Z]{1,3}-\d{3}$/;
+
+/**
+ * Normalizes an internal SKU to trimmed uppercase and validates the `[1-3 letters]-[3 digits]` standard.
+ */
+export function internalSkuSchema(label = "SKU / Item Code") {
+  return z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v.length > 0, `${label} is required`)
+    .refine(
+      (v) => INTERNAL_SKU_REGEX.test(v),
+      `${label} must be 1–3 letters, a hyphen, and 3 digits (e.g. A-001, EL-001)`
+    );
+}
+
 /**
  * Trims whitespace, enforces max length, and normalizes empty strings to null.
  */

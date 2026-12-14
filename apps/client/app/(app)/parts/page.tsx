@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
@@ -34,6 +35,7 @@ import {
   getApiFieldErrors,
   ImportWizard,
   Input,
+  internalSkuSchema,
   nonNegativeDecimalSchema,
   optionalTrimmed,
   StatusBadge,
@@ -47,6 +49,7 @@ import {
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
+import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { ListToolbar } from "@/components/list-toolbar";
 import {
@@ -62,6 +65,7 @@ function PartsCatalogPageContent() {
   const initialCatId = searchParams.get("categoryId");
   const { me, hasFeature, hasPermission, refetch } = useEntitlements();
   const { editMode } = useEditMode();
+  const queryClient = useQueryClient();
 
   const [categories, setCategories] = useState<CategoryView[]>([]);
   const [partsPage, setPartsPage] = useState<PageResponse<PartView> | null>(null);
@@ -189,11 +193,15 @@ function PartsCatalogPageContent() {
   }, [partsPage, stockSummaries]);
 
   const displayedParts = partsPage?.content ?? [];
+  const ipnCheck = usePartIpnAvailability({
+    ipn: partForm.ipn,
+    enabled: showCreatePart,
+  });
 
   async function handleCreatePart(e: React.FormEvent) {
     e.preventDefault();
     const schema = z.object({
-      ipn: trimmedRequired("SKU / Item Code", 100),
+      ipn: internalSkuSchema("SKU / Item Code"),
       name: trimmedRequired("Item Name", 200),
       description: optionalTrimmed(2000),
       categoryId: z.string().transform((v) => v || null),
@@ -254,7 +262,11 @@ function PartsCatalogPageContent() {
         salable: true,
         trackable: false,
       });
-      await Promise.all([loadParts(), loadMetadata()]);
+      await Promise.all([
+        loadParts(),
+        loadMetadata(),
+        queryClient.invalidateQueries({ queryKey: ["sku-availability"] }),
+      ]);
       refetch();
     } catch (err) {
       setPartFieldErrors(getApiFieldErrors(err));
@@ -745,22 +757,28 @@ function PartsCatalogPageContent() {
         title="Add New Item"
         error={partFormError}
         busy={submittingPart}
+        submitDisabled={ipnCheck.isTaken}
         submitLabel={submittingPart ? "Saving…" : "Save Item"}
         onSubmit={handleCreatePart}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="SKU / Item Code" required error={partFieldErrors.ipn}>
+          <FormField
+            label="SKU / Item Code"
+            required
+            error={partFieldErrors.ipn || ipnCheck.conflictMessage || undefined}
+            hint={!partFieldErrors.ipn ? ipnCheck.hintText : undefined}
+          >
             <Input
               type="text"
               maxLength={100}
               required
               value={partForm.ipn}
               onChange={(e) => {
-                setPartForm({ ...partForm, ipn: e.target.value });
+                setPartForm({ ...partForm, ipn: e.target.value.toUpperCase() });
                 setPartFieldErrors((p) => ({ ...p, ipn: "" }));
               }}
-              placeholder="ITEM-001"
-              className="font-mono"
+              placeholder="EL-001"
+              className="font-mono uppercase"
             />
           </FormField>
           <FormField label="Category" error={partFieldErrors.categoryId}>
