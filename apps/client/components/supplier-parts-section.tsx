@@ -13,13 +13,15 @@ import {
   AsyncCombobox,
   Button,
   Card,
+  ConfirmDialog,
   CurrencySelect,
   FormField,
   FormModal,
+  formatMoney,
+  formatMoneyInput,
   getApiFieldErrors,
   Input,
   isoCurrencySchema,
-  nonNegativeDecimalSchema,
   optionalNonNegativeDecimalSchema,
   positiveQtySchema,
   ResponsiveSubTable,
@@ -37,7 +39,7 @@ import {
   resolvePartOption,
 } from "@/lib/async-pickers";
 import { useSupplierSkuAvailability } from "@/lib/use-sku-availability";
-import { Plus, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 type SupplierPartsSectionProps =
   | {
@@ -123,6 +125,20 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
   const [pbFieldErrors, setPbFieldErrors] = useState<Record<string, string>>({});
   const [savingPb, setSavingPb] = useState(false);
 
+  const [editingSp, setEditingSp] = useState<SupplierPartView | null>(null);
+  const [editForm, setEditForm] = useState({
+    sku: "",
+    packQuantity: "",
+    moq: "",
+    currency: defaultCurrency || "LKR",
+  });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<SupplierPartView | null>(null);
+  const [deletingSp, setDeletingSp] = useState(false);
+
   function openAddModal() {
     setCreatedSpId(null);
     setFormFieldErrors({});
@@ -156,7 +172,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       sku: trimmedRequired("Vendor SKU", 120),
       packQuantity: positiveQtySchema("Pack Size"),
       moq: positiveQtySchema("MOQ"),
-      unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 6 }),
+      unitPrice: optionalNonNegativeDecimalSchema("Unit Price", { maxDecimals: 2 }),
       currency: isoCurrencySchema,
     });
     const parsed = validateWithZod(schema, {
@@ -260,6 +276,81 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
     }
   }
 
+  function openEditModal(sp: SupplierPartView) {
+    setEditingSp(sp);
+    setEditForm({
+      sku: sp.sku,
+      packQuantity: String(sp.packQuantity),
+      moq: String(sp.moq),
+      currency: sp.currency || defaultCurrency || "LKR",
+    });
+    setEditError(null);
+    setEditFieldErrors({});
+  }
+
+  async function handleUpdateSupplierPart(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSp) return;
+    const schema = z.object({
+      sku: trimmedRequired("Vendor SKU", 120),
+      packQuantity: positiveQtySchema("Pack Size"),
+      moq: positiveQtySchema("MOQ"),
+      currency: isoCurrencySchema,
+    });
+    const parsed = validateWithZod(schema, {
+      ...editForm,
+      packQuantity: editForm.packQuantity.trim() || "1",
+      moq: editForm.moq.trim() || "1",
+    });
+    if (!parsed.ok) {
+      setEditFieldErrors(parsed.fieldErrors);
+      setEditError(parsed.firstError);
+      return;
+    }
+
+    setEditError(null);
+    setEditFieldErrors({});
+    setSavingEdit(true);
+    try {
+      await apiFetch<SupplierPartView>(`/api/v1/supplier-parts/${editingSp.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          sku: parsed.data.sku,
+          packQuantity: parsed.data.packQuantity,
+          moq: parsed.data.moq,
+          currency: parsed.data.currency,
+        }),
+      });
+      toast.success("Supplier SKU updated", { description: parsed.data.sku });
+      setEditingSp(null);
+      await onChanged();
+    } catch (err) {
+      setEditFieldErrors(getApiFieldErrors(err));
+      const msg = err instanceof Error ? err.message : "Failed to update supplier SKU";
+      setEditError(msg);
+      toastApiError(err, "Failed to update supplier SKU");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleConfirmDeleteSupplierPart() {
+    if (!deleteTarget) return;
+    setDeletingSp(true);
+    try {
+      await apiFetch<void>(`/api/v1/supplier-parts/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      toast.success("Supplier SKU removed", { description: deleteTarget.sku });
+      setDeleteTarget(null);
+      await onChanged();
+    } catch (err) {
+      toastApiError(err, "Failed to remove supplier SKU");
+    } finally {
+      setDeletingSp(false);
+    }
+  }
+
   function renderPriceBreaks(sp: SupplierPartView) {
     if (sp.priceBreaks.length === 0) return <span className="text-muted-foreground">—</span>;
     const unitLabel = props.mode === "by-part" ? props.partUnit : sp.partUnit;
@@ -267,13 +358,36 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
       <div className="space-y-0.5 font-mono text-[12px]">
         {sp.priceBreaks.map((pb) => (
           <div key={pb.id} className="flex items-center gap-2">
-            <span>
-              ≥{pb.minQuantity}: {pb.unitPrice} {pb.currency} (
-              <span className="font-semibold text-primary">
-                {pb.convertedInternalUnitPriceInBase} {pb.tenantBaseCurrency}/{unitLabel}
+            {canUpdate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPbForm({
+                    minQuantity: String(pb.minQuantity),
+                    unitPrice: formatMoneyInput(pb.unitPrice),
+                    currency: pb.currency || sp.currency || defaultCurrency || "LKR",
+                  });
+                  setPbError(null);
+                  setPriceBreakTarget(sp);
+                }}
+                title="Click to edit price break"
+                className="text-left hover:underline"
+              >
+                ≥{pb.minQuantity}: {formatMoney(pb.unitPrice)} {pb.currency} (
+                <span className="font-semibold text-primary">
+                  {formatMoney(pb.convertedInternalUnitPriceInBase)} {pb.tenantBaseCurrency}/{unitLabel}
+                </span>
+                )
+              </button>
+            ) : (
+              <span>
+                ≥{pb.minQuantity}: {formatMoney(pb.unitPrice)} {pb.currency} (
+                <span className="font-semibold text-primary">
+                  {formatMoney(pb.convertedInternalUnitPriceInBase)} {pb.tenantBaseCurrency}/{unitLabel}
+                </span>
+                )
               </span>
-              )
-            </span>
+            )}
             {canUpdate && (
               <button
                 type="button"
@@ -358,23 +472,45 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             header: "Actions",
             align: "right" as const,
             cell: (sp: SupplierPartView) => (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setPbForm({
-                    minQuantity: "1",
-                    unitPrice: "",
-                    currency: sp.currency || defaultCurrency || "LKR",
-                  });
-                  setPbError(null);
-                  setPriceBreakTarget(sp);
-                }}
-              >
-                <Plus className="h-3 w-3" />
-                <span>Price Break</span>
-              </Button>
+              <div className="flex items-center justify-end gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setPbForm({
+                      minQuantity: "1",
+                      unitPrice: "",
+                      currency: sp.currency || defaultCurrency || "LKR",
+                    });
+                    setPbError(null);
+                    setPriceBreakTarget(sp);
+                  }}
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>Price Break</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Edit ${sp.sku}`}
+                  title="Edit supplier item"
+                  onClick={() => openEditModal(sp)}
+                >
+                  <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Remove ${sp.sku}`}
+                  title="Remove supplier item"
+                  onClick={() => setDeleteTarget(sp)}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                </Button>
+              </div>
             ),
           },
         ]
@@ -448,7 +584,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             </div>
             {sp.priceBreaks.length > 0 && <div className="pt-1">{renderPriceBreaks(sp)}</div>}
             {canUpdate && (
-              <div className="pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
                   type="button"
                   size="sm"
@@ -465,6 +601,25 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
                 >
                   <Plus className="h-3 w-3" />
                   <span>Price Break</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Edit ${sp.sku}`}
+                  onClick={() => openEditModal(sp)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive-outline"
+                  aria-label={`Remove ${sp.sku}`}
+                  onClick={() => setDeleteTarget(sp)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
             )}
@@ -572,7 +727,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           <FormField label="Unit Price (optional)">
             <Input
               type="number"
-              step="any"
+              step="0.01"
               min="0"
               value={form.unitPrice}
               onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
@@ -614,7 +769,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           <FormField label="Price / pack" required>
             <Input
               type="number"
-              step="any"
+              step="0.01"
               min="0"
               required
               value={pbForm.unitPrice}
@@ -630,6 +785,76 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           </FormField>
         </div>
       </FormModal>
+
+      <FormModal
+        open={editingSp !== null}
+        onOpenChange={(open) => !open && setEditingSp(null)}
+        title={`Edit Supplier SKU · ${editingSp?.sku ?? ""}`}
+        maxWidthClass="sm:max-w-md"
+        error={editError}
+        busy={savingEdit}
+        submitDisabled={!editForm.sku.trim()}
+        submitLabel={savingEdit ? "Saving…" : "Save Changes"}
+        onSubmit={handleUpdateSupplierPart}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="Vendor SKU" required error={editFieldErrors.sku}>
+            <Input
+              type="text"
+              maxLength={120}
+              required
+              value={editForm.sku}
+              onChange={(e) => setEditForm({ ...editForm, sku: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField
+            label={`Pack Size (${props.mode === "by-part" ? props.partUnit : editingSp?.partUnit ?? "units"}/pack)`}
+            error={editFieldErrors.packQuantity}
+          >
+            <Input
+              type="number"
+              step="any"
+              min="0.0001"
+              value={editForm.packQuantity}
+              onChange={(e) => setEditForm({ ...editForm, packQuantity: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="MOQ (packs)" error={editFieldErrors.moq}>
+            <Input
+              type="number"
+              step="any"
+              min="1"
+              value={editForm.moq}
+              onChange={(e) => setEditForm({ ...editForm, moq: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Currency">
+            <CurrencySelect
+              value={editForm.currency}
+              onValueChange={(val) => setEditForm({ ...editForm, currency: val })}
+            />
+          </FormField>
+        </div>
+      </FormModal>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={`Remove supplier SKU ${deleteTarget?.sku ?? ""}?`}
+        description={
+          <>
+            This will permanently unlink <strong>{deleteTarget?.sku}</strong> (
+            {deleteTarget?.partIpn} — {deleteTarget?.partName}) and its price breaks.
+          </>
+        }
+        confirmLabel={deletingSp ? "Removing…" : "Remove"}
+        onConfirm={handleConfirmDeleteSupplierPart}
+      />
     </Card>
   );
 }

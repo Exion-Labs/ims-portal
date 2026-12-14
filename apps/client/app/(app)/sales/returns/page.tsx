@@ -16,6 +16,7 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   Input,
   Select,
   SelectContent,
@@ -207,7 +208,7 @@ export default function CustomerReturnsPage() {
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs">
             <div className="font-semibold">
-              {Number(row.original.returnCreditTotal ?? 0).toLocaleString()}{" "}
+              {formatMoney(row.original.returnCreditTotal ?? 0)}{" "}
               {row.original.currency}
             </div>
             <div className="mt-0.5">

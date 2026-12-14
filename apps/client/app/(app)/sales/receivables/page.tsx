@@ -12,6 +12,7 @@ import {
   Button,
   DataTable,
   ErrorState,
+  formatMoney,
   StatusBadge,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
@@ -93,9 +94,7 @@ export default function ReceivablesPage() {
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs font-semibold">
             {receivables?.tenantBaseCurrency}{" "}
-            {Number(row.original.openReceivableInBase).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-            })}
+            {formatMoney(row.original.openReceivableInBase)}
           </div>
         ),
       },
@@ -105,9 +104,7 @@ export default function ReceivablesPage() {
         header: () => <div className="text-right">Current</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-muted-foreground">
-            {Number(row.original.currentInBase).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-            })}
+            {formatMoney(row.original.currentInBase)}
           </div>
         ),
       },
@@ -117,9 +114,7 @@ export default function ReceivablesPage() {
         header: () => <div className="text-right">1–30d</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-amber-600">
-            {Number(row.original.days1To30InBase).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-            })}
+            {formatMoney(row.original.days1To30InBase)}
           </div>
         ),
       },
@@ -129,9 +124,7 @@ export default function ReceivablesPage() {
         header: () => <div className="text-right">31–60d</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-orange-600">
-            {Number(row.original.days31To60InBase).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-            })}
+            {formatMoney(row.original.days31To60InBase)}
           </div>
         ),
       },
@@ -141,9 +134,7 @@ export default function ReceivablesPage() {
         header: () => <div className="text-right">60+d</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs font-semibold text-red-600">
-            {Number(row.original.days61PlusInBase).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-            })}
+            {formatMoney(row.original.days61PlusInBase)}
           </div>
         ),
       },
@@ -153,9 +144,7 @@ export default function ReceivablesPage() {
         header: () => <div className="text-right">Avail. Credit</div>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs text-emerald-600">
-            {Number(row.original.availableCreditInBase).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-            })}
+            {formatMoney(row.original.availableCreditInBase)}
           </div>
         ),
       },
@@ -245,31 +234,27 @@ export default function ReceivablesPage() {
             headerStats={[
               {
                 label: "Total Open AR",
-                value: `${receivables?.tenantBaseCurrency ?? me?.baseCurrency ?? "LKR"} ${Number(
+                value: `${receivables?.tenantBaseCurrency ?? me?.baseCurrency ?? "LKR"} ${formatMoney(
                   receivables?.totalOpenReceivableInBase ?? 0
-                ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                )}`,
                 mono: true,
               },
               {
                 label: "Current",
-                value: `${Number(receivables?.totalCurrentInBase ?? 0).toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                })}`,
+                value: formatMoney(receivables?.totalCurrentInBase ?? 0),
                 mono: true,
               },
               {
                 label: "1–30 Days Overdue",
-                value: `${Number(receivables?.totalDays1To30InBase ?? 0).toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                })}`,
+                value: formatMoney(receivables?.totalDays1To30InBase ?? 0),
                 mono: true,
               },
               {
                 label: "31+ Days Overdue",
-                value: `${(
+                value: formatMoney(
                   Number(receivables?.totalDays31To60InBase ?? 0) +
-                  Number(receivables?.totalDays61PlusInBase ?? 0)
-                ).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                    Number(receivables?.totalDays61PlusInBase ?? 0)
+                ),
                 mono: true,
               },
             ]}

@@ -8,16 +8,8 @@ import {
   ContactView,
   SalesOrderView,
 } from "@ims/api-client";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@ims/ui";
-import { Printer } from "lucide-react";
-import { printA4HtmlElement } from "@/lib/print-html";
+import { formatMoney } from "@ims/ui";
+import { PrintDocumentDialog } from "@/components/print-document-dialog";
 
 export interface SalesInvoiceDialogProps {
   open: boolean;
@@ -82,237 +74,203 @@ export function SalesInvoiceDialog({
   const orderDiscountAmount = Number(order.orderDiscountAmount ?? 0);
   const grandTotal = Number(order.totalAmount ?? 0);
 
-  function handlePrint() {
-    printA4HtmlElement(
-      printRef.current,
-      `${isFinalInvoice ? "Invoice" : "Order Bill"} - ${invoiceNumber}`,
-      `.inv-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 18px; }
-      .inv-seller { font-size: 20px; font-weight: 700; }
-      .inv-title { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; text-align: right; }
-      .inv-meta { text-align: right; font-size: 12px; color: #4b5563; margin-top: 4px; }
-      .inv-grid { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
-      .inv-box-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin-bottom: 4px; }
-      table { margin-top: 8px; }
-      td { border-bottom: 1px solid #e5e7eb; padding: 9px 6px; vertical-align: top; }
-      .num { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .totals { margin-top: 18px; display: flex; justify-content: flex-end; }
-      .totals-box { min-width: 240px; border-top: 2px solid #111827; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 700; }
-      .inv-footer { margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 12px; font-size: 12px; color: #6b7280; display: flex; justify-content: space-between; }`
-    );
-  }
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Customer Bill / Invoice Preview (A4)</DialogTitle>
-        </DialogHeader>
-
-        <div className="rounded-lg border bg-white p-6 text-gray-900 shadow-xs">
-          <div ref={printRef}>
-            <div className="inv-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-5">
-              <div>
-                <div className="inv-seller text-xl font-bold text-gray-900">
-                  {sellerName || "IMS Store"}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="inv-title text-xl font-bold tracking-wider text-gray-900">
-                  {isFinalInvoice ? "INVOICE" : "ORDER BILL"}
-                </div>
-                <div className="inv-meta mt-1 text-xs text-gray-600 space-y-0.5">
-                  <div>
-                    Invoice #: <span className="font-mono font-semibold text-gray-900">{invoiceNumber}</span>
-                  </div>
-                  <div>
-                    Order Ref: <span className="font-mono">{order.reference}</span>
-                  </div>
-                  {order.customerReference && (
-                    <div>
-                      Customer Ref: <span className="font-mono">{order.customerReference}</span>
-                    </div>
-                  )}
-                  <div>Date: {invoiceDate}</div>
-                  <div>Terms: {order.paymentTerms ?? "DUE_ON_RECEIPT"}</div>
-                  {order.dueDate && <div>Due Date: {order.dueDate}</div>}
-                </div>
-              </div>
-            </div>
-
-            <div className="inv-grid mb-5 flex justify-between gap-6 text-sm">
-              <div>
-                <div className="inv-box-label text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">
-                  Bill To
-                </div>
-                <div className="font-semibold text-gray-900">{order.customerName}</div>
-                {primaryContact && (
-                  <div className="text-xs text-gray-600">
-                    Attn: {primaryContact.name}
-                    {primaryContact.phone ? ` · ${primaryContact.phone}` : ""}
-                  </div>
-                )}
-                {primaryAddress ? (
-                  <div className="text-xs text-gray-600">
-                    <div>{primaryAddress.line1}</div>
-                    {primaryAddress.line2 && <div>{primaryAddress.line2}</div>}
-                    <div>
-                      {[primaryAddress.city, primaryAddress.stateRegion, primaryAddress.postalCode]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </div>
-                    {primaryAddress.country && <div>{primaryAddress.country}</div>}
-                  </div>
-                ) : (
-                  customer?.phone && <div className="text-xs text-gray-600">{customer.phone}</div>
-                )}
-                {customer?.email && <div className="text-xs text-gray-600">{customer.email}</div>}
-                {customer?.taxId && (
-                  <div className="text-xs text-gray-600 font-mono">Tax ID: {customer.taxId}</div>
-                )}
-              </div>
-            </div>
-
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-gray-300 text-[11px] uppercase tracking-wider text-gray-500">
-                  <th className="py-2 px-1.5 text-left">#</th>
-                  <th className="py-2 px-1.5 text-left">Item</th>
-                  <th className="py-2 px-1.5 text-right">Qty</th>
-                  <th className="py-2 px-1.5 text-right">Unit Price ({order.currency})</th>
-                  {hasLineDiscounts && (
-                    <th className="py-2 px-1.5 text-right">Disc %</th>
-                  )}
-                  <th className="py-2 px-1.5 text-right">Total ({order.currency})</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {order.lines.map((line, idx) => {
-                  const unitPrice = Number(line.salePrice ?? 0);
-                  const lineTotal = Number(line.lineTotal ?? Number(line.quantity) * unitPrice);
-                  return (
-                    <tr key={line.id}>
-                      <td className="py-2 px-1.5 text-gray-500">{idx + 1}</td>
-                      <td className="py-2 px-1.5">
-                        <div className="font-medium text-gray-900">{line.partName}</div>
-                        {line.partIpn && (
-                          <div className="font-mono text-xs text-gray-500">{line.partIpn}</div>
-                        )}
-                      </td>
-                      <td className="num py-2 px-1.5 text-right font-mono">
-                        {Number(line.quantity).toLocaleString()} {line.partUnit ?? ""}
-                      </td>
-                      <td className="num py-2 px-1.5 text-right font-mono">
-                        {line.salePrice != null ? unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-                      </td>
-                      {hasLineDiscounts && (
-                        <td className="num py-2 px-1.5 text-right font-mono">
-                          {line.discountPercent > 0 ? `${Number(line.discountPercent)}%` : "—"}
-                        </td>
-                      )}
-                      <td className="num py-2 px-1.5 text-right font-mono font-semibold">
-                        {line.salePrice != null ? lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-
-            <div className="totals mt-5 flex justify-end">
-              <div className="min-w-[260px] space-y-1.5 text-xs">
-                <div className="flex justify-between text-gray-600">
-                  <span>Subtotal</span>
-                  <span className="font-mono">
-                    {order.currency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                {lineDiscountTotal > 0 && (
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Line Discounts Included</span>
-                    <span className="font-mono">
-                      -{order.currency} {lineDiscountTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                )}
-                {orderDiscountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-700">
-                    <span>
-                      Order Discount
-                      {order.discountType === "PERCENT" && order.discountValue > 0
-                        ? ` (${Number(order.discountValue)}%)`
-                        : ""}
-                    </span>
-                    <span className="font-mono">
-                      -{order.currency} {orderDiscountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                )}
-                <div className="totals-box flex items-baseline justify-between border-t-2 border-gray-900 pt-2.5 text-base font-bold">
-                  <span>Grand Total</span>
-                  <span className="font-mono">
-                    {order.currency}{" "}
-                    {grandTotal.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </div>
-                {Number(order.paidAmount ?? 0) > 0 && (
-                  <div className="flex justify-between text-gray-700 pt-1">
-                    <span>Amount Paid</span>
-                    <span className="font-mono">
-                      -{order.currency} {Number(order.paidAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                )}
-                {Number(order.appliedRmaOffsetAmount ?? 0) > 0 && (
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Return Offsets</span>
-                    <span className="font-mono">
-                      -{order.currency} {Number(order.appliedRmaOffsetAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-gray-300 pt-1.5 text-sm font-bold">
-                  <span>Balance Due</span>
-                  <span className="font-mono">
-                    {order.currency} {Number(order.balanceDue ?? grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                {order.paymentStatus === "PAID" && (
-                  <div className="mt-2 text-right">
-                    <span className="inline-block rounded border-2 border-emerald-700 px-2 py-0.5 text-xs font-bold tracking-widest text-emerald-700">
-                      PAID IN FULL
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {order.notes && (
-              <div className="mt-6 text-xs text-gray-600">
-                <span className="font-semibold text-gray-800">Notes: </span>
-                {order.notes}
-              </div>
-            )}
-
-            <div className="inv-footer mt-8 flex justify-between border-t border-gray-200 pt-3 text-xs text-gray-500">
-              <span>Thank you for your business!</span>
-              <span>Status: {order.status}</span>
-            </div>
+    <PrintDocumentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      dialogTitle="Customer Bill / Invoice Preview (A4)"
+      documentTitle={`${isFinalInvoice ? "Invoice" : "Order Bill"} - ${invoiceNumber}`}
+      printRef={printRef}
+      printLabel="Print A4 Invoice"
+      pdfUrl={`/api/v1/sales-orders/${order.id}/document.pdf`}
+      pdfFilename={`${invoiceNumber}.pdf`}
+      shareTitle={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber}`}
+      shareText={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber} for ${order.customerName} (${order.currency} ${formatMoney(grandTotal)})`}
+    >
+      <div className="doc-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-5">
+        <div>
+          <div className="doc-org text-xl font-bold text-gray-900">
+            {sellerName || "IMS Store"}
           </div>
         </div>
+        <div className="text-right">
+          <div className="doc-title text-xl font-bold tracking-wider text-gray-900">
+            {isFinalInvoice ? "INVOICE" : "ORDER BILL"}
+          </div>
+          <div className="doc-meta mt-1 text-xs text-gray-600 space-y-0.5">
+            <div>
+              Invoice #: <span className="font-mono font-semibold text-gray-900">{invoiceNumber}</span>
+            </div>
+            <div>
+              Order Ref: <span className="font-mono">{order.reference}</span>
+            </div>
+            {order.customerReference && (
+              <div>
+                Customer Ref: <span className="font-mono">{order.customerReference}</span>
+              </div>
+            )}
+            <div>Date: {invoiceDate}</div>
+            <div>Terms: {order.paymentTerms ?? "DUE_ON_RECEIPT"}</div>
+            {order.dueDate && <div>Due Date: {order.dueDate}</div>}
+          </div>
+        </div>
+      </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-          <Button type="button" onClick={handlePrint}>
-            <Printer className="h-4 w-4" />
-            <span>Print A4 Invoice</span>
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <div className="doc-grid mb-5 flex justify-between gap-6 text-sm">
+        <div>
+          <div className="doc-box-label text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">
+            Bill To
+          </div>
+          <div className="font-semibold text-gray-900">{order.customerName}</div>
+          {primaryContact && (
+            <div className="text-xs text-gray-600">
+              Attn: {primaryContact.name}
+              {primaryContact.phone ? ` · ${primaryContact.phone}` : ""}
+            </div>
+          )}
+          {primaryAddress ? (
+            <div className="text-xs text-gray-600">
+              <div>{primaryAddress.line1}</div>
+              {primaryAddress.line2 && <div>{primaryAddress.line2}</div>}
+              <div>
+                {[primaryAddress.city, primaryAddress.stateRegion, primaryAddress.postalCode]
+                  .filter(Boolean)
+                  .join(", ")}
+              </div>
+              {primaryAddress.country && <div>{primaryAddress.country}</div>}
+            </div>
+          ) : (
+            customer?.phone && <div className="text-xs text-gray-600">{customer.phone}</div>
+          )}
+          {customer?.email && <div className="text-xs text-gray-600">{customer.email}</div>}
+          {customer?.taxId && (
+            <div className="text-xs text-gray-600 font-mono">Tax ID: {customer.taxId}</div>
+          )}
+        </div>
+      </div>
+
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-gray-300 text-[11px] uppercase tracking-wider text-gray-500">
+            <th className="py-2 px-1.5 text-left">#</th>
+            <th className="py-2 px-1.5 text-left">Item</th>
+            <th className="py-2 px-1.5 text-right">Qty</th>
+            <th className="py-2 px-1.5 text-right">Unit Price ({order.currency})</th>
+            {hasLineDiscounts && (
+              <th className="py-2 px-1.5 text-right">Disc %</th>
+            )}
+            <th className="py-2 px-1.5 text-right">Total ({order.currency})</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-200">
+          {order.lines.map((line, idx) => {
+            const unitPrice = Number(line.salePrice ?? 0);
+            const lineTotal = Number(line.lineTotal ?? Number(line.quantity) * unitPrice);
+            return (
+              <tr key={line.id}>
+                <td className="py-2 px-1.5 text-gray-500">{idx + 1}</td>
+                <td className="py-2 px-1.5">
+                  <div className="font-medium text-gray-900">{line.partName}</div>
+                  {line.partIpn && (
+                    <div className="font-mono text-xs text-gray-500">{line.partIpn}</div>
+                  )}
+                </td>
+                <td className="num py-2 px-1.5 text-right font-mono">
+                  {Number(line.quantity).toLocaleString()} {line.partUnit ?? ""}
+                </td>
+                <td className="num py-2 px-1.5 text-right font-mono">
+                  {line.salePrice != null ? formatMoney(unitPrice) : "—"}
+                </td>
+                {hasLineDiscounts && (
+                  <td className="num py-2 px-1.5 text-right font-mono">
+                    {line.discountPercent > 0 ? `${Number(line.discountPercent)}%` : "—"}
+                  </td>
+                )}
+                <td className="num py-2 px-1.5 text-right font-mono font-semibold">
+                  {line.salePrice != null ? formatMoney(lineTotal) : "—"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <div className="doc-totals mt-5 ml-auto w-72 space-y-1.5 text-xs">
+        <div className="doc-totals-row flex justify-between text-gray-600">
+          <span>Subtotal</span>
+          <span className="font-mono">
+            {order.currency} {formatMoney(subtotal)}
+          </span>
+        </div>
+        {lineDiscountTotal > 0 && (
+          <div className="doc-totals-row flex justify-between text-emerald-700">
+            <span>Line Discounts Included</span>
+            <span className="font-mono">
+              -{order.currency} {formatMoney(lineDiscountTotal)}
+            </span>
+          </div>
+        )}
+        {orderDiscountAmount > 0 && (
+          <div className="doc-totals-row flex justify-between text-emerald-700">
+            <span>
+              Order Discount
+              {order.discountType === "PERCENT" && order.discountValue > 0
+                ? ` (${Number(order.discountValue)}%)`
+                : ""}
+            </span>
+            <span className="font-mono">
+              -{order.currency} {formatMoney(orderDiscountAmount)}
+            </span>
+          </div>
+        )}
+        <div className="doc-totals-grand flex items-baseline justify-between border-t-2 border-gray-900 pt-2.5 text-base font-bold">
+          <span>Grand Total</span>
+          <span className="font-mono">
+            {order.currency} {formatMoney(grandTotal)}
+          </span>
+        </div>
+        {Number(order.paidAmount ?? 0) > 0 && (
+          <div className="doc-totals-row flex justify-between text-gray-700 pt-1">
+            <span>Amount Paid</span>
+            <span className="font-mono">
+              -{order.currency} {formatMoney(order.paidAmount)}
+            </span>
+          </div>
+        )}
+        {Number(order.appliedRmaOffsetAmount ?? 0) > 0 && (
+          <div className="doc-totals-row flex justify-between text-emerald-700">
+            <span>Return Offsets</span>
+            <span className="font-mono">
+              -{order.currency} {formatMoney(order.appliedRmaOffsetAmount)}
+            </span>
+          </div>
+        )}
+        <div className="flex justify-between border-t border-gray-300 pt-1.5 text-sm font-bold">
+          <span>Balance Due</span>
+          <span className="font-mono">
+            {order.currency} {formatMoney(order.balanceDue ?? grandTotal)}
+          </span>
+        </div>
+        {order.paymentStatus === "PAID" && (
+          <div className="mt-2 text-right">
+            <span className="inline-block rounded border-2 border-emerald-700 px-2 py-0.5 text-xs font-bold tracking-widest text-emerald-700">
+              PAID IN FULL
+            </span>
+          </div>
+        )}
+      </div>
+
+      {order.notes && (
+        <div className="mt-6 text-xs text-gray-600">
+          <span className="font-semibold text-gray-800">Notes: </span>
+          {order.notes}
+        </div>
+      )}
+
+      <div className="doc-footer mt-8 flex justify-between border-t border-gray-200 pt-3 text-xs text-gray-500">
+        <span>Thank you for your business!</span>
+        <span>Status: {order.status}</span>
+      </div>
+    </PrintDocumentDialog>
   );
 }

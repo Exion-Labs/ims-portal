@@ -253,7 +253,7 @@ export function PageSkeleton({
         : "Loading workspace…";
 
   return (
-    <div className="flex min-h-[280px] items-center justify-center rounded-[12px] border border-border bg-card px-4 py-12">
+    <div className="flex min-h-[calc(100dvh-11rem)] flex-1 items-center justify-center rounded-[12px] border border-border bg-card px-4 py-12 lg:min-h-0">
       <BoxesLoader size="lg" variant="outline" label="Loading" description={description} />
     </div>
   );

@@ -20,6 +20,7 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   Input,
   Select,
   SelectContent,
@@ -126,7 +127,7 @@ export default function SupplierReturnsPage() {
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs">
             <div className="font-semibold">
-              {Number(row.original.totalReturnValue ?? 0).toLocaleString()} {row.original.currency}
+              {formatMoney(row.original.totalReturnValue ?? 0)} {row.original.currency}
             </div>
             <div className="mt-0.5">
               <OrderStatusBadge status={row.original.settlementStatus} showDot={false} />
@@ -270,7 +271,7 @@ export default function SupplierReturnsPage() {
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>{rtv.resolutionType}</span>
                   <span className="font-mono font-semibold text-foreground">
-                    {Number(rtv.totalReturnValue ?? 0).toLocaleString()} {rtv.currency}
+                    {formatMoney(rtv.totalReturnValue ?? 0)} {rtv.currency}
                   </span>
                 </div>
               </Link>

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithQueryClient } from "@/test-utils/render";
 import { SalesInvoiceDialog } from "../sales-invoice-dialog";
+import { PurchaseOrderDocumentDialog } from "../purchase-order-document-dialog";
 import { ReturnCreditNoteDialog } from "../return-credit-note-dialog";
 import { AppShell } from "../app-shell";
 
@@ -141,6 +142,76 @@ describe("client dialogs and AppShell", () => {
     expect(screen.getAllByText(/RMA-001/i).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Print/i }));
     expect(mockPrint).toHaveBeenCalled();
+  });
+
+  it("renders PurchaseOrderDocumentDialog with 2-decimal money, Print, and native Share", async () => {
+    const shareMock = vi.fn().mockResolvedValue(undefined);
+    const canShareMock = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "share", { value: shareMock, configurable: true });
+    Object.defineProperty(navigator, "canShare", { value: canShareMock, configurable: true });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(["%PDF-1.4"], { type: "application/pdf" })),
+    }) as unknown as typeof fetch;
+
+    try {
+      render(
+        <PurchaseOrderDocumentDialog
+          open
+          onOpenChange={vi.fn()}
+          buyerName="Acme Corp"
+          order={{
+            id: "po-1",
+            reference: "PO-2026-001",
+            supplierId: "sup-1",
+            supplierName: "Global Parts Ltd",
+            status: "PLACED",
+            paymentStatus: "UNPAID",
+            currency: "LKR",
+            subtotal: 1250,
+            lineDiscountTotal: 0,
+            orderDiscountAmount: 0,
+            extraLinesTotal: 0,
+            totalAmount: 1250,
+            paidAmount: 0,
+            appliedRtvOffsetAmount: 0,
+            balanceDue: 1250,
+            createdAt: "2026-05-01T10:00:00Z",
+            lines: [
+              {
+                id: "pol-1",
+                supplierSku: "SUP-RES-1",
+                partId: "p-1",
+                partIpn: "RES-001",
+                partName: "10k Resistor",
+                partUnit: "pcs",
+                quantity: 10,
+                packQuantity: 1,
+                unitPrice: 125,
+                discountPercent: 0,
+                lineTotal: 1250,
+              },
+            ],
+          } as never}
+        />
+      );
+
+      expect(screen.getAllByText(/PO-2026-001/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/1,250\.00/).length).toBeGreaterThan(0);
+
+      fireEvent.click(screen.getByRole("button", { name: /Share/i }));
+      await waitFor(() => expect(shareMock).toHaveBeenCalled());
+      const shareArg = shareMock.mock.calls[0][0];
+      expect(shareArg.files).toHaveLength(1);
+      expect(shareArg.files[0].name).toBe("PO-2026-001.pdf");
+
+      fireEvent.click(screen.getByRole("button", { name: /Print/i }));
+      expect(mockPrint).toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("renders AppShell Pattern B domain accordions, peer items, and persists open folders", () => {

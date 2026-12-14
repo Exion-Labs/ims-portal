@@ -22,6 +22,7 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   getApiFieldErrors,
   Input,
   optionalTrimmed,
@@ -421,7 +422,7 @@ function PurchaseOrdersPageContent() {
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>{po.lines.length} line(s){po.targetDate ? ` · Due ${po.targetDate}` : ""}</span>
                   <span className="font-mono font-semibold text-foreground">
-                    {Number(po.totalAmount).toLocaleString()} {po.currency}
+                    {formatMoney(po.totalAmount)} {po.currency}
                   </span>
                 </div>
               </Link>

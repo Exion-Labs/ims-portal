@@ -29,6 +29,8 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
+  formatMoneyInput,
   Input,
   Label,
   PageSkeleton,
@@ -306,15 +308,15 @@ export default function SalesOrderDetailPage() {
         <StatGrid
           columns={4}
           items={[
-            { label: "Order Total", value: `${orderTotal.toLocaleString()} ${so.currency}`, mono: true, hint: `${so.lines.length} line(s)` },
+            { label: "Order Total", value: `${formatMoney(orderTotal)} ${so.currency}`, mono: true, hint: `${so.lines.length} line(s)` },
             {
               label: "Paid / Offset",
-              value: `${(Number(so.paidAmount ?? 0) + Number(so.appliedRmaOffsetAmount ?? 0)).toLocaleString()} ${so.currency}`,
+              value: `${formatMoney(Number(so.paidAmount ?? 0) + Number(so.appliedRmaOffsetAmount ?? 0))} ${so.currency}`,
               mono: true,
             },
             {
               label: "Balance Due",
-              value: `${Number(so.balanceDue ?? 0).toLocaleString()} ${so.currency}`,
+              value: `${formatMoney(so.balanceDue ?? 0)} ${so.currency}`,
               mono: true,
             },
             {
@@ -377,15 +379,15 @@ export default function SalesOrderDetailPage() {
                       line.discountPercent > 0 ? (
                         <>
                           <div className="text-[11px] text-muted-foreground line-through">
-                            {Number(line.salePrice).toLocaleString()} {line.salePriceCurrency ?? so.currency}
+                            {formatMoney(line.salePrice)} {line.salePriceCurrency ?? so.currency}
                           </div>
                           <div>
-                            {Number(line.netSalePrice ?? line.salePrice).toLocaleString()} {so.currency}
+                            {formatMoney(line.netSalePrice ?? line.salePrice)} {so.currency}
                           </div>
                         </>
                       ) : (
                         <span>
-                          {Number(line.salePrice).toLocaleString()} {line.salePriceCurrency ?? so.currency}
+                          {formatMoney(line.salePrice)} {line.salePriceCurrency ?? so.currency}
                         </span>
                       )
                     ) : (
@@ -411,7 +413,7 @@ export default function SalesOrderDetailPage() {
                 cell: (line) => (
                   <span className="font-mono font-semibold">
                     {line.salePrice != null
-                      ? `${Number(line.lineTotal).toLocaleString()} ${so.currency}`
+                      ? `${formatMoney(line.lineTotal)} ${so.currency}`
                       : "—"}
                   </span>
                 ),
@@ -449,7 +451,7 @@ export default function SalesOrderDetailPage() {
                             onClick={() => {
                               setEditLine(line);
                               setEditLineQty(String(line.quantity));
-                              setEditLinePrice(line.salePrice != null ? String(line.salePrice) : "");
+                              setEditLinePrice(formatMoneyInput(line.salePrice));
                               setEditLineDiscountPct(String(line.discountPercent ?? 0));
                             }}
                             title="Edit line"
@@ -480,7 +482,7 @@ export default function SalesOrderDetailPage() {
                   </Link>
                   <span className="shrink-0 font-mono text-xs font-semibold">
                     {line.salePrice != null
-                      ? `${Number(line.lineTotal).toLocaleString()} ${so.currency}`
+                      ? `${formatMoney(line.lineTotal)} ${so.currency}`
                       : "—"}
                   </span>
                 </div>
@@ -523,7 +525,7 @@ export default function SalesOrderDetailPage() {
                           onClick={() => {
                             setEditLine(line);
                             setEditLineQty(String(line.quantity));
-                            setEditLinePrice(line.salePrice != null ? String(line.salePrice) : "");
+                            setEditLinePrice(formatMoneyInput(line.salePrice));
                           }}
                           aria-label="Edit line"
                         >
@@ -550,12 +552,12 @@ export default function SalesOrderDetailPage() {
             <div className="w-full max-w-xs space-y-1.5">
               <div className="flex justify-between text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="font-mono">{Number(so.subtotal ?? 0).toLocaleString()} {so.currency}</span>
+                <span className="font-mono">{formatMoney(so.subtotal ?? 0)} {so.currency}</span>
               </div>
               {so.lineDiscountTotal > 0 && (
                 <div className="flex justify-between text-[var(--status-success-fg)]">
                   <span>Line Discounts Included</span>
-                  <span className="font-mono">-{Number(so.lineDiscountTotal).toLocaleString()} {so.currency}</span>
+                  <span className="font-mono">-{formatMoney(so.lineDiscountTotal)} {so.currency}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
@@ -566,7 +568,7 @@ export default function SalesOrderDetailPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[var(--status-success-fg)]">
                     {so.orderDiscountAmount > 0
-                      ? `-${Number(so.orderDiscountAmount).toLocaleString()} ${so.currency}`
+                      ? `-${formatMoney(so.orderDiscountAmount)} ${so.currency}`
                       : "—"}
                   </span>
                   {canEditOrderDiscount && (
@@ -588,7 +590,7 @@ export default function SalesOrderDetailPage() {
               </div>
               <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
                 <span>Grand Total</span>
-                <span className="font-mono">{orderTotal.toLocaleString()} {so.currency}</span>
+                <span className="font-mono">{formatMoney(orderTotal)} {so.currency}</span>
               </div>
             </div>
           </div>

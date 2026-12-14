@@ -94,7 +94,7 @@ export default function CompanyDetailPage() {
   const [savingCompany, setSavingCompany] = useState(false);
 
   const [contactForm, setContactForm] = useState({ name: "", roleTitle: "", email: "", phone: "" });
-  const [addrForm, setAddrForm] = useState({ label: "HQ", line1: "", city: "", country: "US" });
+  const [addrForm, setAddrForm] = useState({ label: "HQ", line1: "", city: "", country: "SL" });
 
   const [editingContact, setEditingContact] = useState<ContactView | null>(null);
   const [editContactForm, setEditContactForm] = useState({
@@ -113,7 +113,7 @@ export default function CompanyDetailPage() {
     city: "",
     stateRegion: "",
     postalCode: "",
-    country: "US",
+    country: "SL",
     primaryShipping: false,
     primaryBilling: false,
   });
@@ -294,7 +294,7 @@ export default function CompanyDetailPage() {
         body: JSON.stringify({ ...parsed.data, primaryShipping: addresses.length === 0 }),
       });
       toast.success("Address added", { description: parsed.data.label });
-      setAddrForm({ label: "Warehouse", line1: "", city: "", country: "US" });
+      setAddrForm({ label: "Warehouse", line1: "", city: "", country: "SL" });
       await loadAll();
     } catch (err) {
       toastApiError(err, "Failed to add address");
@@ -337,7 +337,7 @@ export default function CompanyDetailPage() {
       city: ad.city ?? "",
       stateRegion: ad.stateRegion ?? "",
       postalCode: ad.postalCode ?? "",
-      country: ad.country,
+      country: ad.country || "SL",
       primaryShipping: ad.primaryShipping,
       primaryBilling: ad.primaryBilling,
     });

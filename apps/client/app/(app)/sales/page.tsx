@@ -21,6 +21,7 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   Input,
   LoadingScreen,
   Select,
@@ -401,7 +402,7 @@ function SalesOrdersPageContent() {
                 )}
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span className="font-mono font-semibold text-foreground">
-                    {Number(so.totalAmount ?? 0).toLocaleString()} {so.currency}
+                    {formatMoney(so.totalAmount ?? 0)} {so.currency}
                   </span>
                   <span>{so.targetDate ? `Ship by ${so.targetDate}` : "No target date"}</span>
                 </div>

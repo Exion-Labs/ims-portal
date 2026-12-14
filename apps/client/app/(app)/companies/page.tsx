@@ -29,10 +29,10 @@ import {
   FormField,
   FormModal,
   getApiFieldErrors,
-  httpUrlSchema,
   ImportWizard,
   Input,
   isoCurrencySchema,
+  optionalPhoneSchema,
   optionalStrictEmailSchema,
   optionalTrimmed,
   positiveQtySchema,
@@ -95,9 +95,9 @@ export default function CompaniesPage() {
     phone: "",
     taxId: "",
     defaultCurrency: "LKR",
-    supplier: true,
+    supplier: false,
     manufacturer: false,
-    customer: false,
+    customer: true,
     defaultPaymentTerms: "",
     creditLimit: "",
     creditHold: false,
@@ -160,7 +160,7 @@ export default function CompaniesPage() {
         name: trimmedRequired("Company Name", 200),
         defaultCurrency: isoCurrencySchema,
         email: optionalStrictEmailSchema,
-        website: httpUrlSchema({ max: 300 }),
+        phone: optionalPhoneSchema,
         supplier: z.boolean(),
         manufacturer: z.boolean(),
         customer: z.boolean(),
@@ -186,9 +186,9 @@ export default function CompaniesPage() {
           name: parsed.data.name,
           code: null,
           description: null,
-          website: parsed.data.website,
+          website: null,
           email: parsed.data.email,
-          phone: null,
+          phone: parsed.data.phone,
           taxId: null,
           defaultCurrency: parsed.data.defaultCurrency,
           supplier: parsed.data.supplier,
@@ -211,9 +211,9 @@ export default function CompaniesPage() {
         phone: "",
         taxId: "",
         defaultCurrency: "LKR",
-        supplier: true,
+        supplier: false,
         manufacturer: false,
-        customer: false,
+        customer: true,
         defaultPaymentTerms: "",
         creditLimit: "",
         creditHold: false,
@@ -314,11 +314,15 @@ export default function CompaniesPage() {
       },
       {
         accessorKey: "email",
-        header: "Contact / Website",
+        header: "Contact",
         cell: ({ row }) => (
           <TruncatedText
-            text={row.original.email?.trim() || row.original.website?.trim()}
-            label="Contact / Website"
+            text={
+              row.original.email?.trim() ||
+              row.original.phone?.trim() ||
+              row.original.website?.trim()
+            }
+            label="Contact"
             maxWidthClass="max-w-xs"
             className="text-[12px] text-[var(--text-secondary)]"
           />
@@ -496,9 +500,9 @@ export default function CompaniesPage() {
                   <StatusBadge label="Internal" tone="neutral" showDot={false} />
                 )}
               </div>
-              {(c.email || c.website) && (
+              {(c.email || c.phone || c.website) && (
                 <div className="truncate text-[12px] text-[var(--text-secondary)]">
-                  {c.email ?? c.website}
+                  {c.email || c.phone || c.website}
                 </div>
               )}
             </Link>
@@ -557,16 +561,16 @@ export default function CompaniesPage() {
               }}
             />
           </FormField>
-          <FormField label="Website" error={formFieldErrors.website}>
+          <FormField label="Phone" error={formFieldErrors.phone}>
             <Input
-              type="url"
-              maxLength={300}
-              value={companyForm.website}
+              type="tel"
+              maxLength={80}
+              value={companyForm.phone}
               onChange={(e) => {
-                setCompanyForm({ ...companyForm, website: e.target.value });
-                setFormFieldErrors((p) => ({ ...p, website: "" }));
+                setCompanyForm({ ...companyForm, phone: e.target.value });
+                setFormFieldErrors((p) => ({ ...p, phone: "" }));
               }}
-              placeholder="https://example.com"
+              placeholder="+94 77 123 4567"
             />
           </FormField>
         </div>
@@ -605,9 +609,9 @@ export default function CompaniesPage() {
 
         <div className="grid grid-cols-3 gap-2 pt-1">
           {[
+            { key: "customer", label: "Customer" },
             { key: "supplier", label: "Supplier" },
             { key: "manufacturer", label: "Manufacturer" },
-            { key: "customer", label: "Customer" },
           ].map((r) => (
             <label
               key={r.key}

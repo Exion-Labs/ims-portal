@@ -23,7 +23,6 @@ import {
   Input,
   NotInPlan,
   optionalTrimmed,
-  PageSkeleton,
   positiveQtySchema,
   Select,
   SelectContent,
@@ -346,11 +345,10 @@ export default function StockTransfersPage() {
 
       {error ? (
         <ErrorState message={error} onRetry={loadData} />
-      ) : loading ? (
-        <PageSkeleton variant="table" />
       ) : (
         <DataTable
           fillHeight
+          isLoading={loading || entitlementsLoading}
           columns={transferColumns}
           data={transfersPage?.content ?? []}
           emptyTitle="No transfer orders"

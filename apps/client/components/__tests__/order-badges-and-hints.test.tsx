@@ -44,10 +44,10 @@ describe("client order badges, amount cell, and edit-mode hint", () => {
         totalAmountInBase={1080}
       />
     );
-    expect(screen.getByText(/1,000 EUR/)).toBeInTheDocument();
-    expect(screen.getByText(/Due: 250 EUR/)).toBeInTheDocument();
-    expect(screen.getByText(/Disc: -50 EUR/)).toBeInTheDocument();
-    expect(screen.getByText(/1,080 USD/)).toBeInTheDocument();
+    expect(screen.getByText(/1,000\.00 EUR/)).toBeInTheDocument();
+    expect(screen.getByText(/Due: 250\.00 EUR/)).toBeInTheDocument();
+    expect(screen.getByText(/Disc: -50\.00 EUR/)).toBeInTheDocument();
+    expect(screen.getByText(/1,080\.00 USD/)).toBeInTheDocument();
   });
 
   it("EditModeHint enables edit mode when clicked", () => {
