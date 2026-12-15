@@ -64,6 +64,21 @@ export default function SupplierReturnsPage() {
 
   const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
 
+  useEffect(() => {
+    if (me?.baseCurrency) {
+      setRtvForm((prev) => ({ ...prev, currency: me.baseCurrency }));
+    }
+  }, [me?.baseCurrency]);
+
+  function openCreateRtvModal() {
+    setRtvError(null);
+    setRtvForm((prev) => ({
+      ...prev,
+      currency: me?.baseCurrency ?? "LKR",
+    }));
+    setShowCreateRtv(true);
+  }
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -214,10 +229,7 @@ export default function SupplierReturnsPage() {
             hasPermission("ORDER:CREATE")
               ? {
                   label: "New Supplier Return (RTV)",
-                  onClick: () => {
-                    setRtvError(null);
-                    setShowCreateRtv(true);
-                  },
+                  onClick: openCreateRtvModal,
                 }
               : undefined
           }
@@ -235,7 +247,7 @@ export default function SupplierReturnsPage() {
             emptyDescription="Create an RTV to return defective or excess stock back to a supplier."
             emptyAction={
               hasPermission("ORDER:CREATE") ? (
-                <Button type="button" onClick={() => setShowCreateRtv(true)}>
+                <Button type="button" onClick={openCreateRtvModal}>
                   <Plus className="h-4 w-4" />
                   <span>New Supplier Return (RTV)</span>
                 </Button>
@@ -302,7 +314,7 @@ export default function SupplierReturnsPage() {
                   body: JSON.stringify({
                     supplierId: rtvForm.supplierId,
                     resolutionType: rtvForm.resolutionType,
-                    currency: rtvForm.currency || "LKR",
+                    currency: me?.baseCurrency || rtvForm.currency || "LKR",
                     description: rtvForm.description.trim() || null,
                     targetDate: rtvForm.targetDate || null,
                   }),

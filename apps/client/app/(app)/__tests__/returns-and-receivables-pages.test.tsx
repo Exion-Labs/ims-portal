@@ -10,6 +10,17 @@ import ReceivablesPage from "../sales/receivables/page";
 import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 
 const mockPush = vi.fn();
+const mockMeRef: {
+  current: {
+    baseCurrency: string;
+    timezone: string;
+    tenantName: string;
+    usage: Record<string, number>;
+    limits: Record<string, number>;
+  } | null;
+} = {
+  current: { baseCurrency: "USD", timezone: "UTC", tenantName: "Test Tenant", usage: {}, limits: {} },
+};
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: vi.fn(), refresh: vi.fn() }),
@@ -18,7 +29,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/entitlements", () => ({
   useEntitlements: () => ({
-    me: { baseCurrency: "USD", timezone: "UTC", tenantName: "Test Tenant", usage: {}, limits: {} },
+    me: mockMeRef.current,
     hasFeature: () => true,
     hasPermission: () => true,
     refetch: vi.fn(),
@@ -64,6 +75,13 @@ const mockApiFetch = vi.mocked(apiFetch);
 describe("returns and receivables pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMeRef.current = {
+      baseCurrency: "USD",
+      timezone: "UTC",
+      tenantName: "Test Tenant",
+      usage: {},
+      limits: {},
+    };
   });
 
   it("renders SalesReturnsPage with RMA list, filters by search, and creates a new RMA", async () => {
@@ -234,10 +252,69 @@ describe("returns and receivables pages", () => {
         "/api/v1/purchase-return-orders",
         expect.objectContaining({
           method: "POST",
-          body: expect.stringContaining('"supplierId":"sup-1"'),
+          body: expect.stringContaining('"currency":"USD"'),
         })
       );
       expect(mockPush).toHaveBeenCalledWith("/purchasing/returns/rtv-new");
+    });
+  });
+
+  it("PurchasingReturnsPage resolves tenant currency after async entitlements load from empty-state create action", async () => {
+    mockMeRef.current = null;
+    mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/v1/purchase-return-orders") && init?.method === "POST") {
+        return Promise.resolve({
+          id: "rtv-empty-new",
+          reference: "RTV-003",
+          supplierId: "sup-2",
+          supplierName: "Async USD Supplier",
+          resolutionType: "REPLACEMENT",
+          status: "PENDING",
+          currency: "USD",
+          totalReturnValue: 0,
+          settlementStatus: "UNSETTLED",
+          targetDate: null,
+        });
+      }
+      return Promise.resolve({
+        content: [],
+        totalElements: 0,
+        totalPages: 0,
+        number: 0,
+        size: 25,
+      });
+    });
+
+    const view = renderWithQueryClient(<PurchasingReturnsPage />);
+    await waitFor(() => {
+      expect(screen.getByText("No supplier returns (RTV) yet")).toBeInTheDocument();
+    });
+
+    mockMeRef.current = {
+      baseCurrency: "USD",
+      timezone: "UTC",
+      tenantName: "Test Tenant",
+      usage: {},
+      limits: {},
+    };
+    view.rerender(<PurchasingReturnsPage />);
+
+    const createButtons = screen.getAllByRole("button", { name: /New Supplier Return \(RTV\)/i });
+    fireEvent.click(createButtons[createButtons.length - 1]);
+
+    fireEvent.change(screen.getByLabelText("Select Supplier"), {
+      target: { value: "sup-2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create RTV" }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        "/api/v1/purchase-return-orders",
+        expect.objectContaining({
+          method: "POST",
+          body: expect.stringContaining('"currency":"USD"'),
+        })
+      );
     });
   });
 

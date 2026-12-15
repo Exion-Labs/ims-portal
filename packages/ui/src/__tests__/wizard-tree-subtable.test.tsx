@@ -116,5 +116,23 @@ describe("@ims/ui ImportWizard, TreeExplorerPane, and ResponsiveSubTable", () =>
     expect(container.firstElementChild).toHaveClass("min-w-0", "max-w-full");
     const tableContainer = container.querySelector('[data-slot="table-container"]');
     expect(tableContainer).toHaveClass("overflow-x-auto", "md:overflow-y-auto");
+
+    const onPageChange = vi.fn();
+    rerender(
+      <ResponsiveSubTable<{ id: string; name: string }>
+        data={[]}
+        getRowKey={(r) => r.id}
+        columns={[{ key: "name", header: "Name", cell: (r) => r.name }]}
+        renderMobileCard={(r) => <div>{r.name}</div>}
+        emptyTitle="No lines"
+        pageIndex={1}
+        pageSize={20}
+        totalCount={20}
+        onPageChange={onPageChange}
+      />
+    );
+    expect(screen.getByText("No records on page 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Previous page/i }));
+    expect(onPageChange).toHaveBeenCalledWith(0);
   });
 });

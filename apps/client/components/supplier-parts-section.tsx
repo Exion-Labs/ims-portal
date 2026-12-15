@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -91,6 +91,10 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
 
   const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
   const fetchPurchaseableParts = useMemo(() => fetchPartOptions({ purchaseable: true }), []);
+  const fieldIdPrefix = useId();
+  const editSkuInputId = `${fieldIdPrefix}-edit-sku`;
+  const editPackQtyInputId = `${fieldIdPrefix}-edit-pack-qty`;
+  const editMoqInputId = `${fieldIdPrefix}-edit-moq`;
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({
@@ -236,6 +240,9 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
     }
   }
 
+  const effectivePbCurrency =
+    pbForm.currency.trim() || priceBreakTarget?.currency || defaultCurrency || "LKR";
+
   async function handleAddPriceBreak(e: React.FormEvent) {
     e.preventDefault();
     if (!priceBreakTarget || pbForm.unitPrice.trim() === "") return;
@@ -247,7 +254,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         body: JSON.stringify({
           minQuantity: Number(pbForm.minQuantity || 1),
           unitPrice: Number(pbForm.unitPrice),
-          currency: pbForm.currency.trim() || priceBreakTarget.currency || "LKR",
+          currency: effectivePbCurrency,
         }),
       });
       setPriceBreakTarget(null);
@@ -341,8 +348,17 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         method: "DELETE",
       });
       toast.success("Supplier SKU removed", { description: deleteTarget.sku });
+      const shouldStepBackPage =
+        supplierParts.length === 1 &&
+        pageIndex !== undefined &&
+        pageIndex > 0 &&
+        onPageChange !== undefined;
       setDeleteTarget(null);
-      await onChanged();
+      if (shouldStepBackPage) {
+        onPageChange(pageIndex - 1);
+      } else {
+        await onChanged();
+      }
     } catch (err) {
       toastApiError(err, "Failed to remove supplier SKU");
     } finally {
@@ -759,7 +775,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               className="font-mono"
             />
           </FormField>
-          <FormField label={`Price / pack (${defaultCurrency || "LKR"})`} required>
+          <FormField label={`Price / pack (${effectivePbCurrency})`} required>
             <Input
               type="number"
               step="0.01"
@@ -785,8 +801,14 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         onSubmit={handleUpdateSupplierPart}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Vendor SKU" required error={editFieldErrors.sku}>
+          <FormField
+            label="Vendor SKU"
+            htmlFor={editSkuInputId}
+            required
+            error={editFieldErrors.sku}
+          >
             <Input
+              id={editSkuInputId}
               type="text"
               maxLength={120}
               required
@@ -797,9 +819,11 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           </FormField>
           <FormField
             label={`Pack Size (${props.mode === "by-part" ? props.partUnit : editingSp?.partUnit ?? "units"}/pack)`}
+            htmlFor={editPackQtyInputId}
             error={editFieldErrors.packQuantity}
           >
             <Input
+              id={editPackQtyInputId}
               type="number"
               step="any"
               min="0.0001"
@@ -809,8 +833,9 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             />
           </FormField>
         </div>
-        <FormField label="MOQ (packs)" error={editFieldErrors.moq}>
+        <FormField label="MOQ (packs)" htmlFor={editMoqInputId} error={editFieldErrors.moq}>
           <Input
+            id={editMoqInputId}
             type="number"
             step="any"
             min="1"
