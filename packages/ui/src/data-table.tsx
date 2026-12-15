@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ColumnDef,
   flexRender,
@@ -70,8 +70,9 @@ export interface DataTableProps<TData> {
   filterChips?: React.ReactNode;
   headerStats?: DataTableStatItem[];
   onExportCsv?: () => void;
-  enableRowSelection?: boolean;
+  enableRowSelection?: boolean | ((row: TData) => boolean);
   onSelectedRowsChange?: (rows: TData[]) => void;
+  selectionResetKey?: unknown;
   getRowId?: (row: TData, index: number) => string;
   rightActions?: React.ReactNode;
   pageIndex?: number;
@@ -87,7 +88,7 @@ export interface DataTableProps<TData> {
   className?: string;
   renderMobileCard?: (
     row: TData,
-    meta: { isSelected: boolean; toggleSelected: () => void }
+    meta: { isSelected: boolean; toggleSelected: () => void; canSelect: boolean }
   ) => React.ReactNode;
 }
 
@@ -107,6 +108,7 @@ export function DataTable<TData>({
   onExportCsv,
   enableRowSelection = false,
   onSelectedRowsChange,
+  selectionResetKey,
   getRowId,
   rightActions,
   pageIndex,
@@ -142,8 +144,10 @@ export function DataTable<TData>({
     };
   }, [getRowId]);
 
+  const hasRowSelection = enableRowSelection !== false;
+
   const tableColumns = useMemo<ColumnDef<TData, any>[]>(() => {
-    if (!enableRowSelection) return columns;
+    if (!hasRowSelection) return columns;
     const selectColumn: ColumnDef<TData, any> = {
       id: "select",
       enableSorting: false,
@@ -164,13 +168,49 @@ export function DataTable<TData>({
       cell: ({ row }) => (
         <Checkbox
           checked={row.getIsSelected()}
+          disabled={!row.getCanSelect()}
           onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
           aria-label="Select row"
         />
       ),
     };
     return [selectColumn, ...columns];
-  }, [columns, enableRowSelection]);
+  }, [columns, hasRowSelection]);
+
+  const onSelectedRowsChangeRef = useRef(onSelectedRowsChange);
+  onSelectedRowsChangeRef.current = onSelectedRowsChange;
+
+  const prevResetKeyRef = useRef(selectionResetKey);
+  useEffect(() => {
+    if (prevResetKeyRef.current === selectionResetKey) return;
+    prevResetKeyRef.current = selectionResetKey;
+    setRowSelection({});
+    onSelectedRowsChangeRef.current?.([]);
+  }, [selectionResetKey]);
+
+  useEffect(() => {
+    if (!hasRowSelection) return;
+    const currentKeys = Object.keys(rowSelection);
+    if (currentKeys.length === 0) return;
+
+    const visibleIds = new Set(data.map((item, idx) => resolvedGetRowId(item, idx)));
+    const next: RowSelectionState = {};
+    let dropped = false;
+    for (const key of currentKeys) {
+      if (rowSelection[key] && visibleIds.has(key)) {
+        next[key] = true;
+      } else if (rowSelection[key]) {
+        dropped = true;
+      }
+    }
+    if (dropped) {
+      setRowSelection(next);
+    }
+    if (onSelectedRowsChangeRef.current) {
+      const selected = data.filter((item, idx) => Boolean(next[resolvedGetRowId(item, idx)]));
+      onSelectedRowsChangeRef.current(selected);
+    }
+  }, [data, hasRowSelection, resolvedGetRowId]);
 
   const table = useReactTable({
     data,
@@ -182,7 +222,10 @@ export function DataTable<TData>({
       columnVisibility,
     },
     manualSorting: isManualSorting,
-    enableRowSelection,
+    enableRowSelection:
+      typeof enableRowSelection === "function"
+        ? (row) => enableRowSelection(row.original)
+        : enableRowSelection,
     onSortingChange: (updater) => {
       const next = typeof updater === "function" ? updater(sorting) : updater;
       if (onSortingChange) {
@@ -404,6 +447,7 @@ export function DataTable<TData>({
                 {renderMobileCard(row.original, {
                   isSelected: row.getIsSelected(),
                   toggleSelected: () => row.toggleSelected(),
+                  canSelect: row.getCanSelect(),
                 })}
               </div>
             ))

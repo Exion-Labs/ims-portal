@@ -14,10 +14,12 @@ import {
   Button,
   Card,
   Combobox,
+  ComboboxOption,
   DetailPageHeader,
   ErrorState,
   FormField,
   FormModal,
+  formatMoneyInput,
   Input,
   PageSkeleton,
   ResponsiveSubTable,
@@ -33,6 +35,7 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { RtvDebitNoteDialog } from "@/components/rtv-debit-note-dialog";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { fetchStockItemOptions, resolveStockItemOption } from "@/lib/async-pickers";
 import {
   ArrowLeft,
@@ -62,6 +65,7 @@ export default function PurchaseReturnDetailPage() {
   // Add Line
   const [showAddLine, setShowAddLine] = useState(false);
   const [lineStockId, setLineStockId] = useState("");
+  const [lineStockPartId, setLineStockPartId] = useState("");
   const [lineQty, setLineQty] = useState("1");
   const [lineDebitPrice, setLineDebitPrice] = useState("");
   const [lineExpectedRepl, setLineExpectedRepl] = useState("");
@@ -577,15 +581,32 @@ export default function PurchaseReturnDetailPage() {
           }}
         >
           <FormField label="Warehouse Stock Item" required>
-            <AsyncCombobox
-              title="Select Stock Item"
-              value={lineStockId}
-              fetchOptions={fetchWarehouseStock}
-              resolveSelected={resolveStockItemOption}
-              onValueChange={setLineStockId}
-              placeholder="Select warehouse lot…"
-              searchPlaceholder="Search part, serial, or batch…"
-            />
+            <div className="flex items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <AsyncCombobox
+                  title="Select Stock Item"
+                  value={lineStockId}
+                  fetchOptions={fetchWarehouseStock}
+                  resolveSelected={resolveStockItemOption}
+                  onValueChange={(val, opt) => {
+                    setLineStockId(val);
+                    const meta = (opt as ComboboxOption<{ partId?: string }> | undefined)?.meta;
+                    setLineStockPartId(meta?.partId ?? "");
+                  }}
+                  placeholder="Select warehouse lot…"
+                  searchPlaceholder="Search part, serial, or batch…"
+                />
+              </div>
+              {lineStockId && lineStockPartId && (
+                <StockSummaryPopover
+                  partId={lineStockPartId}
+                  stockItemId={lineStockId}
+                  supplierId={rtv.supplierId}
+                  context="rtv"
+                  onApplyPrice={(p) => setLineDebitPrice(formatMoneyInput(p))}
+                />
+              )}
+            </div>
           </FormField>
           <div className="grid grid-cols-3 gap-2">
             <FormField label="Qty" required>

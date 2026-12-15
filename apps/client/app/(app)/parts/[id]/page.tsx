@@ -61,6 +61,7 @@ import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import {
   AlertTriangle,
@@ -1652,16 +1653,21 @@ export default function PartDetailPage() {
                   </Alert>
                 )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="sm:col-span-2">
-                    <AsyncCombobox
-                      title="Select Item to Add"
-                      value={bomSubPartId}
-                      fetchOptions={fetchBomParts}
-                      resolveSelected={resolvePartOption}
-                      onValueChange={setBomSubPartId}
-                      placeholder="Select item…"
-                      searchPlaceholder="Search parts by SKU or name…"
-                    />
+                  <div className="flex items-center gap-1.5 sm:col-span-2">
+                    <div className="min-w-0 flex-1">
+                      <AsyncCombobox
+                        title="Select Item to Add"
+                        value={bomSubPartId}
+                        fetchOptions={fetchBomParts}
+                        resolveSelected={resolvePartOption}
+                        onValueChange={setBomSubPartId}
+                        placeholder="Select item…"
+                        searchPlaceholder="Search parts by SKU or name…"
+                      />
+                    </div>
+                    {bomSubPartId && (
+                      <StockSummaryPopover partId={bomSubPartId} context="stock" />
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Input

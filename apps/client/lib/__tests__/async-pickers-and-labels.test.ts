@@ -4,10 +4,12 @@ import {
   fetchCompanyOptions,
   fetchLocationOptions,
   fetchPartOptions,
+  fetchSupplierPartOptions,
   locationToOption,
   partToOption,
   resolveCompanyOption,
   resolvePartOption,
+  stockItemToOption,
 } from "../async-pickers";
 import {
   AUDIT_ACTION_LABELS,
@@ -28,18 +30,41 @@ describe("async pickers and audit labels", () => {
     globalThis.fetch = originalFetch;
   });
 
-  it("maps part, company, and location views to combobox options", () => {
-    expect(
-      partToOption({
-        id: "p1",
-        ipn: "IPN-100",
-        name: "Resistor",
-        revision: "A",
-      } as never)
-    ).toEqual({
+  it("maps part, company, stock item, and location views to combobox options", () => {
+    const partOpt = partToOption({
+      id: "p1",
+      ipn: "IPN-100",
+      name: "Resistor",
+      revision: "A",
+      unit: "pcs",
+      minimumStock: 10,
+      trackable: false,
+      metadata: {},
+    } as never);
+    expect(partOpt).toMatchObject({
       value: "p1",
       label: "IPN-100 — Resistor",
       keywords: "IPN-100 Resistor A",
+      badge: "pcs",
+      subtitle: "Unit: pcs · Min: 10",
+    });
+
+    const stockOpt = stockItemToOption({
+      id: "s1",
+      partIpn: "EL-001",
+      partName: "Scanner",
+      partUnit: "pcs",
+      quantity: 5,
+      batchCode: "B-01",
+      locationPathString: "WH/Bin 1",
+      expiryDate: "2027-01-01",
+      purchasePrice: 1200,
+      currency: "LKR",
+    } as never);
+    expect(stockOpt).toMatchObject({
+      value: "s1",
+      badge: "5 pcs",
+      subtitle: "WH/Bin 1 · Batch: B-01 · Exp: 2027-01-01 · Cost: LKR 1,200.00",
     });
 
     expect(
@@ -132,6 +157,43 @@ describe("async pickers and audit labels", () => {
     expect(locPage.options).toHaveLength(2);
     expect(locPage.options[0].value).toBe("l1");
     expect(locPage.options[1].disabled).toBe(true);
+  });
+
+  it("enriches supplier part options with price breaks and gracefully falls back when stock summaries fail", async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/supplier-parts")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              content: [
+                {
+                  id: "sp1",
+                  partId: "p1",
+                  partIpn: "EL-001",
+                  partName: "Scanner",
+                  partUnit: "pcs",
+                  sku: "SUP-001",
+                  packQuantity: 10,
+                  moq: 2,
+                  currency: "LKR",
+                  priceBreaks: [{ id: "pb1", minQuantity: 1, unitPrice: 450, currency: "LKR" }],
+                },
+              ],
+              number: 0,
+              totalPages: 1,
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      return Promise.resolve(new Response("Forbidden", { status: 403 }));
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const spPage = await fetchSupplierPartOptions("sup-1")("", 0);
+    expect(spPage.options).toHaveLength(1);
+    expect(spPage.options[0].badge).toBe("LKR 450.00/pack");
+    expect(spPage.options[0].subtitle).toBe("1 pack = 10 pcs · MOQ 2");
   });
 
   it("formats known and fallback audit labels", () => {

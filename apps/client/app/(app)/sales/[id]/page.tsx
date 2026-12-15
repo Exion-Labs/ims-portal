@@ -19,6 +19,7 @@ import {
   Button,
   Card,
   Combobox,
+  ComboboxOption,
   ConfirmDialog,
   DetailPageHeader,
   Dialog,
@@ -53,7 +54,8 @@ import { buildPaymentHistoryColumns } from "@/components/payment-history-columns
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
-import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
 
 export default function SalesOrderDetailPage() {
@@ -345,10 +347,13 @@ export default function SalesOrderDetailPage() {
                 key: "part",
                 header: "Part",
                 cell: (line) => (
-                  <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
-                    {line.partIpn ? `${line.partIpn} · ` : ""}
-                    {line.partName}
-                  </Link>
+                  <div className="flex items-center gap-1">
+                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                      {line.partIpn ? `${line.partIpn} · ` : ""}
+                      {line.partName}
+                    </Link>
+                    <StockSummaryPopover partId={line.partId} quantity={line.quantity} context="so" />
+                  </div>
                 ),
               },
               {
@@ -797,6 +802,18 @@ export default function SalesOrderDetailPage() {
         >
           {editLine && (
             <>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                <span className="font-medium text-foreground">
+                  {editLine.partIpn ? `${editLine.partIpn} · ` : ""}{editLine.partName}
+                </span>
+                <StockSummaryPopover
+                  partId={editLine.partId}
+                  quantity={editLineQty}
+                  context="so"
+                  triggerVariant="pill"
+                  onApplyPrice={(p) => setEditLinePrice(formatMoneyInput(p))}
+                />
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <FormField label="Quantity" required>
                   <Input
@@ -1083,30 +1100,45 @@ export default function SalesOrderDetailPage() {
             >
               <div className="space-y-1">
                 <Label>Salable Part *</Label>
-                <AsyncCombobox
-                  title="Select Salable Part"
-                  value={linePartId}
-                  fetchOptions={fetchSalableParts}
-                  resolveSelected={resolvePartOption}
-                  onValueChange={(val) => {
-                    setLinePartId(val);
-                    if (val) {
-                      apiFetch<{ metadata?: Record<string, unknown> }>(`/api/v1/parts/${val}`)
-                        .then((p) => {
-                          const rawPrice = p?.metadata?.sellingPrice;
-                          if (
-                            (typeof rawPrice === "number" && Number.isFinite(rawPrice)) ||
-                            (typeof rawPrice === "string" && rawPrice.trim() !== "" && Number.isFinite(Number(rawPrice)))
-                          ) {
-                            setLinePrice(String(rawPrice));
-                          }
-                        })
-                        .catch(() => {});
-                    }
-                  }}
-                  placeholder="Select part…"
-                  searchPlaceholder="Search salable parts…"
-                />
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <AsyncCombobox
+                      title="Select Salable Part"
+                      value={linePartId}
+                      fetchOptions={fetchSalableParts}
+                      resolveSelected={resolvePartOption}
+                      onValueChange={(val, opt) => {
+                        setLinePartId(val);
+                        const meta = (opt as ComboboxOption<PartOptionMeta> | undefined)?.meta;
+                        if (meta?.sellingPrice != null) {
+                          setLinePrice(String(meta.sellingPrice));
+                        } else if (val) {
+                          apiFetch<{ metadata?: Record<string, unknown> }>(`/api/v1/parts/${val}`)
+                            .then((p) => {
+                              const rawPrice = p?.metadata?.sellingPrice;
+                              if (
+                                (typeof rawPrice === "number" && Number.isFinite(rawPrice)) ||
+                                (typeof rawPrice === "string" && rawPrice.trim() !== "" && Number.isFinite(Number(rawPrice)))
+                              ) {
+                                setLinePrice(String(rawPrice));
+                              }
+                            })
+                            .catch(() => {});
+                        }
+                      }}
+                      placeholder="Select part…"
+                      searchPlaceholder="Search salable parts…"
+                    />
+                  </div>
+                  {linePartId && (
+                    <StockSummaryPopover
+                      partId={linePartId}
+                      quantity={lineQty}
+                      context="so"
+                      onApplyPrice={(p) => setLinePrice(formatMoneyInput(p))}
+                    />
+                  )}
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">

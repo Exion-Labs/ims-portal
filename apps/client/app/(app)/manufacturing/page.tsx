@@ -38,6 +38,7 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 
 export default function ManufacturingPage() {
   const router = useRouter();
@@ -322,15 +323,22 @@ export default function ManufacturingPage() {
           onSubmit={handleCreateBuild}
         >
           <FormField label="Assembly Part" required>
-            <AsyncCombobox
-              title="Select Assembly Part"
-              value={form.partId}
-              fetchOptions={fetchAssemblyParts}
-              resolveSelected={resolvePartOption}
-              onValueChange={(val) => setForm({ ...form, partId: val })}
-              placeholder="Select assembly part…"
-              searchPlaceholder="Search assemblies…"
-            />
+            <div className="flex items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <AsyncCombobox
+                  title="Select Assembly Part"
+                  value={form.partId}
+                  fetchOptions={fetchAssemblyParts}
+                  resolveSelected={resolvePartOption}
+                  onValueChange={(val) => setForm({ ...form, partId: val })}
+                  placeholder="Select assembly part…"
+                  searchPlaceholder="Search assemblies…"
+                />
+              </div>
+              {form.partId && (
+                <StockSummaryPopover partId={form.partId} context="stock" />
+              )}
+            </div>
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Quantity" required>
