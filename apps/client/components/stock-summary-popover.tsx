@@ -30,6 +30,12 @@ export type StockSummaryContext =
   | "transfer"
   | "purchasing";
 
+export interface AppliedPriceDetails {
+  packPrice: number;
+  unitPrice: number;
+  currency: string;
+}
+
 export interface StockSummaryPopoverProps {
   partId: string;
   supplierPartId?: string | null;
@@ -37,7 +43,8 @@ export interface StockSummaryPopoverProps {
   stockItemId?: string | null;
   quantity?: number | string | null;
   context?: StockSummaryContext;
-  onApplyPrice?: (price: number) => void;
+  priceMode?: "pack" | "unit";
+  onApplyPrice?: (price: number, details?: AppliedPriceDetails) => void;
   triggerVariant?: "icon" | "pill";
   className?: string;
 }
@@ -49,12 +56,15 @@ export function StockSummaryPopover({
   stockItemId,
   quantity,
   context = "stock",
+  priceMode,
   onApplyPrice,
   triggerVariant = "icon",
   className,
 }: StockSummaryPopoverProps) {
   const isMobile = useIsMobileBreakpoint(639);
   const [open, setOpen] = useState(false);
+  const resolvedPriceMode: "pack" | "unit" =
+    priceMode ?? (context === "rtv" || context === "so" || context === "rma" ? "unit" : "pack");
 
   const parsedQty = quantity !== undefined && quantity !== null && quantity !== "" ? Number(quantity) : null;
   const normalizedQty = parsedQty !== null && Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : null;
@@ -193,7 +203,13 @@ export function StockSummaryPopover({
                           size="xs"
                           variant="outline"
                           onClick={() => {
-                            onApplyPrice(Number(data.selectedLot!.purchasePrice));
+                            const unitPrice = Number(data.selectedLot!.purchasePrice);
+                            const currency = data.selectedLot!.currency ?? data.currency;
+                            onApplyPrice(unitPrice, {
+                              packPrice: unitPrice,
+                              unitPrice,
+                              currency,
+                            });
                             setOpen(false);
                           }}
                         >
@@ -255,7 +271,16 @@ export function StockSummaryPopover({
                       size="xs"
                       variant="outline"
                       onClick={() => {
-                        onApplyPrice(Number(data.selectedSupplierPart!.resolvedAutoPackPrice));
+                        const packPrice = Number(data.selectedSupplierPart!.resolvedAutoPackPrice);
+                        const unitPrice = Number(
+                          data.selectedSupplierPart!.resolvedAutoInternalUnitPrice
+                        );
+                        const currency = data.selectedSupplierPart!.currency ?? data.currency;
+                        onApplyPrice(resolvedPriceMode === "unit" ? unitPrice : packPrice, {
+                          packPrice,
+                          unitPrice,
+                          currency,
+                        });
                         setOpen(false);
                       }}
                     >
@@ -285,7 +310,20 @@ export function StockSummaryPopover({
                                 variant="ghost"
                                 className="h-5 px-1.5 text-[11px]"
                                 onClick={() => {
-                                  onApplyPrice(Number(pb.unitPrice));
+                                  const packPrice = Number(pb.unitPrice);
+                                  const unitPrice = Number(pb.internalUnitPrice);
+                                  const currency =
+                                    pb.currency ??
+                                    data.selectedSupplierPart!.currency ??
+                                    data.currency;
+                                  onApplyPrice(
+                                    resolvedPriceMode === "unit" ? unitPrice : packPrice,
+                                    {
+                                      packPrice,
+                                      unitPrice,
+                                      currency,
+                                    }
+                                  );
                                   setOpen(false);
                                 }}
                               >
@@ -318,7 +356,12 @@ export function StockSummaryPopover({
                         size="xs"
                         variant="outline"
                         onClick={() => {
-                          onApplyPrice(Number(data.catalogSellingPrice));
+                          const unitPrice = Number(data.catalogSellingPrice);
+                          onApplyPrice(unitPrice, {
+                            packPrice: unitPrice,
+                            unitPrice,
+                            currency: data.currency,
+                          });
                           setOpen(false);
                         }}
                       >
@@ -467,7 +510,14 @@ export function StockSummaryPopover({
                             size="xs"
                             variant="outline"
                             onClick={() => {
-                              onApplyPrice(Number(h.netPackPrice));
+                              const packPrice = Number(h.netPackPrice);
+                              const unitPrice = Number(h.internalUnitCost);
+                              const currency = h.currency ?? data.currency;
+                              onApplyPrice(resolvedPriceMode === "unit" ? unitPrice : packPrice, {
+                                packPrice,
+                                unitPrice,
+                                currency,
+                              });
                               setOpen(false);
                             }}
                           >

@@ -107,7 +107,95 @@ describe("StockSummaryPopover & PurchaseOrderBulkReceiveDialog", () => {
 
     const useButtons = screen.getAllByRole("button", { name: "Use" });
     fireEvent.click(useButtons[0]);
-    expect(onApplyPrice).toHaveBeenCalledWith(450);
+    expect(onApplyPrice).toHaveBeenCalledWith(450, {
+      packPrice: 450,
+      unitPrice: 45,
+      currency: "LKR",
+    });
+  });
+
+  it("applies per-unit prices in unit mode / rtv context", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          partId: "p1",
+          ipn: "EL-001",
+          name: "Barcode Scanner",
+          description: null,
+          categoryPathString: "Electronics",
+          revision: "A",
+          unit: "pcs",
+          minimumStock: 5,
+          trackable: false,
+          purchaseable: true,
+          salable: true,
+          currency: "USD",
+          catalogCostPrice: 400,
+          catalogSellingPrice: 600,
+          lowStock: false,
+          stock: null,
+          topLocations: [],
+          selectedLot: null,
+          selectedSupplierPart: {
+            supplierPartId: "sp-1",
+            supplierId: "sup-1",
+            supplierName: "Acme",
+            sku: "SUP-001",
+            packQuantity: 10,
+            moq: 1,
+            multiple: 1,
+            leadTimeDays: 3,
+            currency: "USD",
+            resolvedAutoPackPrice: 450,
+            resolvedAutoInternalUnitPrice: 45,
+            autoPriceSource: "PRICE_BREAK",
+            matchedMinQuantity: 1,
+            priceBreaks: [
+              { id: "pb-1", minQuantity: 1, unitPrice: 450, internalUnitPrice: 45, currency: "USD" },
+            ],
+          },
+          otherSupplierParts: [],
+          recentPurchases: [],
+        }),
+        { status: 200 }
+      )
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const onApplyPrice = vi.fn();
+    renderWithQuery(
+      <StockSummaryPopover
+        partId="p1"
+        supplierPartId="sp-1"
+        supplierId="sup-1"
+        quantity={2}
+        context="rtv"
+        priceMode="unit"
+        onApplyPrice={onApplyPrice}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "View stock, pack & price summary" }));
+    await waitFor(() => {
+      expect(screen.getByText("Barcode Scanner")).toBeInTheDocument();
+    });
+
+    const useButtons = screen.getAllByRole("button", { name: "Use" });
+    fireEvent.click(useButtons[0]);
+    expect(onApplyPrice).toHaveBeenCalledWith(45, {
+      packPrice: 450,
+      unitPrice: 45,
+      currency: "USD",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "View stock, pack & price summary" }));
+    const useButtonsAgain = await screen.findAllByRole("button", { name: "Use" });
+    fireEvent.click(useButtonsAgain[1]);
+    expect(onApplyPrice).toHaveBeenCalledWith(45, {
+      packPrice: 450,
+      unitPrice: 45,
+      currency: "USD",
+    });
   });
 
   it("submits bulk receive lines with apply-to-all bin and batch", async () => {

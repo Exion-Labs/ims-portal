@@ -37,6 +37,12 @@ function readNumericMeta(meta: Record<string, unknown> | undefined, key: string)
   return null;
 }
 
+function readStringMeta(meta: Record<string, unknown> | undefined, key: string): string | null {
+  const raw = meta?.[key];
+  if (typeof raw === "string" && raw.trim() !== "") return raw.trim();
+  return null;
+}
+
 export function resolveBestBreakPrice(
   priceBreaks: SupplierPriceBreakView[] | undefined,
   quantity = 1
@@ -70,10 +76,15 @@ async function fetchStockSummariesMap(partIds: string[]): Promise<Record<string,
 export function partToOption(
   p: PartView,
   stockSummary?: StockSummaryView | null,
-  context: PartPickerContext = "stock"
+  context: PartPickerContext = "stock",
+  tenantBaseCurrency?: string | null
 ): ComboboxOption<PartOptionMeta> {
   const sellingPrice = readNumericMeta(p.metadata, "sellingPrice");
   const costPrice = readNumericMeta(p.metadata, "costPrice");
+  const partCurrency =
+    readStringMeta(p.metadata, "currency") ||
+    (tenantBaseCurrency && tenantBaseCurrency.trim() !== "" ? tenantBaseCurrency.trim() : null) ||
+    "LKR";
   const avail = stockSummary ? Number(stockSummary.availableStock) : null;
   const inStock = stockSummary ? Number(stockSummary.inStock) : null;
 
@@ -83,7 +94,7 @@ export function partToOption(
   if (context === "sales") {
     badge =
       sellingPrice != null
-        ? `LKR ${formatMoney(sellingPrice)}/${p.unit}`
+        ? `${partCurrency} ${formatMoney(sellingPrice)}/${p.unit}`
         : avail != null
           ? `${avail} ${p.unit}`
           : p.unit;
@@ -97,7 +108,7 @@ export function partToOption(
     const parts: string[] = [`Unit: ${p.unit}`];
     if (inStock != null) parts.push(`In stock: ${inStock}`);
     if (Number(p.minimumStock) > 0) parts.push(`Min: ${p.minimumStock}`);
-    if (costPrice != null) parts.push(`Ref cost: LKR ${formatMoney(costPrice)}`);
+    if (costPrice != null) parts.push(`Ref cost: ${partCurrency} ${formatMoney(costPrice)}`);
     subtitle = parts.join(" · ");
   } else {
     badge = avail != null ? `${avail} ${p.unit}` : p.unit;
@@ -105,7 +116,7 @@ export function partToOption(
     if (inStock != null) parts.push(`In stock: ${inStock}`);
     if (Number(p.minimumStock) > 0) parts.push(`Min: ${p.minimumStock}`);
     if (p.trackable) parts.push("Serialized");
-    if (costPrice != null) parts.push(`Cost: LKR ${formatMoney(costPrice)}`);
+    if (costPrice != null) parts.push(`Cost: ${partCurrency} ${formatMoney(costPrice)}`);
     subtitle = parts.join(" · ");
   }
 
@@ -129,6 +140,7 @@ export function fetchPartOptions(filters?: {
   salable?: boolean;
   purchaseable?: boolean;
   context?: PartPickerContext;
+  baseCurrency?: string | null;
 }) {
   const context: PartPickerContext =
     filters?.context ?? (filters?.salable ? "sales" : filters?.purchaseable ? "purchasing" : "stock");
@@ -142,17 +154,22 @@ export function fetchPartOptions(filters?: {
     const res = await apiFetch<PageResponse<PartView>>(`/api/v1/parts?${params.toString()}`);
     const summaries = await fetchStockSummariesMap(res.content.map((p) => p.id));
     return {
-      options: res.content.map((p) => partToOption(p, summaries[p.id] ?? null, context)),
+      options: res.content.map((p) =>
+        partToOption(p, summaries[p.id] ?? null, context, filters?.baseCurrency)
+      ),
       hasMore: res.number + 1 < res.totalPages,
     };
   };
 }
 
-export async function resolvePartOption(id: string): Promise<ComboboxOption<PartOptionMeta> | null> {
+export async function resolvePartOption(
+  id: string,
+  opts?: { context?: PartPickerContext; baseCurrency?: string | null }
+): Promise<ComboboxOption<PartOptionMeta> | null> {
   if (!id) return null;
   const p = await apiFetch<PartView>(`/api/v1/parts/${id}`);
   const summaries = await fetchStockSummariesMap([p.id]);
-  return partToOption(p, summaries[p.id] ?? null);
+  return partToOption(p, summaries[p.id] ?? null, opts?.context, opts?.baseCurrency);
 }
 
 export function companyToOption(c: CompanyView): ComboboxOption {

@@ -181,14 +181,17 @@ export function DataTable<TData>({
   onSelectedRowsChangeRef.current = onSelectedRowsChange;
 
   const prevResetKeyRef = useRef(selectionResetKey);
-  useEffect(() => {
-    if (prevResetKeyRef.current === selectionResetKey) return;
-    prevResetKeyRef.current = selectionResetKey;
-    setRowSelection({});
-    onSelectedRowsChangeRef.current?.([]);
-  }, [selectionResetKey]);
+  const lastReportedRowsRef = useRef<TData[]>([]);
 
   useEffect(() => {
+    if (prevResetKeyRef.current !== selectionResetKey) {
+      prevResetKeyRef.current = selectionResetKey;
+      lastReportedRowsRef.current = [];
+      setRowSelection({});
+      onSelectedRowsChangeRef.current?.([]);
+      return;
+    }
+
     if (!hasRowSelection) return;
     const currentKeys = Object.keys(rowSelection);
     if (currentKeys.length === 0) return;
@@ -208,9 +211,16 @@ export function DataTable<TData>({
     }
     if (onSelectedRowsChangeRef.current) {
       const selected = data.filter((item, idx) => Boolean(next[resolvedGetRowId(item, idx)]));
-      onSelectedRowsChangeRef.current(selected);
+      const prev = lastReportedRowsRef.current;
+      const changed =
+        prev.length !== selected.length ||
+        selected.some((row, idx) => !Object.is(row, prev[idx]));
+      if (changed) {
+        lastReportedRowsRef.current = selected;
+        onSelectedRowsChangeRef.current(selected);
+      }
     }
-  }, [data, hasRowSelection, resolvedGetRowId]);
+  }, [data, hasRowSelection, resolvedGetRowId, selectionResetKey]);
 
   const table = useReactTable({
     data,
@@ -240,6 +250,7 @@ export function DataTable<TData>({
       setRowSelection(next);
       if (onSelectedRowsChange) {
         const selected = data.filter((item, idx) => Boolean(next[resolvedGetRowId(item, idx)]));
+        lastReportedRowsRef.current = selected;
         onSelectedRowsChange(selected);
       }
     },

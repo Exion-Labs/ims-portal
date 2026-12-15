@@ -108,7 +108,10 @@ function StockAndLocationsPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchParts = useMemo(() => fetchPartOptions(), []);
+  const fetchParts = useMemo(
+    () => fetchPartOptions({ baseCurrency: me?.baseCurrency }),
+    [me?.baseCurrency]
+  );
 
   // Filters
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);

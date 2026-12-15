@@ -103,4 +103,51 @@ describe("DataTable selection enhancements", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
     expect(onSelected).toHaveBeenLastCalledWith([sampleRows[0], sampleRows[2]]);
   });
+
+  it("does not re-report unchanged selection on data rerender and allows reselection after reset", () => {
+    const onSelected = vi.fn();
+    const { rerender } = render(
+      <DataTable
+        columns={columns}
+        data={sampleRows}
+        enableRowSelection
+        onSelectedRowsChange={onSelected}
+        selectionResetKey={0}
+      />
+    );
+
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "Select row" })[0]);
+    expect(onSelected).toHaveBeenCalledTimes(1);
+    expect(onSelected).toHaveBeenLastCalledWith([sampleRows[0]]);
+
+    // Rerender with a new array reference containing the same row objects
+    rerender(
+      <DataTable
+        columns={columns}
+        data={[...sampleRows]}
+        enableRowSelection
+        onSelectedRowsChange={onSelected}
+        selectionResetKey={0}
+      />
+    );
+    expect(onSelected).toHaveBeenCalledTimes(1);
+
+    // Reset selection while data also changes; must emit [] once and not report stale rows
+    rerender(
+      <DataTable
+        columns={columns}
+        data={[...sampleRows]}
+        enableRowSelection
+        onSelectedRowsChange={onSelected}
+        selectionResetKey={1}
+      />
+    );
+    expect(onSelected).toHaveBeenCalledTimes(2);
+    expect(onSelected).toHaveBeenLastCalledWith([]);
+
+    // Reselecting the same row after reset must report again
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "Select row" })[0]);
+    expect(onSelected).toHaveBeenCalledTimes(3);
+    expect(onSelected).toHaveBeenLastCalledWith([sampleRows[0]]);
+  });
 });

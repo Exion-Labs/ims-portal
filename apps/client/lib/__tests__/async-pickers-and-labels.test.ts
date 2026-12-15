@@ -49,6 +49,53 @@ describe("async pickers and audit labels", () => {
       subtitle: "Unit: pcs · Min: 10",
     });
 
+    const metaCurOpt = partToOption(
+      {
+        id: "p2",
+        ipn: "IPN-200",
+        name: "Capacitor",
+        unit: "pcs",
+        minimumStock: 0,
+        trackable: false,
+        metadata: { currency: "USD", sellingPrice: 12.5, costPrice: 8 },
+      } as never,
+      null,
+      "sales",
+      "EUR"
+    );
+    expect(metaCurOpt.badge).toBe("USD 12.50/pcs");
+
+    const tenantCurOpt = partToOption(
+      {
+        id: "p3",
+        ipn: "IPN-300",
+        name: "Inductor",
+        unit: "pcs",
+        minimumStock: 0,
+        trackable: false,
+        metadata: { costPrice: 15 },
+      } as never,
+      null,
+      "purchasing",
+      "EUR"
+    );
+    expect(tenantCurOpt.subtitle).toContain("Ref cost: EUR 15.00");
+
+    const fallbackCurOpt = partToOption(
+      {
+        id: "p4",
+        ipn: "IPN-400",
+        name: "Diode",
+        unit: "pcs",
+        minimumStock: 0,
+        trackable: false,
+        metadata: { costPrice: 20 },
+      } as never,
+      null,
+      "stock"
+    );
+    expect(fallbackCurOpt.subtitle).toContain("Cost: LKR 20.00");
+
     const stockOpt = stockItemToOption({
       id: "s1",
       partIpn: "EL-001",

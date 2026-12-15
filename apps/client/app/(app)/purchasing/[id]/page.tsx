@@ -79,6 +79,11 @@ import {
 
 const STATUS_STEPS = ["PENDING", "PLACED", "IN_PROGRESS", "COMPLETE"] as const;
 
+function formatDecimalPriceInput(price: number): string {
+  if (!Number.isFinite(price)) return "";
+  return price.toFixed(6).replace(/\.?0+$/, "");
+}
+
 export default function PurchaseOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -849,7 +854,7 @@ export default function PurchaseOrderDetailPage() {
                     supplierId={po.supplierId}
                     quantity={lineQty}
                     context="po"
-                    onApplyPrice={(p) => setLinePrice(formatMoneyInput(p))}
+                    onApplyPrice={(p) => setLinePrice(formatDecimalPriceInput(p))}
                   />
                 )}
               </div>
@@ -1061,7 +1066,7 @@ export default function PurchaseOrderDetailPage() {
                   quantity={editLineQty}
                   context="po"
                   triggerVariant="pill"
-                  onApplyPrice={(p) => setEditLinePrice(formatMoneyInput(p))}
+                  onApplyPrice={(p) => setEditLinePrice(formatDecimalPriceInput(p))}
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">

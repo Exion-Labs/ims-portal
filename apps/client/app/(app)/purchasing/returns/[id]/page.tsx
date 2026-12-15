@@ -603,7 +603,17 @@ export default function PurchaseReturnDetailPage() {
                   stockItemId={lineStockId}
                   supplierId={rtv.supplierId}
                   context="rtv"
-                  onApplyPrice={(p) => setLineDebitPrice(formatMoneyInput(p))}
+                  priceMode="unit"
+                  onApplyPrice={(p, details) => {
+                    const appliedCurrency = details?.currency;
+                    if (appliedCurrency && appliedCurrency !== rtv.currency) {
+                      toast.error(
+                        `Lot cost is in ${appliedCurrency}, which differs from this return's currency (${rtv.currency}). Enter the ${rtv.currency} debit price manually.`
+                      );
+                      return;
+                    }
+                    setLineDebitPrice(formatMoneyInput(details?.unitPrice ?? p));
+                  }}
                 />
               )}
             </div>
