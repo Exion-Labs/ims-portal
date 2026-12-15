@@ -298,6 +298,7 @@ describe("settings pages", () => {
         target: { value: "Acme Global" },
       });
 
+      expect(screen.getByLabelText(/Base Currency/i)).toBeDisabled();
       expect(saveBtn).toBeEnabled();
       fireEvent.click(saveBtn);
 
@@ -308,7 +309,6 @@ describe("settings pages", () => {
             method: "PATCH",
             body: JSON.stringify({
               name: "Acme Global",
-              baseCurrency: "USD",
               timezone: "UTC",
             }),
           })

@@ -589,7 +589,10 @@ export default function PurchaseOrderDetailPage() {
             {
               label: "Order Total",
               value: `${formatMoney(po.totalAmount)} ${po.currency}`,
-              hint: `Base: ${formatMoney(po.totalAmountInBase)} ${po.tenantBaseCurrency}`,
+              hint:
+                po.tenantBaseCurrency && po.currency !== po.tenantBaseCurrency
+                  ? `Base: ${formatMoney(po.totalAmountInBase)} ${po.tenantBaseCurrency}`
+                  : undefined,
               mono: true,
             },
             {

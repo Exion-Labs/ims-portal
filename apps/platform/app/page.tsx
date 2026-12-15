@@ -157,7 +157,7 @@ export default function PlatformConsolePage() {
   const [tenantForm, setTenantForm] = useState({
     tenantName: "",
     tenantSlug: "",
-    baseCurrency: "USD",
+    baseCurrency: "LKR",
     planCode: "TRIAL",
     timezone:
       typeof Intl !== "undefined"
@@ -361,7 +361,7 @@ export default function PlatformConsolePage() {
       setTenantForm({
         tenantName: "",
         tenantSlug: "",
-        baseCurrency: "USD",
+        baseCurrency: "LKR",
         planCode: "TRIAL",
         timezone:
           typeof Intl !== "undefined"

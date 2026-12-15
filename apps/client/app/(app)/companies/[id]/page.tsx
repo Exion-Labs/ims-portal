@@ -46,7 +46,6 @@ import {
   z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
@@ -779,15 +778,7 @@ export default function CompanyDetailPage() {
             />
           </FormField>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <FormField label="Default Currency">
-            <CurrencySelect
-              value={editCompanyForm.defaultCurrency}
-              onValueChange={(val) =>
-                setEditCompanyForm({ ...editCompanyForm, defaultCurrency: val })
-              }
-            />
-          </FormField>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Default Payment Terms">
             <Select
               value={editCompanyForm.defaultPaymentTerms || "__none__"}

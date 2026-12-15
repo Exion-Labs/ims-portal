@@ -42,7 +42,6 @@ import {
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
 import { PaymentFilterSelect } from "@/components/payment-filter-select";
@@ -479,23 +478,12 @@ function SalesOrdersPageContent() {
               />
             </FormField>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Customer PO Ref">
-              <Input
-                value={form.customerReference}
-                onChange={(e) => setForm({ ...form, customerReference: e.target.value })}
-              />
-            </FormField>
-            <FormField label="Currency">
-              <CurrencySelect
-                value={form.currency}
-                onValueChange={(val) => {
-                  setCurrencyOverridden(true);
-                  setForm({ ...form, currency: val });
-                }}
-              />
-            </FormField>
-          </div>
+          <FormField label="Customer PO Ref">
+            <Input
+              value={form.customerReference}
+              onChange={(e) => setForm({ ...form, customerReference: e.target.value })}
+            />
+          </FormField>
           <FormField label="Description">
             <Input
               value={form.description}

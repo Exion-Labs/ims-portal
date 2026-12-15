@@ -33,7 +33,6 @@ import {
 import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
@@ -331,35 +330,27 @@ export default function SupplierReturnsPage() {
               searchPlaceholder="Search suppliers…"
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Resolution Type">
-              <Select
-                value={rtvForm.resolutionType}
-                onValueChange={(v) =>
-                  setRtvForm({
-                    ...rtvForm,
-                    resolutionType: v as "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED",
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="REPLACEMENT">Supplier Replacement</SelectItem>
-                  <SelectItem value="REFUND">Supplier Refund</SelectItem>
-                  <SelectItem value="CREDIT_NOTE">Credit Note</SelectItem>
-                  <SelectItem value="MIXED">Mixed</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Currency">
-              <CurrencySelect
-                value={rtvForm.currency}
-                onValueChange={(val) => setRtvForm({ ...rtvForm, currency: val })}
-              />
-            </FormField>
-          </div>
+          <FormField label="Resolution Type">
+            <Select
+              value={rtvForm.resolutionType}
+              onValueChange={(v) =>
+                setRtvForm({
+                  ...rtvForm,
+                  resolutionType: v as "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED",
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="REPLACEMENT">Supplier Replacement</SelectItem>
+                <SelectItem value="REFUND">Supplier Refund</SelectItem>
+                <SelectItem value="CREDIT_NOTE">Credit Note</SelectItem>
+                <SelectItem value="MIXED">Mixed</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
           <FormField label="Description">
             <Input
               value={rtvForm.description}

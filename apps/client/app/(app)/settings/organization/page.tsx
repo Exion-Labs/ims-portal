@@ -12,27 +12,23 @@ import {
   getApiFieldErrors,
   ianaTimezoneSchema,
   Input,
-  isoCurrencySchema,
   toast,
   toastApiError,
   trimmedRequired,
   validateWithZod,
   z,
 } from "@ims/ui";
-import { CurrencySelect } from "@/components/currency-select";
 import { useEntitlements } from "@/lib/entitlements";
 import { useQuery } from "@tanstack/react-query";
 
 const orgSchema = z.object({
   name: trimmedRequired("Organization Name", 200),
-  baseCurrency: isoCurrencySchema,
   timezone: ianaTimezoneSchema,
 });
 
 export default function OrganizationSettingsPage() {
   const { me, refetch } = useEntitlements();
   const [name, setName] = useState("");
-  const [baseCurrency, setBaseCurrency] = useState("LKR");
   const [timezone, setTimezone] = useState("UTC");
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -59,20 +55,17 @@ export default function OrganizationSettingsPage() {
   useEffect(() => {
     if (me) {
       setName(me.tenantName);
-      setBaseCurrency(me.baseCurrency);
       setTimezone(me.timezone);
     }
   }, [me]);
 
   const isDirty =
     Boolean(me) &&
-    (name.trim() !== me!.tenantName ||
-      baseCurrency !== me!.baseCurrency ||
-      timezone !== me!.timezone);
+    (name.trim() !== me!.tenantName || timezone !== me!.timezone);
 
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = validateWithZod(orgSchema, { name, baseCurrency, timezone });
+    const parsed = validateWithZod(orgSchema, { name, timezone });
     if (!parsed.ok) {
       setFieldErrors(parsed.fieldErrors);
       return;
@@ -141,14 +134,17 @@ export default function OrganizationSettingsPage() {
               />
             </FormField>
 
-            <FormField label="Base Currency" required error={fieldErrors.baseCurrency}>
-              <CurrencySelect
-                value={baseCurrency}
-                onValueChange={(val) => {
-                  setBaseCurrency(val);
-                  setSavedBanner(false);
-                  setFieldErrors((p) => ({ ...p, baseCurrency: "" }));
-                }}
+            <FormField
+              label="Base Currency (Read-only)"
+              htmlFor="org-base-currency"
+              hint="Locked to the currency chosen when provisioning this tenant."
+            >
+              <Input
+                id="org-base-currency"
+                type="text"
+                disabled
+                value={me?.baseCurrency ?? "LKR"}
+                className="bg-background font-mono text-muted-foreground"
               />
             </FormField>
 

@@ -14,7 +14,6 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  CurrencySelect,
   FormField,
   FormModal,
   formatMoney,
@@ -712,7 +711,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           </FormField>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="MOQ (packs)">
             <Input
               type="number"
@@ -724,7 +723,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               className="font-mono"
             />
           </FormField>
-          <FormField label="Unit Price (optional)">
+          <FormField label={`Unit Price (${defaultCurrency || "LKR"}) (optional)`}>
             <Input
               type="number"
               step="0.01"
@@ -733,12 +732,6 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
               placeholder="0.00"
               className="font-mono"
-            />
-          </FormField>
-          <FormField label="Currency">
-            <CurrencySelect
-              value={form.currency}
-              onValueChange={(val) => setForm({ ...form, currency: val })}
             />
           </FormField>
         </div>
@@ -754,7 +747,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
         submitLabel={savingPb ? "Saving…" : "Save Price Break"}
         onSubmit={handleAddPriceBreak}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Min Qty (packs)" required>
             <Input
               type="number"
@@ -766,7 +759,7 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               className="font-mono"
             />
           </FormField>
-          <FormField label="Price / pack" required>
+          <FormField label={`Price / pack (${defaultCurrency || "LKR"})`} required>
             <Input
               type="number"
               step="0.01"
@@ -775,12 +768,6 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
               value={pbForm.unitPrice}
               onChange={(e) => setPbForm({ ...pbForm, unitPrice: e.target.value })}
               className="font-mono"
-            />
-          </FormField>
-          <FormField label="Currency">
-            <CurrencySelect
-              value={pbForm.currency}
-              onValueChange={(val) => setPbForm({ ...pbForm, currency: val })}
             />
           </FormField>
         </div>
@@ -822,24 +809,16 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             />
           </FormField>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="MOQ (packs)" error={editFieldErrors.moq}>
-            <Input
-              type="number"
-              step="any"
-              min="1"
-              value={editForm.moq}
-              onChange={(e) => setEditForm({ ...editForm, moq: e.target.value })}
-              className="font-mono"
-            />
-          </FormField>
-          <FormField label="Currency">
-            <CurrencySelect
-              value={editForm.currency}
-              onValueChange={(val) => setEditForm({ ...editForm, currency: val })}
-            />
-          </FormField>
-        </div>
+        <FormField label="MOQ (packs)" error={editFieldErrors.moq}>
+          <Input
+            type="number"
+            step="any"
+            min="1"
+            value={editForm.moq}
+            onChange={(e) => setEditForm({ ...editForm, moq: e.target.value })}
+            className="font-mono"
+          />
+        </FormField>
       </FormModal>
 
       <ConfirmDialog

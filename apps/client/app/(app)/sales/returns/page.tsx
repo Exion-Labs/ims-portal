@@ -36,7 +36,6 @@ import {
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Plus } from "lucide-react";
@@ -354,38 +353,27 @@ export default function CustomerReturnsPage() {
               searchPlaceholder="Search sales orders…"
             />
           </FormField>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Resolution Type">
-              <Select
-                value={rmaForm.resolutionType}
-                onValueChange={(val) =>
-                  setRmaForm({
-                    ...rmaForm,
-                    resolutionType: val as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT",
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="REFUND">Money Refund</SelectItem>
-                  <SelectItem value="EXCHANGE">Stock Replacement (Exchange)</SelectItem>
-                  <SelectItem value="MIXED">Mixed (Exchange + Refund/Top-Up)</SelectItem>
-                  <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Currency">
-              <CurrencySelect
-                value={rmaForm.currency}
-                onValueChange={(val) => {
-                  setCurrencyOverridden(true);
-                  setRmaForm({ ...rmaForm, currency: val });
-                }}
-              />
-            </FormField>
-          </div>
+          <FormField label="Resolution Type">
+            <Select
+              value={rmaForm.resolutionType}
+              onValueChange={(val) =>
+                setRmaForm({
+                  ...rmaForm,
+                  resolutionType: val as "REFUND" | "EXCHANGE" | "MIXED" | "STORE_CREDIT",
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="REFUND">Money Refund</SelectItem>
+                <SelectItem value="EXCHANGE">Stock Replacement (Exchange)</SelectItem>
+                <SelectItem value="MIXED">Mixed (Exchange + Refund/Top-Up)</SelectItem>
+                <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
           <FormField label="Description">
             <Input
               value={rmaForm.description}
