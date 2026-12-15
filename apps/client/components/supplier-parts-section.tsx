@@ -38,6 +38,7 @@ import {
   resolvePartOption,
 } from "@/lib/async-pickers";
 import { useSupplierSkuAvailability } from "@/lib/use-sku-availability";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 type SupplierPartsSectionProps =
@@ -672,22 +673,29 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
           </FormField>
         ) : (
           <FormField label="Internal Part" required>
-            <AsyncCombobox
-              title="Select Internal Part"
-              value={form.targetId}
-              fetchOptions={fetchPurchaseableParts}
-              resolveSelected={resolvePartOption}
-              onValueChange={(val, opt) => {
-                const ipn = opt?.label.split(" — ")[0] ?? "";
-                setForm((prev) => ({
-                  ...prev,
-                  targetId: val,
-                  sku: prev.sku || (ipn ? `${ipn}-SUP` : ""),
-                }));
-              }}
-              placeholder="Select part…"
-              searchPlaceholder="Search parts by SKU or name…"
-            />
+            <div className="flex items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <AsyncCombobox
+                  title="Select Internal Part"
+                  value={form.targetId}
+                  fetchOptions={fetchPurchaseableParts}
+                  resolveSelected={resolvePartOption}
+                  onValueChange={(val, opt) => {
+                    const ipn = opt?.label.split(" — ")[0] ?? "";
+                    setForm((prev) => ({
+                      ...prev,
+                      targetId: val,
+                      sku: prev.sku || (ipn ? `${ipn}-SUP` : ""),
+                    }));
+                  }}
+                  placeholder="Select part…"
+                  searchPlaceholder="Search parts by SKU or name…"
+                />
+              </div>
+              {form.targetId && (
+                <StockSummaryPopover partId={form.targetId} context="purchasing" />
+              )}
+            </div>
           </FormField>
         )}
 

@@ -85,6 +85,7 @@ function PartsCatalogPageContent() {
   const [pageSize, setPageSize] = useState(25);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedParts, setSelectedParts] = useState<PartView[]>([]);
+  const [selectionResetKey, setSelectionResetKey] = useState(0);
   const [showImporter, setShowImporter] = useState(false);
 
   // Modals
@@ -678,6 +679,7 @@ function PartsCatalogPageContent() {
               }
               enableRowSelection
               onSelectedRowsChange={setSelectedParts}
+              selectionResetKey={selectionResetKey}
               pageIndex={pageIndex}
               pageSize={pageSize}
               onPageSizeChange={(next) => {
@@ -735,7 +737,13 @@ function PartsCatalogPageContent() {
       </div>
 
       {/* Floating Bulk Action Bar */}
-      <BulkActionBar selectedCount={selectedCount} onClear={() => setSelectedParts([])}>
+      <BulkActionBar
+        selectedCount={selectedCount}
+        onClear={() => {
+          setSelectedParts([]);
+          setSelectionResetKey((k) => k + 1);
+        }}
+      >
         <a
           href="/api/v1/parts/export?format=csv"
           className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white hover:bg-white/25"

@@ -15,10 +15,12 @@ import {
   Button,
   Card,
   Combobox,
+  ComboboxOption,
   DetailPageHeader,
   ErrorState,
   FormField,
   FormModal,
+  formatMoneyInput,
   Input,
   PageSkeleton,
   ResponsiveSubTable,
@@ -34,6 +36,7 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { ReturnCreditNoteDialog } from "@/components/return-credit-note-dialog";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import {
   fetchCompanyOptions,
   fetchPartOptions,
@@ -73,6 +76,7 @@ export default function ReturnOrderDetailPage() {
   const [showAddLine, setShowAddLine] = useState(false);
   const [lineMode, setLineMode] = useState<"shipped" | "counter">("shipped");
   const [lineStockId, setLineStockId] = useState("");
+  const [lineStockPartId, setLineStockPartId] = useState("");
   const [linePartId, setLinePartId] = useState("");
   const [lineSerial, setLineSerial] = useState("");
   const [lineQty, setLineQty] = useState("1");
@@ -696,28 +700,55 @@ export default function ReturnOrderDetailPage() {
 
           {lineMode === "shipped" ? (
             <FormField label="Shipped Stock Item" required>
-              <AsyncCombobox
-                title="Select Stock Item"
-                value={lineStockId}
-                fetchOptions={fetchShippedStock}
-                resolveSelected={resolveStockItemOption}
-                onValueChange={setLineStockId}
-                placeholder="Select stock item…"
-                searchPlaceholder="Search part or serial…"
-              />
+              <div className="flex items-center gap-1.5">
+                <div className="min-w-0 flex-1">
+                  <AsyncCombobox
+                    title="Select Stock Item"
+                    value={lineStockId}
+                    fetchOptions={fetchShippedStock}
+                    resolveSelected={resolveStockItemOption}
+                    onValueChange={(val, opt) => {
+                      setLineStockId(val);
+                      const meta = (opt as ComboboxOption<{ partId?: string }> | undefined)?.meta;
+                      setLineStockPartId(meta?.partId ?? "");
+                    }}
+                    placeholder="Select stock item…"
+                    searchPlaceholder="Search part or serial…"
+                  />
+                </div>
+                {lineStockId && lineStockPartId && (
+                  <StockSummaryPopover
+                    partId={lineStockPartId}
+                    stockItemId={lineStockId}
+                    context="rma"
+                    onApplyPrice={(p) => setLineUnitCredit(formatMoneyInput(p))}
+                  />
+                )}
+              </div>
             </FormField>
           ) : (
             <>
               <FormField label="Part" required>
-                <AsyncCombobox
-                  title="Select Part"
-                  value={linePartId}
-                  fetchOptions={fetchSalableParts}
-                  resolveSelected={resolvePartOption}
-                  onValueChange={setLinePartId}
-                  placeholder="Select part…"
-                  searchPlaceholder="Search IPN or name…"
-                />
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <AsyncCombobox
+                      title="Select Part"
+                      value={linePartId}
+                      fetchOptions={fetchSalableParts}
+                      resolveSelected={resolvePartOption}
+                      onValueChange={setLinePartId}
+                      placeholder="Select part…"
+                      searchPlaceholder="Search IPN or name…"
+                    />
+                  </div>
+                  {linePartId && (
+                    <StockSummaryPopover
+                      partId={linePartId}
+                      context="rma"
+                      onApplyPrice={(p) => setLineUnitCredit(formatMoneyInput(p))}
+                    />
+                  )}
+                </div>
               </FormField>
               <FormField label="Serial Number (Optional)">
                 <Input value={lineSerial} onChange={(e) => setLineSerial(e.target.value)} placeholder="Optional serial #" />

@@ -12,6 +12,7 @@ import {
   AlertDescription,
   AsyncCombobox,
   Button,
+  ComboboxOption,
   DataTable,
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +45,7 @@ import {
 import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { MoreVertical, Plus, RefreshCw } from "lucide-react";
 
 export default function StockTransfersPage() {
@@ -61,6 +63,7 @@ export default function StockTransfersPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [acting, setActing] = useState(false);
   const [trfFieldErrors, setTrfFieldErrors] = useState<Record<string, string>>({});
+  const [trfStockPartId, setTrfStockPartId] = useState("");
   const [createdTransferId, setCreatedTransferId] = useState<string | null>(null);
 
   const [showCreateTransfer, setShowCreateTransfer] = useState(false);
@@ -473,18 +476,31 @@ export default function StockTransfersPage() {
           />
         </FormField>
         <FormField label="Stock Item" required error={trfFieldErrors.stockItemId}>
-          <AsyncCombobox
-            title="Select Stock Item"
-            value={trfForm.stockItemId}
-            fetchOptions={fetchTransferableStock}
-            resolveSelected={resolveStockItemOption}
-            onValueChange={(val) => {
-              setTrfFieldErrors((p) => ({ ...p, stockItemId: "" }));
-              setTrfForm({ ...trfForm, stockItemId: val });
-            }}
-            placeholder="Select stock item…"
-            searchPlaceholder="Search stock items…"
-          />
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <AsyncCombobox
+                title="Select Stock Item"
+                value={trfForm.stockItemId}
+                fetchOptions={fetchTransferableStock}
+                resolveSelected={resolveStockItemOption}
+                onValueChange={(val, opt) => {
+                  setTrfFieldErrors((p) => ({ ...p, stockItemId: "" }));
+                  setTrfForm({ ...trfForm, stockItemId: val });
+                  const meta = (opt as ComboboxOption<{ partId?: string }> | undefined)?.meta;
+                  setTrfStockPartId(meta?.partId ?? "");
+                }}
+                placeholder="Select stock item…"
+                searchPlaceholder="Search stock items…"
+              />
+            </div>
+            {trfForm.stockItemId && trfStockPartId && (
+              <StockSummaryPopover
+                partId={trfStockPartId}
+                stockItemId={trfForm.stockItemId}
+                context="transfer"
+              />
+            )}
+          </div>
         </FormField>
         <FormField label="Quantity" required error={trfFieldErrors.quantity}>
           <Input

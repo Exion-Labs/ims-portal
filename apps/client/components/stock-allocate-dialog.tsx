@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { StockItemView } from "@ims/api-client";
 import { AsyncCombobox, Combobox, FormField, FormModal, Input } from "@ims/ui";
 import { fetchStockItemOptions, resolveStockItemOption } from "@/lib/async-pickers";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 
 export interface StockAllocateDialogProps {
   open: boolean;
@@ -81,28 +82,39 @@ export function StockAllocateDialog({
       {extraFields}
 
       <FormField label="Stock Item" required error={fieldErrors?.stockItemId}>
-        {fetchOptions ? (
-          <AsyncCombobox
-            title="Select Stock Item"
-            value={stockItemId}
-            fetchOptions={fetchOptions}
-            resolveSelected={resolveStockItemOption}
-            onValueChange={onStockItemChange}
-            placeholder="Select available stock…"
-            searchPlaceholder="Search serial, batch, or location…"
-          />
-        ) : (
-          <Combobox
-            value={stockItemId}
-            onValueChange={onStockItemChange}
-            placeholder="Select available stock…"
-            searchPlaceholder="Search stock lots…"
-            options={availableStock.map((s) => ({
-              value: s.id,
-              label: `${s.locationPathString ?? "Unassigned"} · Qty: ${s.quantity}${s.serialNumber ? ` · SN: ${s.serialNumber}` : ""}${s.batchCode ? ` · Batch: ${s.batchCode}` : ""}`,
-            }))}
-          />
-        )}
+        <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            {fetchOptions ? (
+              <AsyncCombobox
+                title="Select Stock Item"
+                value={stockItemId}
+                fetchOptions={fetchOptions}
+                resolveSelected={resolveStockItemOption}
+                onValueChange={onStockItemChange}
+                placeholder="Select available stock…"
+                searchPlaceholder="Search serial, batch, or location…"
+              />
+            ) : (
+              <Combobox
+                value={stockItemId}
+                onValueChange={onStockItemChange}
+                placeholder="Select available stock…"
+                searchPlaceholder="Search stock lots…"
+                options={availableStock.map((s) => ({
+                  value: s.id,
+                  label: `${s.locationPathString ?? "Unassigned"} · Qty: ${s.quantity}${s.serialNumber ? ` · SN: ${s.serialNumber}` : ""}${s.batchCode ? ` · Batch: ${s.batchCode}` : ""}`,
+                }))}
+              />
+            )}
+          </div>
+          {(partId || selectedStock?.partId) && (
+            <StockSummaryPopover
+              partId={partId ?? selectedStock?.partId ?? ""}
+              stockItemId={stockItemId || null}
+              context="allocate"
+            />
+          )}
+        </div>
       </FormField>
 
       <FormField label="Quantity" required hint={helperText} error={fieldErrors?.quantity}>

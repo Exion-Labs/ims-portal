@@ -68,6 +68,7 @@ import { EditModeHint } from "@/components/edit-mode-hint";
 import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import {
   Boxes,
   CheckCircle2,
@@ -107,7 +108,10 @@ function StockAndLocationsPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchParts = useMemo(() => fetchPartOptions(), []);
+  const fetchParts = useMemo(
+    () => fetchPartOptions({ baseCurrency: me?.baseCurrency }),
+    [me?.baseCurrency]
+  );
 
   // Filters
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);
@@ -118,6 +122,7 @@ function StockAndLocationsPageContent() {
   const [pageSize, setPageSize] = useState(25);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedItems, setSelectedItems] = useState<StockItemView[]>([]);
+  const [selectionResetKey, setSelectionResetKey] = useState(0);
   const [showImporter, setShowImporter] = useState(false);
 
   // Reconciliation status
@@ -597,6 +602,7 @@ function StockAndLocationsPageContent() {
         }),
       });
       setSelectedItems([]);
+      setSelectionResetKey((k) => k + 1);
       toast.success(`Merged ${count} stock batches`);
       await Promise.all([loadStock(), loadMetadata()]);
     } catch (err) {
@@ -1156,6 +1162,7 @@ function StockAndLocationsPageContent() {
               }
               enableRowSelection
               onSelectedRowsChange={setSelectedItems}
+              selectionResetKey={selectionResetKey}
               pageIndex={pageIndex}
               pageSize={pageSize}
               onPageSizeChange={(next) => {
@@ -1311,7 +1318,13 @@ function StockAndLocationsPageContent() {
         </div>
       </div>
 
-      <BulkActionBar selectedCount={selectedItems.length} onClear={() => setSelectedItems([])}>
+      <BulkActionBar
+        selectedCount={selectedItems.length}
+        onClear={() => {
+          setSelectedItems([]);
+          setSelectionResetKey((k) => k + 1);
+        }}
+      >
         {selectedItems.length >= 2 && (
           <Button
             type="button"
@@ -1337,17 +1350,24 @@ function StockAndLocationsPageContent() {
         onSubmit={handleCreateStock}
       >
         <FormField label="Part" required error={createStockFieldErrors.partId}>
-          <AsyncCombobox
-            title="Select Part"
-            value={createStockForm.partId}
-            fetchOptions={fetchParts}
-            resolveSelected={resolvePartOption}
-            onValueChange={(val) =>
-              setCreateStockForm({ ...createStockForm, partId: val })
-            }
-            placeholder="Select part…"
-            searchPlaceholder="Search parts by SKU or name…"
-          />
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <AsyncCombobox
+                title="Select Part"
+                value={createStockForm.partId}
+                fetchOptions={fetchParts}
+                resolveSelected={resolvePartOption}
+                onValueChange={(val) =>
+                  setCreateStockForm({ ...createStockForm, partId: val })
+                }
+                placeholder="Select part…"
+                searchPlaceholder="Search parts by SKU or name…"
+              />
+            </div>
+            {createStockForm.partId && (
+              <StockSummaryPopover partId={createStockForm.partId} context="stock" />
+            )}
+          </div>
         </FormField>
 
         <FormField label="Storage Location (Non-structural)">
