@@ -7,15 +7,131 @@ import {
   PartView,
   SalesOrderView,
   StockItemView,
+  StockSummaryView,
   SupplierPartView,
+  SupplierPriceBreakView,
 } from "@ims/api-client";
-import type { AsyncComboboxPage, ComboboxOption } from "@ims/ui";
+import { formatMoney, type AsyncComboboxPage, type ComboboxOption } from "@ims/ui";
 
-export function partToOption(p: PartView): ComboboxOption {
+export type PartPickerContext = "sales" | "purchasing" | "stock";
+
+export interface PartOptionMeta {
+  part: PartView;
+  stockSummary: StockSummaryView | null;
+  sellingPrice: number | null;
+  costPrice: number | null;
+}
+
+export interface SupplierPartOptionMeta {
+  supplierPart: SupplierPartView;
+  stockSummary: StockSummaryView | null;
+}
+
+function readNumericMeta(meta: Record<string, unknown> | undefined, key: string): number | null {
+  const raw = meta?.[key];
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function readStringMeta(meta: Record<string, unknown> | undefined, key: string): string | null {
+  const raw = meta?.[key];
+  if (typeof raw === "string" && raw.trim() !== "") return raw.trim();
+  return null;
+}
+
+export function resolveBestBreakPrice(
+  priceBreaks: SupplierPriceBreakView[] | undefined,
+  quantity = 1
+): SupplierPriceBreakView | null {
+  if (!priceBreaks || priceBreaks.length === 0) return null;
+  const qty = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+  let best: SupplierPriceBreakView | null = null;
+  for (const pb of priceBreaks) {
+    if (Number(pb.minQuantity) <= qty) {
+      if (!best || Number(pb.minQuantity) > Number(best.minQuantity)) {
+        best = pb;
+      }
+    }
+  }
+  return best;
+}
+
+async function fetchStockSummariesMap(partIds: string[]): Promise<Record<string, StockSummaryView>> {
+  const unique = Array.from(new Set(partIds.filter(Boolean)));
+  if (unique.length === 0) return {};
+  try {
+    return await apiFetch<Record<string, StockSummaryView>>("/api/v1/stock/summaries", {
+      method: "POST",
+      body: JSON.stringify({ partIds: unique }),
+    });
+  } catch {
+    return {};
+  }
+}
+
+export function partToOption(
+  p: PartView,
+  stockSummary?: StockSummaryView | null,
+  context: PartPickerContext = "stock",
+  tenantBaseCurrency?: string | null
+): ComboboxOption<PartOptionMeta> {
+  const sellingPrice = readNumericMeta(p.metadata, "sellingPrice");
+  const costPrice = readNumericMeta(p.metadata, "costPrice");
+  const partCurrency =
+    readStringMeta(p.metadata, "currency") ||
+    (tenantBaseCurrency && tenantBaseCurrency.trim() !== "" ? tenantBaseCurrency.trim() : null) ||
+    "LKR";
+  const avail = stockSummary ? Number(stockSummary.availableStock) : null;
+  const inStock = stockSummary ? Number(stockSummary.inStock) : null;
+
+  let badge: string | undefined;
+  let subtitle: string | undefined;
+
+  if (context === "sales") {
+    badge =
+      sellingPrice != null
+        ? `${partCurrency} ${formatMoney(sellingPrice)}/${p.unit}`
+        : avail != null
+          ? `${avail} ${p.unit}`
+          : p.unit;
+    const parts: string[] = [`Unit: ${p.unit}`];
+    if (avail != null) parts.push(`Avail: ${avail} ${p.unit}`);
+    if (inStock != null && inStock !== avail) parts.push(`In stock: ${inStock}`);
+    if (p.trackable) parts.push("Serialized");
+    subtitle = parts.join(" · ");
+  } else if (context === "purchasing") {
+    badge = avail != null ? `Avail: ${avail} ${p.unit}` : `Unit: ${p.unit}`;
+    const parts: string[] = [`Unit: ${p.unit}`];
+    if (inStock != null) parts.push(`In stock: ${inStock}`);
+    if (Number(p.minimumStock) > 0) parts.push(`Min: ${p.minimumStock}`);
+    if (costPrice != null) parts.push(`Ref cost: ${partCurrency} ${formatMoney(costPrice)}`);
+    subtitle = parts.join(" · ");
+  } else {
+    badge = avail != null ? `${avail} ${p.unit}` : p.unit;
+    const parts: string[] = [`Unit: ${p.unit}`];
+    if (inStock != null) parts.push(`In stock: ${inStock}`);
+    if (Number(p.minimumStock) > 0) parts.push(`Min: ${p.minimumStock}`);
+    if (p.trackable) parts.push("Serialized");
+    if (costPrice != null) parts.push(`Cost: ${partCurrency} ${formatMoney(costPrice)}`);
+    subtitle = parts.join(" · ");
+  }
+
   return {
     value: p.id,
     label: `${p.ipn} — ${p.name}`,
+    badge,
+    subtitle,
     keywords: `${p.ipn} ${p.name} ${p.revision ?? ""}`,
+    meta: {
+      part: p,
+      stockSummary: stockSummary ?? null,
+      sellingPrice,
+      costPrice,
+    },
   };
 }
 
@@ -23,7 +139,12 @@ export function fetchPartOptions(filters?: {
   assembly?: boolean;
   salable?: boolean;
   purchaseable?: boolean;
+  context?: PartPickerContext;
+  baseCurrency?: string | null;
 }) {
+  const context: PartPickerContext =
+    filters?.context ?? (filters?.salable ? "sales" : filters?.purchaseable ? "purchasing" : "stock");
+
   return async (query: string, page: number): Promise<AsyncComboboxPage> => {
     const params = new URLSearchParams({ page: String(page), size: "20" });
     if (query.trim()) params.set("q", query.trim());
@@ -31,17 +152,24 @@ export function fetchPartOptions(filters?: {
     if (filters?.salable !== undefined) params.set("salable", String(filters.salable));
     if (filters?.purchaseable !== undefined) params.set("purchaseable", String(filters.purchaseable));
     const res = await apiFetch<PageResponse<PartView>>(`/api/v1/parts?${params.toString()}`);
+    const summaries = await fetchStockSummariesMap(res.content.map((p) => p.id));
     return {
-      options: res.content.map(partToOption),
+      options: res.content.map((p) =>
+        partToOption(p, summaries[p.id] ?? null, context, filters?.baseCurrency)
+      ),
       hasMore: res.number + 1 < res.totalPages,
     };
   };
 }
 
-export async function resolvePartOption(id: string): Promise<ComboboxOption | null> {
+export async function resolvePartOption(
+  id: string,
+  opts?: { context?: PartPickerContext; baseCurrency?: string | null }
+): Promise<ComboboxOption<PartOptionMeta> | null> {
   if (!id) return null;
   const p = await apiFetch<PartView>(`/api/v1/parts/${id}`);
-  return partToOption(p);
+  const summaries = await fetchStockSummariesMap([p.id]);
+  return partToOption(p, summaries[p.id] ?? null, opts?.context, opts?.baseCurrency);
 }
 
 export function companyToOption(c: CompanyView): ComboboxOption {
@@ -136,17 +264,29 @@ export async function resolveCategoryOption(id: string): Promise<ComboboxOption 
   return categoryToOption(c);
 }
 
-export function stockItemToOption(s: StockItemView): ComboboxOption {
+export function stockItemToOption(s: StockItemView): ComboboxOption<StockItemView> {
   const idTag = s.serialNumber
     ? `SN: ${s.serialNumber}`
     : s.batchCode
       ? `Batch: ${s.batchCode}`
       : `Qty: ${s.quantity}`;
   const loc = s.locationPathString ?? (s.customerId ? "Shipped" : "Unassigned");
+  const subtitleParts: string[] = [loc];
+  if (s.serialNumber) subtitleParts.push(`SN: ${s.serialNumber}`);
+  else if (s.batchCode) subtitleParts.push(`Batch: ${s.batchCode}`);
+  if (s.expiryDate) subtitleParts.push(`Exp: ${s.expiryDate}`);
+  if (s.packaging) subtitleParts.push(s.packaging);
+  if (s.purchasePrice != null) {
+    subtitleParts.push(`Cost: ${s.currency ?? "LKR"} ${formatMoney(s.purchasePrice)}`);
+  }
+
   return {
     value: s.id,
     label: `${s.partIpn} — ${s.partName} (${idTag} · ${loc})`,
+    badge: `${s.quantity} ${s.partUnit ?? "pcs"}`,
+    subtitle: subtitleParts.join(" · "),
     keywords: `${s.partIpn} ${s.partName} ${s.serialNumber ?? ""} ${s.batchCode ?? ""}`,
+    meta: s,
   };
 }
 
@@ -178,7 +318,7 @@ export function fetchStockItemOptions(filters?: {
   };
 }
 
-export async function resolveStockItemOption(id: string): Promise<ComboboxOption | null> {
+export async function resolveStockItemOption(id: string): Promise<ComboboxOption<StockItemView> | null> {
   if (!id) return null;
   const s = await apiFetch<StockItemView>(`/api/v1/stock-items/${id}`);
   return stockItemToOption(s);
@@ -203,7 +343,37 @@ export function fetchSalesOrderOptions(customerId?: string) {
   };
 }
 
-export function fetchSupplierPartOptions(supplierId: string) {
+export function supplierPartToOption(
+  sp: SupplierPartView,
+  stockSummary?: StockSummaryView | null,
+  quantity = 1
+): ComboboxOption<SupplierPartOptionMeta> {
+  const bestBreak = resolveBestBreakPrice(sp.priceBreaks, quantity);
+  const badge = bestBreak
+    ? `${sp.currency} ${formatMoney(bestBreak.unitPrice)}/pack`
+    : "No price break";
+
+  const subParts: string[] = [`1 pack = ${Number(sp.packQuantity)} ${sp.partUnit}`];
+  if (Number(sp.moq) > 1) subParts.push(`MOQ ${Number(sp.moq)}`);
+  if (stockSummary) {
+    subParts.push(`Avail: ${Number(stockSummary.availableStock)} ${sp.partUnit}`);
+    if (Number(stockSummary.onOrder) > 0) subParts.push(`On order: ${Number(stockSummary.onOrder)}`);
+  }
+
+  return {
+    value: sp.id,
+    label: `${sp.sku} — ${sp.partIpn} (${sp.partName})`,
+    badge,
+    subtitle: subParts.join(" · "),
+    keywords: `${sp.sku} ${sp.partIpn} ${sp.partName}`,
+    meta: {
+      supplierPart: sp,
+      stockSummary: stockSummary ?? null,
+    },
+  };
+}
+
+export function fetchSupplierPartOptions(supplierId: string, opts?: { quantity?: number }) {
   return async (query: string, page: number): Promise<AsyncComboboxPage> => {
     if (!supplierId) return { options: [], hasMore: false };
     const params = new URLSearchParams({ page: String(page), size: "20" });
@@ -211,12 +381,11 @@ export function fetchSupplierPartOptions(supplierId: string) {
     const res = await apiFetch<PageResponse<SupplierPartView>>(
       `/api/v1/companies/${supplierId}/supplier-parts?${params.toString()}`
     );
+    const summaries = await fetchStockSummariesMap(res.content.map((sp) => sp.partId));
     return {
-      options: res.content.map((sp) => ({
-        value: sp.id,
-        label: `${sp.sku} — ${sp.partIpn} (${sp.partName})`,
-        keywords: `${sp.sku} ${sp.partIpn} ${sp.partName}`,
-      })),
+      options: res.content.map((sp) =>
+        supplierPartToOption(sp, summaries[sp.partId] ?? null, opts?.quantity ?? 1)
+      ),
       hasMore: res.number + 1 < res.totalPages,
     };
   };

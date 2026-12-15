@@ -190,7 +190,10 @@ export function AsyncCombobox({
                 key={opt.value}
                 value={opt.value}
                 disabled={opt.disabled}
-                className={isMobile ? "min-h-11 py-2.5 text-[14px]" : undefined}
+                className={cn(
+                  isMobile && "min-h-11 py-2.5 text-[14px]",
+                  (opt.subtitle || opt.badge) && "items-start py-2"
+                )}
                 onSelect={() => {
                   setResolvedOption(opt);
                   onValueChange(opt.value, opt);
@@ -200,12 +203,33 @@ export function AsyncCombobox({
                 <Check
                   className={cn(
                     "size-4 shrink-0",
+                    (opt.subtitle || opt.badge) && "mt-0.5",
                     value === opt.value ? "opacity-100 text-primary" : "opacity-0"
                   )}
                 />
-                <span className="truncate" title={opt.label}>
-                  {opt.label}
-                </span>
+                {opt.subtitle || opt.badge ? (
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium" title={opt.label}>
+                        {opt.label}
+                      </span>
+                      {opt.badge && (
+                        <span className="shrink-0 font-mono text-[11px] font-medium text-foreground">
+                          {opt.badge}
+                        </span>
+                      )}
+                    </div>
+                    {opt.subtitle && (
+                      <div className="truncate text-[11px] leading-snug text-muted-foreground">
+                        {opt.subtitle}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <span className="truncate" title={opt.label}>
+                    {opt.label}
+                  </span>
+                )}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -278,7 +302,14 @@ export function AsyncCombobox({
       ) : (
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       )}
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] min-w-[240px] p-0">
+      <PopoverContent
+        className={cn(
+          "max-w-[calc(100vw-2rem)] p-0",
+          options.some((o) => Boolean(o.subtitle) || Boolean(o.badge))
+            ? "w-[max(var(--radix-popover-trigger-width),24rem)] min-w-[260px]"
+            : "w-[var(--radix-popover-trigger-width)] min-w-[240px]"
+        )}
+      >
         {commandContent}
       </PopoverContent>
     </Popover>

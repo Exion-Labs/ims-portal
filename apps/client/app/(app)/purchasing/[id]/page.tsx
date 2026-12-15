@@ -17,18 +17,20 @@ import {
   Alert,
   AlertDescription,
   AsyncCombobox,
+  BulkActionBar,
   Button,
   Card,
+  ColumnDef,
   Combobox,
+  ComboboxOption,
   ConfirmDialog,
+  DataTable,
   DetailPageHeader,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
+  formatMoneyInput,
   Input,
   optionalNonNegativeDecimalSchema,
   optionalTrimmed,
@@ -52,7 +54,14 @@ import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
-import { fetchSupplierPartOptions } from "@/lib/async-pickers";
+import { PurchaseOrderBulkReceiveDialog } from "@/components/purchase-order-bulk-receive-dialog";
+import { PurchaseOrderDocumentDialog } from "@/components/purchase-order-document-dialog";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import {
+  fetchSupplierPartOptions,
+  resolveBestBreakPrice,
+  SupplierPartOptionMeta,
+} from "@/lib/async-pickers";
 import {
   ArrowLeft,
   CreditCard,
@@ -70,11 +79,16 @@ import {
 
 const STATUS_STEPS = ["PENDING", "PLACED", "IN_PROGRESS", "COMPLETE"] as const;
 
+function formatDecimalPriceInput(price: number): string {
+  if (!Number.isFinite(price)) return "";
+  return price.toFixed(6).replace(/\.?0+$/, "");
+}
+
 export default function PurchaseOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const poId = params.id;
-  const { hasPermission } = useEntitlements();
+  const { me, hasPermission } = useEntitlements();
 
   const [po, setPo] = useState<PurchaseOrderView | null>(null);
   const [locations, setLocations] = useState<LocationView[]>([]);
@@ -84,10 +98,16 @@ export default function PurchaseOrderDetailPage() {
 
   // Add line state
   const [selectedSpId, setSelectedSpId] = useState("");
+  const [selectedSpMeta, setSelectedSpMeta] = useState<SupplierPartOptionMeta | null>(null);
   const [lineQty, setLineQty] = useState("1");
   const [linePrice, setLinePrice] = useState("");
   const [lineDiscountPct, setLineDiscountPct] = useState("");
   const [addingLine, setAddingLine] = useState(false);
+
+  // Bulk receive state
+  const [selectedLines, setSelectedLines] = useState<PurchaseOrderLineView[]>([]);
+  const [selectionResetKey, setSelectionResetKey] = useState(0);
+  const [bulkReceiveLines, setBulkReceiveLines] = useState<PurchaseOrderLineView[] | null>(null);
 
   // Edit line state
   const [editLine, setEditLine] = useState<PurchaseOrderLineView | null>(null);
@@ -112,7 +132,7 @@ export default function PurchaseOrderDetailPage() {
   const [receiving, setReceiving] = useState(false);
 
   // Printable Document preview
-  const [docHtml, setDocHtml] = useState<string | null>(null);
+  const [showDocDialog, setShowDocDialog] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [removeLineTarget, setRemoveLineTarget] = useState<PurchaseOrderLineView | null>(null);
 
@@ -356,6 +376,7 @@ export default function PurchaseOrderDetailPage() {
         { method: "POST" }
       );
       setPo(updated);
+      setSelectionResetKey((k) => k + 1);
       if (action === "place") toast.success("Purchase order placed", { description: updated.reference });
       else if (action === "cancel") toast.info("Purchase order cancelled", { description: updated.reference });
       else toast.info("Purchase order put on hold", { description: updated.reference });
@@ -416,19 +437,9 @@ export default function PurchaseOrderDetailPage() {
     }
   }
 
-  async function handleOpenDocument() {
+  function handleOpenDocument() {
     if (!po) return;
-    try {
-      const res = await fetch(`/api/v1/purchase-orders/${po.id}/document`);
-      if (!res.ok) {
-        toast.error("Failed to load PO document");
-        return;
-      }
-      const html = await res.text();
-      setDocHtml(html);
-    } catch {
-      toast.error("Failed to load PO document");
-    }
+    setShowDocDialog(true);
   }
 
   if (loading) {
@@ -444,6 +455,179 @@ export default function PurchaseOrderDetailPage() {
     canEditLines && po.lines.every((l) => Number(l.received) === 0);
   const canReceive =
     hasPermission("ORDER:UPDATE") && (po.status === "PLACED" || po.status === "IN_PROGRESS");
+  const openReceiveLines = po.lines.filter((l) => Number(l.remaining) > 0);
+
+  const selectedAutoBreak = selectedSpMeta
+    ? resolveBestBreakPrice(selectedSpMeta.supplierPart.priceBreaks, Number(lineQty || 1))
+    : null;
+  const linePricePlaceholder = selectedSpMeta
+    ? selectedAutoBreak
+      ? `Auto: ${formatMoney(selectedAutoBreak.unitPrice)} ${po.currency}/pack`
+      : `Auto: 0.00 (no break)`
+    : `Auto (${po.currency}/pack)`;
+
+  const poLineColumns: ColumnDef<PurchaseOrderLineView>[] = [
+    {
+      accessorKey: "supplierSku",
+      header: "Supplier SKU",
+      cell: ({ row }) => <span className="font-mono font-semibold">{row.original.supplierSku}</span>,
+    },
+    {
+      accessorKey: "partIpn",
+      header: "Part",
+      cell: ({ row }) => {
+        const l = row.original;
+        return (
+          <div className="flex items-start gap-1">
+            <div className="min-w-0">
+              <Link
+                href={`/parts/${l.partId}`}
+                className="font-mono text-primary hover:underline"
+              >
+                {l.partIpn}
+              </Link>
+              <div className="text-[12px] text-muted-foreground">{l.partName}</div>
+            </div>
+            <StockSummaryPopover
+              partId={l.partId}
+              supplierPartId={l.supplierPartId}
+              supplierId={po.supplierId}
+              quantity={l.quantity}
+              context="po"
+            />
+          </div>
+        );
+      },
+    },
+    {
+      id: "qty",
+      accessorFn: (l) => l.quantity,
+      header: "Ordered / Received",
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const l = row.original;
+        return (
+          <div className="font-mono text-[12px]">
+            <div>
+              {l.received} / {l.quantity} packs
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              ({l.internalQuantityTotal} {l.partUnit} total)
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: "unitPrice",
+      accessorFn: (l) => l.unitPrice,
+      header: "Unit Price",
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const l = row.original;
+        return (
+          <div className="font-mono text-[12px]">
+            {l.discountPercent > 0 ? (
+              <>
+                <div className="text-[11px] text-muted-foreground line-through">
+                  {formatMoney(l.unitPrice)} {l.currency}
+                </div>
+                <div>
+                  {formatMoney(l.netUnitPrice)} {l.currency}
+                </div>
+              </>
+            ) : (
+              <span>
+                {formatMoney(l.unitPrice)} {l.currency}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: "discount",
+      accessorFn: (l) => l.discountPercent,
+      header: "Disc %",
+      meta: { align: "right" },
+      cell: ({ row }) => (
+        <span className="font-mono text-[12px] text-muted-foreground">
+          {row.original.discountPercent > 0 ? `${Number(row.original.discountPercent)}%` : "—"}
+        </span>
+      ),
+    },
+    {
+      id: "total",
+      accessorFn: (l) => l.lineTotal,
+      header: "Line Total",
+      meta: { align: "right" },
+      cell: ({ row }) => (
+        <span className="font-mono text-[12px] font-semibold">
+          {formatMoney(row.original.lineTotal)} {row.original.currency}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      enableSorting: false,
+      header: "Actions",
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const l = row.original;
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            {canReceive && l.remaining > 0 && (
+              <Button
+                type="button"
+                variant="success"
+                size="xs"
+                onClick={() => {
+                  setReceiveLine(l);
+                  setRecvQtyPacks(String(l.remaining));
+                  setRecvLocationId(
+                    l.destinationLocationId ?? po.destinationLocationId ?? ""
+                  );
+                  setRecvBatchCode("");
+                  setRecvNotes("");
+                  setRecvError(null);
+                }}
+              >
+                <PackageCheck className="h-3.5 w-3.5" />
+                <span>Receive</span>
+              </Button>
+            )}
+            {canEditLines && l.received === 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  title="Edit line"
+                  onClick={() => {
+                    setEditLine(l);
+                    setEditLineQty(String(l.quantity));
+                    setEditLinePrice(formatMoneyInput(l.unitPrice));
+                    setEditLineDiscountPct(String(l.discountPercent ?? 0));
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setRemoveLineTarget(l)}
+                  className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
@@ -599,18 +783,21 @@ export default function PurchaseOrderDetailPage() {
           items={[
             {
               label: "Order Total",
-              value: `${Number(po.totalAmount).toLocaleString()} ${po.currency}`,
-              hint: `Base: ${Number(po.totalAmountInBase).toLocaleString()} ${po.tenantBaseCurrency}`,
+              value: `${formatMoney(po.totalAmount)} ${po.currency}`,
+              hint:
+                po.tenantBaseCurrency && po.currency !== po.tenantBaseCurrency
+                  ? `Base: ${formatMoney(po.totalAmountInBase)} ${po.tenantBaseCurrency}`
+                  : undefined,
               mono: true,
             },
             {
               label: "Paid / Offset",
-              value: `${(Number(po.paidAmount ?? 0) + Number(po.appliedRtvOffsetAmount ?? 0)).toLocaleString()} ${po.currency}`,
+              value: `${formatMoney(Number(po.paidAmount ?? 0) + Number(po.appliedRtvOffsetAmount ?? 0))} ${po.currency}`,
               mono: true,
             },
             {
               label: "Balance Due",
-              value: `${Number(po.balanceDue ?? 0).toLocaleString()} ${po.currency}`,
+              value: `${formatMoney(po.balanceDue ?? 0)} ${po.currency}`,
               mono: true,
             },
             {
@@ -623,22 +810,51 @@ export default function PurchaseOrderDetailPage() {
 
         {/* Line Items Builder & Table */}
         <Card className="space-y-4">
-          <h2 className="text-[15px] font-semibold text-foreground">Purchase Order Line Items</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-foreground">Purchase Order Line Items</h2>
+            {canReceive && openReceiveLines.length > 0 && (
+              <Button
+                type="button"
+                variant="success"
+                size="sm"
+                onClick={() => setBulkReceiveLines(openReceiveLines)}
+              >
+                <PackageCheck className="h-4 w-4" />
+                <span>Receive All Remaining ({openReceiveLines.length})</span>
+              </Button>
+            )}
+          </div>
 
           {canEditLines && (
             <form
               onSubmit={handleAddLine}
               className="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-border bg-background p-3"
             >
-              <div className="w-full min-w-0 sm:min-w-[260px] sm:flex-1">
-                {fetchSupplierParts && (
-                  <AsyncCombobox
-                    title="Select Supplier SKU"
-                    value={selectedSpId}
-                    fetchOptions={fetchSupplierParts}
-                    onValueChange={setSelectedSpId}
-                    placeholder="Select supplier SKU…"
-                    searchPlaceholder="Search supplier SKUs…"
+              <div className="flex w-full min-w-0 items-center gap-1.5 sm:min-w-[260px] sm:flex-1">
+                <div className="min-w-0 flex-1">
+                  {fetchSupplierParts && (
+                    <AsyncCombobox
+                      title="Select Supplier SKU"
+                      value={selectedSpId}
+                      fetchOptions={fetchSupplierParts}
+                      onValueChange={(val, opt) => {
+                        setSelectedSpId(val);
+                        const meta = (opt as ComboboxOption<SupplierPartOptionMeta> | undefined)?.meta ?? null;
+                        setSelectedSpMeta(meta);
+                      }}
+                      placeholder="Select supplier SKU…"
+                      searchPlaceholder="Search supplier SKUs…"
+                    />
+                  )}
+                </div>
+                {selectedSpMeta?.supplierPart.partId && (
+                  <StockSummaryPopover
+                    partId={selectedSpMeta.supplierPart.partId}
+                    supplierPartId={selectedSpId}
+                    supplierId={po.supplierId}
+                    quantity={lineQty}
+                    context="po"
+                    onApplyPrice={(p) => setLinePrice(formatDecimalPriceInput(p))}
                   />
                 )}
               </div>
@@ -662,8 +878,8 @@ export default function PurchaseOrderDetailPage() {
                 min="0"
                 value={linePrice}
                 onChange={(e) => setLinePrice(e.target.value)}
-                placeholder={`Auto (${po.currency}/pack)`}
-                className="min-w-[120px] flex-1 bg-card font-mono sm:w-36 sm:flex-none"
+                placeholder={linePricePlaceholder}
+                className="min-w-[140px] flex-1 bg-card font-mono sm:w-44 sm:flex-none"
               />
 
               <Input
@@ -685,165 +901,54 @@ export default function PurchaseOrderDetailPage() {
             </form>
           )}
 
-          <ResponsiveSubTable
+          <DataTable
+            columns={poLineColumns}
             data={po.lines}
-            getRowKey={(l) => l.id}
+            getRowId={(l) => l.id}
+            enableRowSelection={canReceive ? (l) => Number(l.remaining) > 0 : false}
+            onSelectedRowsChange={setSelectedLines}
+            selectionResetKey={selectionResetKey}
+            showColumnToggle={false}
+            scrollable
             emptyTitle="No line items added yet."
-            columns={[
-              {
-                key: "sku",
-                header: "Supplier SKU",
-                cell: (l) => <span className="font-mono font-semibold">{l.supplierSku}</span>,
-              },
-              {
-                key: "part",
-                header: "Part",
-                cell: (l) => (
-                  <div>
-                    <Link
-                      href={`/parts/${l.partId}`}
-                      className="font-mono text-primary hover:underline"
-                    >
-                      {l.partIpn}
-                    </Link>
-                    <div className="text-[12px] text-muted-foreground">{l.partName}</div>
-                  </div>
-                ),
-              },
-              {
-                key: "qty",
-                header: "Ordered / Received",
-                align: "right",
-                cell: (l) => (
-                  <div className="font-mono text-[12px]">
-                    <div>
-                      {l.received} / {l.quantity} packs
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      ({l.internalQuantityTotal} {l.partUnit} total)
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                key: "unitPrice",
-                header: "Unit Price",
-                align: "right",
-                cell: (l) => (
-                  <div className="font-mono text-[12px]">
-                    {l.discountPercent > 0 ? (
-                      <>
-                        <div className="text-[11px] text-muted-foreground line-through">
-                          {l.unitPrice} {l.currency}
-                        </div>
-                        <div>
-                          {l.netUnitPrice} {l.currency}
-                        </div>
-                      </>
-                    ) : (
-                      <span>
-                        {l.unitPrice} {l.currency}
-                      </span>
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "discount",
-                header: "Disc %",
-                align: "right",
-                cell: (l) => (
-                  <span className="font-mono text-[12px] text-muted-foreground">
-                    {l.discountPercent > 0 ? `${Number(l.discountPercent)}%` : "—"}
-                  </span>
-                ),
-              },
-              {
-                key: "total",
-                header: "Line Total",
-                align: "right",
-                cell: (l) => (
-                  <span className="font-mono text-[12px] font-semibold">
-                    {l.lineTotal} {l.currency}
-                  </span>
-                ),
-              },
-              {
-                key: "actions",
-                header: "Actions",
-                align: "right",
-                cell: (l) => (
-                  <div className="flex items-center justify-end gap-1.5">
-                    {canReceive && l.remaining > 0 && (
-                      <Button
-                        type="button"
-                        variant="success"
-                        size="xs"
-                        onClick={() => {
-                          setReceiveLine(l);
-                          setRecvQtyPacks(String(l.remaining));
-                          setRecvLocationId(
-                            l.destinationLocationId ?? po.destinationLocationId ?? ""
-                          );
-                          setRecvBatchCode("");
-                          setRecvNotes("");
-                          setRecvError(null);
-                        }}
-                      >
-                        <PackageCheck className="h-3.5 w-3.5" />
-                        <span>Receive</span>
-                      </Button>
-                    )}
-                    {canEditLines && l.received === 0 && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          title="Edit line"
-                          onClick={() => {
-                            setEditLine(l);
-                            setEditLineQty(String(l.quantity));
-                            setEditLinePrice(String(l.unitPrice));
-                            setEditLineDiscountPct(String(l.discountPercent ?? 0));
-                          }}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => setRemoveLineTarget(l)}
-                          className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-            renderMobileCard={(l) => (
+            renderMobileCard={(l, { isSelected, toggleSelected, canSelect }) => (
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="font-mono font-semibold text-foreground">{l.supplierSku}</span>
-                    <div className="truncate text-[12px] text-muted-foreground">
-                      <Link href={`/parts/${l.partId}`} className="font-mono text-primary hover:underline">
-                        {l.partIpn}
-                      </Link>{" "}
-                      · {l.partName}
+                  <div className="flex min-w-0 items-start gap-2">
+                    {canReceive && (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={!canSelect}
+                        onChange={toggleSelected}
+                        aria-label={`Select ${l.partIpn}`}
+                        className="mt-1 h-4 w-4 rounded border-border accent-primary disabled:opacity-40"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <span className="font-mono font-semibold text-foreground">{l.supplierSku}</span>
+                      <div className="flex items-center gap-1 truncate text-[12px] text-muted-foreground">
+                        <Link href={`/parts/${l.partId}`} className="font-mono text-primary hover:underline">
+                          {l.partIpn}
+                        </Link>
+                        <span>· {l.partName}</span>
+                        <StockSummaryPopover
+                          partId={l.partId}
+                          supplierPartId={l.supplierPartId}
+                          supplierId={po.supplierId}
+                          quantity={l.quantity}
+                          context="po"
+                        />
+                      </div>
                     </div>
                   </div>
                   <div className="shrink-0 text-right font-mono font-semibold">
-                    {l.lineTotal} {l.currency}
+                    {formatMoney(l.lineTotal)} {l.currency}
                   </div>
                 </div>
                 <div className="flex items-center justify-between font-mono text-[12px] text-muted-foreground">
                   <span>Received: {l.received} / {l.quantity} packs</span>
-                  <span>{l.unitPrice} {l.currency}/pack</span>
+                  <span>{formatMoney(l.unitPrice)} {l.currency}/pack</span>
                 </div>
                 {(canReceive && l.remaining > 0) || (canEditLines && l.received === 0) ? (
                   <div className="flex items-center gap-2 pt-1">
@@ -888,12 +993,12 @@ export default function PurchaseOrderDetailPage() {
             <div className="w-full max-w-xs space-y-1.5">
               <div className="flex justify-between text-muted-foreground">
                 <span>Merchandise Subtotal</span>
-                <span className="font-mono">{Number(po.subtotal).toLocaleString()} {po.currency}</span>
+                <span className="font-mono">{formatMoney(po.subtotal)} {po.currency}</span>
               </div>
               {po.lineDiscountTotal > 0 && (
                 <div className="flex justify-between text-[var(--status-success-fg)]">
                   <span>Line Discounts Included</span>
-                  <span className="font-mono">-{Number(po.lineDiscountTotal).toLocaleString()} {po.currency}</span>
+                  <span className="font-mono">-{formatMoney(po.lineDiscountTotal)} {po.currency}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
@@ -904,7 +1009,7 @@ export default function PurchaseOrderDetailPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[var(--status-success-fg)]">
                     {po.orderDiscountAmount > 0
-                      ? `-${Number(po.orderDiscountAmount).toLocaleString()} ${po.currency}`
+                      ? `-${formatMoney(po.orderDiscountAmount)} ${po.currency}`
                       : "—"}
                   </span>
                   {canEditOrderDiscount && (
@@ -927,12 +1032,12 @@ export default function PurchaseOrderDetailPage() {
               {po.extraLinesTotal > 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Extra Charges</span>
-                  <span className="font-mono">+{Number(po.extraLinesTotal).toLocaleString()} {po.currency}</span>
+                  <span className="font-mono">+{formatMoney(po.extraLinesTotal)} {po.currency}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
                 <span>Net Total</span>
-                <span className="font-mono">{Number(po.totalAmount).toLocaleString()} {po.currency}</span>
+                <span className="font-mono">{formatMoney(po.totalAmount)} {po.currency}</span>
               </div>
             </div>
           </div>
@@ -949,40 +1054,56 @@ export default function PurchaseOrderDetailPage() {
           onSubmit={handleEditLineSubmit}
         >
           {editLine && (
-            <div className="grid grid-cols-3 gap-3">
-              <FormField label="Qty (Packs)" required>
-                <Input
-                  type="number"
-                  step="any"
-                  min="0.0001"
-                  required
-                  value={editLineQty}
-                  onChange={(e) => setEditLineQty(e.target.value)}
-                  className="font-mono"
+            <>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                <span className="font-medium text-foreground">
+                  {editLine.partIpn} · {editLine.partName}
+                </span>
+                <StockSummaryPopover
+                  partId={editLine.partId}
+                  supplierPartId={editLine.supplierPartId}
+                  supplierId={po.supplierId}
+                  quantity={editLineQty}
+                  context="po"
+                  triggerVariant="pill"
+                  onApplyPrice={(p) => setEditLinePrice(formatDecimalPriceInput(p))}
                 />
-              </FormField>
-              <FormField label={`Unit Price (${po.currency})`}>
-                <Input
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={editLinePrice}
-                  onChange={(e) => setEditLinePrice(e.target.value)}
-                  className="font-mono"
-                />
-              </FormField>
-              <FormField label="Disc %">
-                <Input
-                  type="number"
-                  step="any"
-                  min="0"
-                  max="100"
-                  value={editLineDiscountPct}
-                  onChange={(e) => setEditLineDiscountPct(e.target.value)}
-                  className="font-mono"
-                />
-              </FormField>
-            </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <FormField label="Qty (Packs)" required>
+                  <Input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    required
+                    value={editLineQty}
+                    onChange={(e) => setEditLineQty(e.target.value)}
+                    className="font-mono"
+                  />
+                </FormField>
+                <FormField label={`Unit Price (${po.currency})`}>
+                  <Input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={editLinePrice}
+                    onChange={(e) => setEditLinePrice(e.target.value)}
+                    className="font-mono"
+                  />
+                </FormField>
+                <FormField label="Disc %">
+                  <Input
+                    type="number"
+                    step="any"
+                    min="0"
+                    max="100"
+                    value={editLineDiscountPct}
+                    onChange={(e) => setEditLineDiscountPct(e.target.value)}
+                    className="font-mono"
+                  />
+                </FormField>
+              </div>
+            </>
           )}
         </FormModal>
 
@@ -1026,15 +1147,24 @@ export default function PurchaseOrderDetailPage() {
         >
           {receiveLine && (
             <>
-              <div className="rounded-[8px] bg-background p-3 text-[12px]">
+              <div className="flex items-start justify-between gap-2 rounded-[8px] bg-background p-3 text-[12px]">
                 <div>
-                  Remaining: <strong>{receiveLine.remaining}</strong> packs (×{" "}
-                  {receiveLine.packQuantity} {receiveLine.partUnit}/pack)
+                  <div>
+                    Remaining: <strong>{receiveLine.remaining}</strong> packs (×{" "}
+                    {receiveLine.packQuantity} {receiveLine.partUnit}/pack)
+                  </div>
+                  <div className="mt-0.5 font-mono text-primary">
+                    Receiving {Number(recvQtyPacks || 0) * receiveLine.packQuantity}{" "}
+                    {receiveLine.partUnit} into warehouse stock
+                  </div>
                 </div>
-                <div className="mt-0.5 font-mono text-primary">
-                  Receiving {Number(recvQtyPacks || 0) * receiveLine.packQuantity}{" "}
-                  {receiveLine.partUnit} into warehouse stock
-                </div>
+                <StockSummaryPopover
+                  partId={receiveLine.partId}
+                  supplierPartId={receiveLine.supplierPartId}
+                  supplierId={po.supplierId}
+                  context="po"
+                  triggerVariant="pill"
+                />
               </div>
 
               <FormField label="Quantity (Packs)" required>
@@ -1077,20 +1207,44 @@ export default function PurchaseOrderDetailPage() {
         </FormModal>
 
         {/* Dialog: Printable PO Document Preview */}
-        <Dialog open={Boolean(docHtml)} onOpenChange={(open) => !open && setDocHtml(null)}>
-          <DialogContent className="p-0 sm:max-w-4xl">
-            <DialogHeader className="px-5 pt-4 pb-3">
-              <DialogTitle>Purchase Order Document · {po.reference}</DialogTitle>
-            </DialogHeader>
-            {docHtml && (
-              <iframe
-                title="PO Document"
-                srcDoc={docHtml}
-                className="h-[75vh] w-full border-0"
-              />
-            )}
-          </DialogContent>
-        </Dialog>
+        <PurchaseOrderDocumentDialog
+          open={showDocDialog}
+          onOpenChange={setShowDocDialog}
+          order={po}
+          buyerName={me?.tenantName ?? "IMS Store"}
+        />
+
+        {/* Dialog: Bulk Receive Lines */}
+        <PurchaseOrderBulkReceiveDialog
+          open={Boolean(bulkReceiveLines)}
+          onOpenChange={(open) => !open && setBulkReceiveLines(null)}
+          po={po}
+          lines={bulkReceiveLines ?? []}
+          locations={locations}
+          onReceived={async () => {
+            setSelectedLines([]);
+            setSelectionResetKey((k) => k + 1);
+            await loadAll();
+          }}
+        />
+
+        <BulkActionBar
+          selectedCount={selectedLines.length}
+          onClear={() => {
+            setSelectedLines([]);
+            setSelectionResetKey((k) => k + 1);
+          }}
+        >
+          <Button
+            type="button"
+            variant="success"
+            size="sm"
+            onClick={() => setBulkReceiveLines(selectedLines)}
+          >
+            <PackageCheck className="h-4 w-4" />
+            <span>Receive {selectedLines.length} Line{selectedLines.length === 1 ? "" : "s"}</span>
+          </Button>
+        </BulkActionBar>
 
         {/* Confirm Cancel PO */}
         <ConfirmDialog

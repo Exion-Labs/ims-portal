@@ -32,7 +32,18 @@ export function printA4HtmlElement(
       body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 0; font-size: 13px; line-height: 1.45; }
       table { width: 100%; border-collapse: collapse; margin-top: 16px; }
       th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #4b5563; border-bottom: 1px solid #d1d5db; padding: 8px 6px; }
-      td { padding: 8px 6px; border-bottom: 1px solid #f3f4f6; }
+      td { padding: 8px 6px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+      .num { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .doc-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 18px; }
+      .doc-org { font-size: 20px; font-weight: 700; }
+      .doc-title { font-size: 20px; font-weight: 700; letter-spacing: 0.04em; text-align: right; }
+      .doc-meta { text-align: right; font-size: 12px; color: #4b5563; margin-top: 4px; }
+      .doc-grid { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+      .doc-box-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin-bottom: 4px; }
+      .doc-totals { margin-top: 18px; margin-left: auto; width: 320px; font-size: 13px; }
+      .doc-totals-row { display: flex; justify-content: space-between; padding: 3px 0; }
+      .doc-totals-grand { border-top: 2px solid #111827; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; display: flex; justify-content: space-between; }
+      .doc-footer { margin-top: 28px; border-top: 1px solid #e5e7eb; padding-top: 12px; font-size: 12px; color: #6b7280; display: flex; justify-content: space-between; }
       ${extraCss}
     </style>
   </head>

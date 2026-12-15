@@ -14,6 +14,16 @@ import {
 import { Label } from "./components/ui/label";
 import { cn } from "./utils";
 
+export type FormModalSize = "sm" | "md" | "lg" | "xl" | "2xl";
+
+const FORM_MODAL_SIZE_CLASS: Record<FormModalSize, string> = {
+  sm: "sm:max-w-sm",
+  md: "sm:max-w-md",
+  lg: "sm:max-w-lg",
+  xl: "sm:max-w-xl",
+  "2xl": "sm:max-w-2xl",
+};
+
 export interface FormModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,6 +35,7 @@ export interface FormModalProps {
   submitDisabled?: boolean;
   submitVariant?: "default" | "success" | "destructive";
   busy?: boolean;
+  size?: FormModalSize;
   maxWidthClass?: string;
   onSubmit: (e: React.FormEvent) => void | Promise<void>;
   children: React.ReactNode;
@@ -44,7 +55,8 @@ export function FormModal({
   submitDisabled = false,
   submitVariant = "default",
   busy = false,
-  maxWidthClass = "sm:max-w-lg",
+  size = "lg",
+  maxWidthClass,
   onSubmit,
   children,
 }: FormModalProps) {
@@ -64,24 +76,33 @@ export function FormModal({
     }
   }
 
+  const widthClass = maxWidthClass ?? FORM_MODAL_SIZE_CLASS[size];
+
   return (
     <Dialog open={open} onOpenChange={(next) => !isBusy && onOpenChange(next)}>
-      <DialogContent className={maxWidthClass}>
-        <DialogHeader>
+      <DialogContent
+        className={cn(
+          "flex max-h-[88dvh] flex-col overflow-hidden sm:max-h-[88vh] sm:w-full",
+          widthClass
+        )}
+      >
+        <DialogHeader className="shrink-0">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
-        <form onSubmit={handleFormSubmit} className="space-y-3">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <form onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1">
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-          {children}
+            {children}
+          </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="outline"
@@ -110,6 +131,7 @@ export function FormField({
   required,
   hint,
   error,
+  reserveFeedbackSpace = false,
   className,
   children,
 }: {
@@ -118,6 +140,7 @@ export function FormField({
   required?: boolean;
   hint?: string;
   error?: string;
+  reserveFeedbackSpace?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -128,19 +151,37 @@ export function FormField({
         })
       : children;
 
+  const feedback = error ? (
+    <p
+      role="alert"
+      title={reserveFeedbackSpace ? error : undefined}
+      className={cn(
+        "text-[11px] leading-4 font-medium text-[var(--status-danger-fg)]",
+        reserveFeedbackSpace && "truncate"
+      )}
+    >
+      {error}
+    </p>
+  ) : hint ? (
+    <p
+      title={reserveFeedbackSpace ? hint : undefined}
+      className={cn(
+        "text-[11px] leading-4 text-muted-foreground",
+        reserveFeedbackSpace && "truncate"
+      )}
+    >
+      {hint}
+    </p>
+  ) : null;
+
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn("min-w-0 space-y-1", className)}>
       <Label htmlFor={htmlFor}>
         <span>{label}</span>
         {required && <span className="text-[var(--status-danger-fg)]">*</span>}
       </Label>
       {control}
-      {error && (
-        <p role="alert" className="text-[11px] font-medium text-[var(--status-danger-fg)]">
-          {error}
-        </p>
-      )}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {reserveFeedbackSpace ? <div className="h-4">{feedback}</div> : feedback}
     </div>
   );
 }

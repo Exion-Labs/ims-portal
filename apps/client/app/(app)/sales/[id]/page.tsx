@@ -19,6 +19,7 @@ import {
   Button,
   Card,
   Combobox,
+  ComboboxOption,
   ConfirmDialog,
   DetailPageHeader,
   Dialog,
@@ -29,6 +30,8 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
+  formatMoneyInput,
   Input,
   Label,
   PageSkeleton,
@@ -51,7 +54,8 @@ import { buildPaymentHistoryColumns } from "@/components/payment-history-columns
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
-import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
+import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
 
 export default function SalesOrderDetailPage() {
@@ -306,15 +310,15 @@ export default function SalesOrderDetailPage() {
         <StatGrid
           columns={4}
           items={[
-            { label: "Order Total", value: `${orderTotal.toLocaleString()} ${so.currency}`, mono: true, hint: `${so.lines.length} line(s)` },
+            { label: "Order Total", value: `${formatMoney(orderTotal)} ${so.currency}`, mono: true, hint: `${so.lines.length} line(s)` },
             {
               label: "Paid / Offset",
-              value: `${(Number(so.paidAmount ?? 0) + Number(so.appliedRmaOffsetAmount ?? 0)).toLocaleString()} ${so.currency}`,
+              value: `${formatMoney(Number(so.paidAmount ?? 0) + Number(so.appliedRmaOffsetAmount ?? 0))} ${so.currency}`,
               mono: true,
             },
             {
               label: "Balance Due",
-              value: `${Number(so.balanceDue ?? 0).toLocaleString()} ${so.currency}`,
+              value: `${formatMoney(so.balanceDue ?? 0)} ${so.currency}`,
               mono: true,
             },
             {
@@ -343,10 +347,13 @@ export default function SalesOrderDetailPage() {
                 key: "part",
                 header: "Part",
                 cell: (line) => (
-                  <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
-                    {line.partIpn ? `${line.partIpn} · ` : ""}
-                    {line.partName}
-                  </Link>
+                  <div className="flex items-center gap-1">
+                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                      {line.partIpn ? `${line.partIpn} · ` : ""}
+                      {line.partName}
+                    </Link>
+                    <StockSummaryPopover partId={line.partId} quantity={line.quantity} context="so" />
+                  </div>
                 ),
               },
               {
@@ -377,15 +384,15 @@ export default function SalesOrderDetailPage() {
                       line.discountPercent > 0 ? (
                         <>
                           <div className="text-[11px] text-muted-foreground line-through">
-                            {Number(line.salePrice).toLocaleString()} {line.salePriceCurrency ?? so.currency}
+                            {formatMoney(line.salePrice)} {line.salePriceCurrency ?? so.currency}
                           </div>
                           <div>
-                            {Number(line.netSalePrice ?? line.salePrice).toLocaleString()} {so.currency}
+                            {formatMoney(line.netSalePrice ?? line.salePrice)} {so.currency}
                           </div>
                         </>
                       ) : (
                         <span>
-                          {Number(line.salePrice).toLocaleString()} {line.salePriceCurrency ?? so.currency}
+                          {formatMoney(line.salePrice)} {line.salePriceCurrency ?? so.currency}
                         </span>
                       )
                     ) : (
@@ -411,7 +418,7 @@ export default function SalesOrderDetailPage() {
                 cell: (line) => (
                   <span className="font-mono font-semibold">
                     {line.salePrice != null
-                      ? `${Number(line.lineTotal).toLocaleString()} ${so.currency}`
+                      ? `${formatMoney(line.lineTotal)} ${so.currency}`
                       : "—"}
                   </span>
                 ),
@@ -449,7 +456,7 @@ export default function SalesOrderDetailPage() {
                             onClick={() => {
                               setEditLine(line);
                               setEditLineQty(String(line.quantity));
-                              setEditLinePrice(line.salePrice != null ? String(line.salePrice) : "");
+                              setEditLinePrice(formatMoneyInput(line.salePrice));
                               setEditLineDiscountPct(String(line.discountPercent ?? 0));
                             }}
                             title="Edit line"
@@ -480,7 +487,7 @@ export default function SalesOrderDetailPage() {
                   </Link>
                   <span className="shrink-0 font-mono text-xs font-semibold">
                     {line.salePrice != null
-                      ? `${Number(line.lineTotal).toLocaleString()} ${so.currency}`
+                      ? `${formatMoney(line.lineTotal)} ${so.currency}`
                       : "—"}
                   </span>
                 </div>
@@ -523,7 +530,7 @@ export default function SalesOrderDetailPage() {
                           onClick={() => {
                             setEditLine(line);
                             setEditLineQty(String(line.quantity));
-                            setEditLinePrice(line.salePrice != null ? String(line.salePrice) : "");
+                            setEditLinePrice(formatMoneyInput(line.salePrice));
                           }}
                           aria-label="Edit line"
                         >
@@ -550,12 +557,12 @@ export default function SalesOrderDetailPage() {
             <div className="w-full max-w-xs space-y-1.5">
               <div className="flex justify-between text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="font-mono">{Number(so.subtotal ?? 0).toLocaleString()} {so.currency}</span>
+                <span className="font-mono">{formatMoney(so.subtotal ?? 0)} {so.currency}</span>
               </div>
               {so.lineDiscountTotal > 0 && (
                 <div className="flex justify-between text-[var(--status-success-fg)]">
                   <span>Line Discounts Included</span>
-                  <span className="font-mono">-{Number(so.lineDiscountTotal).toLocaleString()} {so.currency}</span>
+                  <span className="font-mono">-{formatMoney(so.lineDiscountTotal)} {so.currency}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
@@ -566,7 +573,7 @@ export default function SalesOrderDetailPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[var(--status-success-fg)]">
                     {so.orderDiscountAmount > 0
-                      ? `-${Number(so.orderDiscountAmount).toLocaleString()} ${so.currency}`
+                      ? `-${formatMoney(so.orderDiscountAmount)} ${so.currency}`
                       : "—"}
                   </span>
                   {canEditOrderDiscount && (
@@ -588,7 +595,7 @@ export default function SalesOrderDetailPage() {
               </div>
               <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
                 <span>Grand Total</span>
-                <span className="font-mono">{orderTotal.toLocaleString()} {so.currency}</span>
+                <span className="font-mono">{formatMoney(orderTotal)} {so.currency}</span>
               </div>
             </div>
           </div>
@@ -795,6 +802,18 @@ export default function SalesOrderDetailPage() {
         >
           {editLine && (
             <>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                <span className="font-medium text-foreground">
+                  {editLine.partIpn ? `${editLine.partIpn} · ` : ""}{editLine.partName}
+                </span>
+                <StockSummaryPopover
+                  partId={editLine.partId}
+                  quantity={editLineQty}
+                  context="so"
+                  triggerVariant="pill"
+                  onApplyPrice={(p) => setEditLinePrice(formatMoneyInput(p))}
+                />
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <FormField label="Quantity" required>
                   <Input
@@ -1081,30 +1100,45 @@ export default function SalesOrderDetailPage() {
             >
               <div className="space-y-1">
                 <Label>Salable Part *</Label>
-                <AsyncCombobox
-                  title="Select Salable Part"
-                  value={linePartId}
-                  fetchOptions={fetchSalableParts}
-                  resolveSelected={resolvePartOption}
-                  onValueChange={(val) => {
-                    setLinePartId(val);
-                    if (val) {
-                      apiFetch<{ metadata?: Record<string, unknown> }>(`/api/v1/parts/${val}`)
-                        .then((p) => {
-                          const rawPrice = p?.metadata?.sellingPrice;
-                          if (
-                            (typeof rawPrice === "number" && Number.isFinite(rawPrice)) ||
-                            (typeof rawPrice === "string" && rawPrice.trim() !== "" && Number.isFinite(Number(rawPrice)))
-                          ) {
-                            setLinePrice(String(rawPrice));
-                          }
-                        })
-                        .catch(() => {});
-                    }
-                  }}
-                  placeholder="Select part…"
-                  searchPlaceholder="Search salable parts…"
-                />
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <AsyncCombobox
+                      title="Select Salable Part"
+                      value={linePartId}
+                      fetchOptions={fetchSalableParts}
+                      resolveSelected={resolvePartOption}
+                      onValueChange={(val, opt) => {
+                        setLinePartId(val);
+                        const meta = (opt as ComboboxOption<PartOptionMeta> | undefined)?.meta;
+                        if (meta?.sellingPrice != null) {
+                          setLinePrice(String(meta.sellingPrice));
+                        } else if (val) {
+                          apiFetch<{ metadata?: Record<string, unknown> }>(`/api/v1/parts/${val}`)
+                            .then((p) => {
+                              const rawPrice = p?.metadata?.sellingPrice;
+                              if (
+                                (typeof rawPrice === "number" && Number.isFinite(rawPrice)) ||
+                                (typeof rawPrice === "string" && rawPrice.trim() !== "" && Number.isFinite(Number(rawPrice)))
+                              ) {
+                                setLinePrice(String(rawPrice));
+                              }
+                            })
+                            .catch(() => {});
+                        }
+                      }}
+                      placeholder="Select part…"
+                      searchPlaceholder="Search salable parts…"
+                    />
+                  </div>
+                  {linePartId && (
+                    <StockSummaryPopover
+                      partId={linePartId}
+                      quantity={lineQty}
+                      context="so"
+                      onApplyPrice={(p) => setLinePrice(formatMoneyInput(p))}
+                    />
+                  )}
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">

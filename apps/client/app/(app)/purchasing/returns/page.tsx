@@ -20,6 +20,7 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   Input,
   Select,
   SelectContent,
@@ -32,7 +33,6 @@ import {
 import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
@@ -63,6 +63,21 @@ export default function SupplierReturnsPage() {
   const [creatingRtv, setCreatingRtv] = useState(false);
 
   const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
+
+  useEffect(() => {
+    if (me?.baseCurrency) {
+      setRtvForm((prev) => ({ ...prev, currency: me.baseCurrency }));
+    }
+  }, [me?.baseCurrency]);
+
+  function openCreateRtvModal() {
+    setRtvError(null);
+    setRtvForm((prev) => ({
+      ...prev,
+      currency: me?.baseCurrency ?? "LKR",
+    }));
+    setShowCreateRtv(true);
+  }
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -126,7 +141,7 @@ export default function SupplierReturnsPage() {
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs">
             <div className="font-semibold">
-              {Number(row.original.totalReturnValue ?? 0).toLocaleString()} {row.original.currency}
+              {formatMoney(row.original.totalReturnValue ?? 0)} {row.original.currency}
             </div>
             <div className="mt-0.5">
               <OrderStatusBadge status={row.original.settlementStatus} showDot={false} />
@@ -214,10 +229,7 @@ export default function SupplierReturnsPage() {
             hasPermission("ORDER:CREATE")
               ? {
                   label: "New Supplier Return (RTV)",
-                  onClick: () => {
-                    setRtvError(null);
-                    setShowCreateRtv(true);
-                  },
+                  onClick: openCreateRtvModal,
                 }
               : undefined
           }
@@ -235,7 +247,7 @@ export default function SupplierReturnsPage() {
             emptyDescription="Create an RTV to return defective or excess stock back to a supplier."
             emptyAction={
               hasPermission("ORDER:CREATE") ? (
-                <Button type="button" onClick={() => setShowCreateRtv(true)}>
+                <Button type="button" onClick={openCreateRtvModal}>
                   <Plus className="h-4 w-4" />
                   <span>New Supplier Return (RTV)</span>
                 </Button>
@@ -270,7 +282,7 @@ export default function SupplierReturnsPage() {
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>{rtv.resolutionType}</span>
                   <span className="font-mono font-semibold text-foreground">
-                    {Number(rtv.totalReturnValue ?? 0).toLocaleString()} {rtv.currency}
+                    {formatMoney(rtv.totalReturnValue ?? 0)} {rtv.currency}
                   </span>
                 </div>
               </Link>
@@ -302,7 +314,7 @@ export default function SupplierReturnsPage() {
                   body: JSON.stringify({
                     supplierId: rtvForm.supplierId,
                     resolutionType: rtvForm.resolutionType,
-                    currency: rtvForm.currency || "LKR",
+                    currency: me?.baseCurrency || rtvForm.currency || "LKR",
                     description: rtvForm.description.trim() || null,
                     targetDate: rtvForm.targetDate || null,
                   }),
@@ -330,35 +342,27 @@ export default function SupplierReturnsPage() {
               searchPlaceholder="Search suppliers…"
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Resolution Type">
-              <Select
-                value={rtvForm.resolutionType}
-                onValueChange={(v) =>
-                  setRtvForm({
-                    ...rtvForm,
-                    resolutionType: v as "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED",
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="REPLACEMENT">Supplier Replacement</SelectItem>
-                  <SelectItem value="REFUND">Supplier Refund</SelectItem>
-                  <SelectItem value="CREDIT_NOTE">Credit Note</SelectItem>
-                  <SelectItem value="MIXED">Mixed</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Currency">
-              <CurrencySelect
-                value={rtvForm.currency}
-                onValueChange={(val) => setRtvForm({ ...rtvForm, currency: val })}
-              />
-            </FormField>
-          </div>
+          <FormField label="Resolution Type">
+            <Select
+              value={rtvForm.resolutionType}
+              onValueChange={(v) =>
+                setRtvForm({
+                  ...rtvForm,
+                  resolutionType: v as "REPLACEMENT" | "REFUND" | "CREDIT_NOTE" | "MIXED",
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="REPLACEMENT">Supplier Replacement</SelectItem>
+                <SelectItem value="REFUND">Supplier Refund</SelectItem>
+                <SelectItem value="CREDIT_NOTE">Credit Note</SelectItem>
+                <SelectItem value="MIXED">Mixed</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
           <FormField label="Description">
             <Input
               value={rtvForm.description}

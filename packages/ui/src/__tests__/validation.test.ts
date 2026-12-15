@@ -4,6 +4,7 @@ import {
   getApiFieldErrors,
   httpUrlSchema,
   ianaTimezoneSchema,
+  internalSkuSchema,
   isoCurrencySchema,
   nonNegativeDecimalSchema,
   optionalNonNegativeDecimalSchema,
@@ -123,5 +124,26 @@ describe("validation helpers", () => {
     const apiErr = new ApiError(400, "VALIDATION", "Bad", undefined, { sku: "Duplicate" });
     expect(getApiFieldErrors(apiErr)).toEqual({ sku: "Duplicate" });
     expect(getApiFieldErrors(new Error("boom"))).toEqual({});
+  });
+
+  it("normalizes and validates internal SKUs against 1-3 letters + 3 digits", () => {
+    const schema = z.object({ ipn: internalSkuSchema() });
+    expect(validateWithZod(schema, { ipn: " a-001 " })).toEqual({
+      ok: true,
+      data: { ipn: "A-001" },
+    });
+    expect(validateWithZod(schema, { ipn: "el-042" })).toEqual({
+      ok: true,
+      data: { ipn: "EL-042" },
+    });
+    expect(validateWithZod(schema, { ipn: "scn-999" })).toEqual({
+      ok: true,
+      data: { ipn: "SCN-999" },
+    });
+
+    for (const bad of ["", "ITEM-001", "EL-01", "EL-0001", "12-001", "EL001"]) {
+      const res = validateWithZod(schema, { ipn: bad });
+      expect(res.ok).toBe(false);
+    }
   });
 });

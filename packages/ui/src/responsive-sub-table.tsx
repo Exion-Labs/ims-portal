@@ -60,18 +60,45 @@ export function ResponsiveSubTable<T>({
 }) {
   const isMobile = useIsMobileBreakpoint(767);
 
+  const hasPagination =
+    onPageChange !== undefined && pageIndex !== undefined && totalCount !== undefined;
+  const totalPages =
+    totalCount !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
+
   if (data.length === 0) {
+    if (hasPagination && pageIndex > 0) {
+      const recoveryPage = Math.max(0, Math.min(pageIndex - 1, totalPages - 1));
+      return (
+        <div className={cn("p-2", className)}>
+          <EmptyState
+            title={`No records on page ${pageIndex + 1}`}
+            description={
+              totalCount > 0
+                ? `${totalCount} record${totalCount === 1 ? "" : "s"} available on earlier page${totalPages === 1 ? "" : "s"}.`
+                : emptyDescription
+            }
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onPageChange(recoveryPage)}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Previous page</span>
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
       <div className={cn("p-2", className)}>
         <EmptyState title={emptyTitle} description={emptyDescription} />
       </div>
     );
   }
-
-  const hasPagination =
-    onPageChange !== undefined && pageIndex !== undefined && totalCount !== undefined;
-  const totalPages =
-    totalCount !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
 
   return (
     <div className={cn("min-w-0 max-w-full", className)}>

@@ -859,6 +859,23 @@ export interface SupplierPartView {
   createdAt: string;
 }
 
+export interface IpnAvailabilityView {
+  available: boolean;
+  validFormat: boolean;
+  existingPartId: string | null;
+  existingIpn: string | null;
+  existingName: string | null;
+}
+
+export interface SupplierSkuAvailabilityView {
+  available: boolean;
+  existingSupplierPartId: string | null;
+  existingSku: string | null;
+  existingPartId: string | null;
+  existingPartIpn: string | null;
+  existingPartName: string | null;
+}
+
 export interface PurchaseOrderLineView {
   id: string;
   purchaseOrderId: string;
@@ -1179,4 +1196,92 @@ export interface PurchaseReturnOrderView {
   settlements: PurchaseReturnSettlementView[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface QuickLocationBalanceView {
+  locationId: string;
+  locationName: string;
+  locationPathString: string;
+  quantity: number;
+  lotCount: number;
+}
+
+export interface QuickPriceBreakView {
+  id: string;
+  minQuantity: number;
+  unitPrice: number;
+  internalUnitPrice: number;
+  currency: string;
+}
+
+export interface QuickSupplierPartSummaryView {
+  supplierPartId: string;
+  supplierId: string;
+  supplierName: string;
+  sku: string;
+  packQuantity: number;
+  moq: number;
+  multiple: number;
+  leadTimeDays: number | null;
+  currency: string;
+  resolvedAutoPackPrice: number;
+  resolvedAutoInternalUnitPrice: number;
+  autoPriceSource: "PRICE_BREAK" | "NO_PRICE_BREAK_DEFAULTS_ZERO" | string;
+  matchedMinQuantity: number | null;
+  priceBreaks: QuickPriceBreakView[];
+}
+
+export interface QuickPurchaseHistoryItemView {
+  purchaseOrderId: string;
+  poReference: string;
+  poStatus: string;
+  orderDate: string;
+  supplierId: string;
+  supplierName: string;
+  supplierSku: string;
+  sameSupplier: boolean;
+  orderedPacks: number;
+  packQuantity: number;
+  unitPrice: number;
+  discountPercent: number;
+  netPackPrice: number;
+  internalUnitCost: number;
+  currency: string;
+}
+
+export interface QuickStockLotSummaryView {
+  stockItemId: string;
+  locationPathString: string | null;
+  quantity: number;
+  serialNumber: string | null;
+  batchCode: string | null;
+  status: string;
+  expiryDate: string | null;
+  purchasePrice: number | null;
+  currency: string | null;
+  packaging: string | null;
+}
+
+export interface PartQuickSummaryView {
+  partId: string;
+  ipn: string;
+  name: string;
+  description: string | null;
+  categoryPathString: string | null;
+  revision: string;
+  unit: string;
+  minimumStock: number;
+  trackable: boolean;
+  purchaseable: boolean;
+  salable: boolean;
+  currency: string;
+  catalogCostPrice: number | null;
+  catalogSellingPrice: number | null;
+  lowStock: boolean;
+  stock: StockSummaryView | null;
+  topLocations: QuickLocationBalanceView[];
+  selectedLot: QuickStockLotSummaryView | null;
+  selectedSupplierPart: QuickSupplierPartSummaryView | null;
+  otherSupplierParts: QuickSupplierPartSummaryView[];
+  recentPurchases: QuickPurchaseHistoryItemView[];
 }
