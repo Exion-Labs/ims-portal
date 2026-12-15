@@ -2,16 +2,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { apiFetch, CustomerStatementView } from "@ims/api-client";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@ims/ui";
-import { Printer } from "lucide-react";
-import { printA4HtmlElement } from "@/lib/print-html";
+import { formatMoney } from "@ims/ui";
+import { PrintDocumentDialog } from "@/components/print-document-dialog";
+
+const STATEMENT_EXTRA_CSS = `
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .box { border: 1px solid #d1d5db; padding: 8px; border-radius: 6px; }
+`;
 
 export function CustomerStatementDialog({
   open,
@@ -47,159 +44,146 @@ export function CustomerStatementDialog({
     };
   }, [open, customerId]);
 
-  function handlePrint() {
-    printA4HtmlElement(
-      printRef.current,
-      "Statement of Account",
-      `body { font-family: Inter, system-ui, sans-serif; padding: 28px; font-size: 12px; }
-      table { margin-top: 14px; }
-      th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
-      th { color: #6b7280; }
-      .num { text-align: right; font-family: monospace; }
-      .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
-      .box { border: 1px solid #d1d5db; padding: 8px; border-radius: 6px; }`
-    );
-  }
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Customer Statement of Account</DialogTitle>
-        </DialogHeader>
-
-        {loading ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            Loading statement...
-          </div>
-        ) : !statement ? (
+    <PrintDocumentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      dialogTitle="Customer Statement of Account"
+      documentTitle={statement ? `Statement - ${statement.customerName}` : "Statement of Account"}
+      printRef={printRef}
+      extraCss={STATEMENT_EXTRA_CSS}
+      maxWidthClass="sm:max-w-4xl"
+      printLabel="Print A4 Statement"
+      loading={loading}
+      pdfUrl={`/api/v1/sales-orders/customer-statement/${customerId}/pdf`}
+      pdfFilename={
+        statement
+          ? `Statement-${statement.customerCode || statement.customerName}.pdf`
+          : `Statement-${customerId}.pdf`
+      }
+      shareTitle={statement ? `Statement of Account - ${statement.customerName}` : "Statement of Account"}
+      shareText={
+        statement
+          ? `Statement of Account for ${statement.customerName} as of ${statement.asOfDate} (${statement.currency} ${formatMoney(statement.netBalancePayable)})`
+          : undefined
+      }
+      emptyState={
+        !statement ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
             Unable to load customer statement.
           </div>
-        ) : (
-          <div className="rounded-lg border bg-white p-6 text-gray-900">
-            <div ref={printRef}>
-              <div className="flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-4">
-                <div>
-                  <div className="text-xl font-bold">{sellerName || "IMS Store"}</div>
-                  <div className="text-xs text-gray-600 mt-1">
-                    Customer: <strong>{statement.customerName}</strong>
-                    {statement.customerCode ? ` (${statement.customerCode})` : ""}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-lg font-bold tracking-wide">STATEMENT OF ACCOUNT</div>
-                  <div className="text-xs text-gray-600">As of {statement.asOfDate}</div>
-                  <div className="text-xs text-gray-600">Currency: {statement.currency}</div>
-                </div>
+        ) : undefined
+      }
+    >
+      {statement && (
+        <>
+          <div className="doc-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-4">
+            <div>
+              <div className="doc-org text-xl font-bold">{sellerName || "IMS Store"}</div>
+              <div className="text-xs text-gray-600 mt-1">
+                Customer: <strong>{statement.customerName}</strong>
+                {statement.customerCode ? ` (${statement.customerCode})` : ""}
               </div>
+            </div>
+            <div className="text-right">
+              <div className="doc-title text-lg font-bold tracking-wide">STATEMENT OF ACCOUNT</div>
+              <div className="doc-meta text-xs text-gray-600">As of {statement.asOfDate}</div>
+              <div className="text-xs text-gray-600">Currency: {statement.currency}</div>
+            </div>
+          </div>
 
-              <div className="grid-4 grid grid-cols-2 sm:grid-cols-4 gap-2 my-4 text-xs">
-                <div className="box border rounded-md p-2.5">
-                  <div className="text-gray-500">Current</div>
-                  <div className="font-mono font-bold text-sm">
-                    {statement.currency} {Number(statement.currentBucket).toFixed(2)}
-                  </div>
-                </div>
-                <div className="box border rounded-md p-2.5">
-                  <div className="text-gray-500">1–30 Days Overdue</div>
-                  <div className="font-mono font-bold text-sm text-amber-700">
-                    {statement.currency} {Number(statement.days1To30Bucket).toFixed(2)}
-                  </div>
-                </div>
-                <div className="box border rounded-md p-2.5">
-                  <div className="text-gray-500">31–60 Days Overdue</div>
-                  <div className="font-mono font-bold text-sm text-orange-700">
-                    {statement.currency} {Number(statement.days31To60Bucket).toFixed(2)}
-                  </div>
-                </div>
-                <div className="box border rounded-md p-2.5">
-                  <div className="text-gray-500">60+ Days Overdue</div>
-                  <div className="font-mono font-bold text-sm text-red-700">
-                    {statement.currency} {Number(statement.days61PlusBucket).toFixed(2)}
-                  </div>
-                </div>
+          <div className="grid-4 grid grid-cols-2 sm:grid-cols-4 gap-2 my-4 text-xs">
+            <div className="box border rounded-md p-2.5">
+              <div className="text-gray-500">Current</div>
+              <div className="font-mono font-bold text-sm">
+                {statement.currency} {formatMoney(statement.currentBucket)}
               </div>
-
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-gray-300 text-gray-500 uppercase">
-                    <th className="py-2 text-left">Invoice / SO #</th>
-                    <th className="py-2 text-left">Order Date</th>
-                    <th className="py-2 text-left">Due Date</th>
-                    <th className="py-2 text-right">Overdue</th>
-                    <th className="py-2 text-right">Total</th>
-                    <th className="py-2 text-right">Paid</th>
-                    <th className="py-2 text-right">Balance Due</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {statement.openInvoices.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-4 text-center text-gray-500">
-                        No open invoices.
-                      </td>
-                    </tr>
-                  ) : (
-                    statement.openInvoices.map((inv) => (
-                      <tr key={inv.salesOrderId}>
-                        <td className="py-2 font-mono font-medium">{inv.reference}</td>
-                        <td className="py-2">{inv.orderDate ?? "—"}</td>
-                        <td className="py-2">{inv.dueDate ?? "—"}</td>
-                        <td className="num py-2 text-right font-mono">
-                          {inv.daysOverdue > 0 ? `${inv.daysOverdue}d` : "Current"}
-                        </td>
-                        <td className="num py-2 text-right font-mono">
-                          {Number(inv.totalAmount).toFixed(2)}
-                        </td>
-                        <td className="num py-2 text-right font-mono">
-                          {Number(inv.paidOrCreditedAmount).toFixed(2)}
-                        </td>
-                        <td className="num py-2 text-right font-mono font-semibold">
-                          {Number(inv.balanceDue).toFixed(2)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-
-              <div className="mt-5 flex justify-end">
-                <div className="min-w-[280px] space-y-1.5 text-xs">
-                  <div className="flex justify-between text-gray-600">
-                    <span>Total Open Invoices</span>
-                    <span className="font-mono">
-                      {statement.currency} {Number(statement.totalOpenReceivable).toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Available Credits &amp; Advances</span>
-                    <span className="font-mono">
-                      -{statement.currency} {Number(statement.totalAvailableCredit).toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t-2 border-gray-900 pt-2 text-sm font-bold">
-                    <span>Net Balance Payable</span>
-                    <span className="font-mono">
-                      {statement.currency} {Number(statement.netBalancePayable).toFixed(2)}
-                    </span>
-                  </div>
-                </div>
+            </div>
+            <div className="box border rounded-md p-2.5">
+              <div className="text-gray-500">1–30 Days Overdue</div>
+              <div className="font-mono font-bold text-sm text-amber-700">
+                {statement.currency} {formatMoney(statement.days1To30Bucket)}
+              </div>
+            </div>
+            <div className="box border rounded-md p-2.5">
+              <div className="text-gray-500">31–60 Days Overdue</div>
+              <div className="font-mono font-bold text-sm text-orange-700">
+                {statement.currency} {formatMoney(statement.days31To60Bucket)}
+              </div>
+            </div>
+            <div className="box border rounded-md p-2.5">
+              <div className="text-gray-500">60+ Days Overdue</div>
+              <div className="font-mono font-bold text-sm text-red-700">
+                {statement.currency} {formatMoney(statement.days61PlusBucket)}
               </div>
             </div>
           </div>
-        )}
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-          <Button type="button" onClick={handlePrint} disabled={!statement}>
-            <Printer className="h-4 w-4" />
-            <span>Print A4 Statement</span>
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-gray-300 text-gray-500 uppercase">
+                <th className="py-2 text-left">Invoice / SO #</th>
+                <th className="py-2 text-left">Order Date</th>
+                <th className="py-2 text-left">Due Date</th>
+                <th className="py-2 text-right">Overdue</th>
+                <th className="py-2 text-right">Total</th>
+                <th className="py-2 text-right">Paid</th>
+                <th className="py-2 text-right">Balance Due</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {statement.openInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-4 text-center text-gray-500">
+                    No open invoices.
+                  </td>
+                </tr>
+              ) : (
+                statement.openInvoices.map((inv) => (
+                  <tr key={inv.salesOrderId}>
+                    <td className="py-2 font-mono font-medium">{inv.reference}</td>
+                    <td className="py-2">{inv.orderDate ?? "—"}</td>
+                    <td className="py-2">{inv.dueDate ?? "—"}</td>
+                    <td className="num py-2 text-right font-mono">
+                      {inv.daysOverdue > 0 ? `${inv.daysOverdue}d` : "Current"}
+                    </td>
+                    <td className="num py-2 text-right font-mono">
+                      {formatMoney(inv.totalAmount)}
+                    </td>
+                    <td className="num py-2 text-right font-mono">
+                      {formatMoney(inv.paidOrCreditedAmount)}
+                    </td>
+                    <td className="num py-2 text-right font-mono font-semibold">
+                      {formatMoney(inv.balanceDue)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+
+          <div className="doc-totals mt-5 ml-auto w-72 space-y-1.5 text-xs">
+            <div className="doc-totals-row flex justify-between text-gray-600">
+              <span>Total Open Invoices</span>
+              <span className="font-mono">
+                {statement.currency} {formatMoney(statement.totalOpenReceivable)}
+              </span>
+            </div>
+            <div className="doc-totals-row flex justify-between text-emerald-700">
+              <span>Available Credits &amp; Advances</span>
+              <span className="font-mono">
+                -{statement.currency} {formatMoney(statement.totalAvailableCredit)}
+              </span>
+            </div>
+            <div className="doc-totals-grand flex justify-between border-t-2 border-gray-900 pt-2 text-sm font-bold">
+              <span>Net Balance Payable</span>
+              <span className="font-mono">
+                {statement.currency} {formatMoney(statement.netBalancePayable)}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+    </PrintDocumentDialog>
   );
 }

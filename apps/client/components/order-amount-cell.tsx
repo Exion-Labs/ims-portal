@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatMoney } from "@ims/ui";
 
 export interface OrderAmountCellProps {
   totalAmount?: number | string | null;
@@ -32,21 +33,21 @@ export function OrderAmountCell({
   return (
     <div className={`text-right font-mono ${className}`}>
       <div className="font-semibold text-[var(--text-primary)]">
-        {Number(totalAmount ?? 0).toLocaleString()} {currency}
+        {formatMoney(totalAmount ?? 0)} {currency}
       </div>
       {due > 0 && status !== "CANCELLED" && (
         <div className="text-[11px] text-amber-600">
-          Due: {due.toLocaleString()} {currency}
+          Due: {formatMoney(due)} {currency}
         </div>
       )}
       {discount > 0 && (
         <div className="text-[11px] text-[var(--status-success-fg)]">
-          Disc: -{discount.toLocaleString()} {currency}
+          Disc: -{formatMoney(discount)} {currency}
         </div>
       )}
       {tenantBaseCurrency && currency !== tenantBaseCurrency && totalAmountInBase != null && (
         <div className="text-[11px] text-[var(--text-muted)]">
-          ≈ {Number(totalAmountInBase).toLocaleString()} {tenantBaseCurrency}
+          ≈ {formatMoney(totalAmountInBase)} {tenantBaseCurrency}
         </div>
       )}
     </div>

@@ -10,14 +10,11 @@ import {
   PageResponse,
 } from "@ims/api-client";
 import {
-  Alert,
-  AlertDescription,
   Button,
   Checkbox,
   DataTable,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DropdownMenu,
@@ -29,26 +26,16 @@ import {
   FormField,
   FormModal,
   getApiFieldErrors,
-  httpUrlSchema,
   ImportWizard,
   Input,
-  isoCurrencySchema,
+  optionalPhoneSchema,
   optionalStrictEmailSchema,
-  optionalTrimmed,
-  positiveQtySchema,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   StatusBadge,
-  strictEmailSchema,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   TruncatedText,
   toast,
   toastApiError,
@@ -56,11 +43,9 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
-import { FeatureGate, useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
+import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import {
-  Coins,
   FileSpreadsheet,
   MoreVertical,
   Plus,
@@ -68,9 +53,9 @@ import {
 
 export default function CompaniesPage() {
   const { me, hasPermission, hasFeature } = useEntitlements();
+  const baseCurrency = me?.baseCurrency ?? "LKR";
 
   const [companiesPage, setCompaniesPage] = useState<PageResponse<CompanyView> | null>(null);
-  const [rates, setRates] = useState<ExchangeRateView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,7 +69,6 @@ export default function CompaniesPage() {
 
   const [showImporter, setShowImporter] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showRatesModal, setShowRatesModal] = useState(false);
 
   const [companyForm, setCompanyForm] = useState({
     name: "",
@@ -94,10 +78,9 @@ export default function CompaniesPage() {
     email: "",
     phone: "",
     taxId: "",
-    defaultCurrency: "LKR",
-    supplier: true,
+    supplier: false,
     manufacturer: false,
-    customer: false,
+    customer: true,
     defaultPaymentTerms: "",
     creditLimit: "",
     creditHold: false,
@@ -106,20 +89,6 @@ export default function CompaniesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [creatingCompany, setCreatingCompany] = useState(false);
-
-  const [rateCurrency, setRateCurrency] = useState("EUR");
-  const [rateValue, setRateValue] = useState("0.92");
-  const [rateError, setRateError] = useState<string | null>(null);
-  const [savingRate, setSavingRate] = useState(false);
-
-  const loadRates = useCallback(async () => {
-    try {
-      const ratesRes = await apiFetch<ExchangeRateView[]>("/api/v1/currencies/rates");
-      setRates(ratesRes);
-    } catch {
-      // ignore rates fetch error
-    }
-  }, []);
 
   const loadCompanies = useCallback(async () => {
     setLoading(true);
@@ -146,10 +115,6 @@ export default function CompaniesPage() {
   }, [pageIndex, pageSize, sorting, searchQuery, filterSupplier, filterManufacturer, filterCustomer]);
 
   useEffect(() => {
-    loadRates();
-  }, [loadRates]);
-
-  useEffect(() => {
     loadCompanies();
   }, [loadCompanies]);
 
@@ -158,9 +123,8 @@ export default function CompaniesPage() {
     const schema = z
       .object({
         name: trimmedRequired("Company Name", 200),
-        defaultCurrency: isoCurrencySchema,
         email: optionalStrictEmailSchema,
-        website: httpUrlSchema({ max: 300 }),
+        phone: optionalPhoneSchema,
         supplier: z.boolean(),
         manufacturer: z.boolean(),
         customer: z.boolean(),
@@ -186,11 +150,11 @@ export default function CompaniesPage() {
           name: parsed.data.name,
           code: null,
           description: null,
-          website: parsed.data.website,
+          website: null,
           email: parsed.data.email,
-          phone: null,
+          phone: parsed.data.phone,
           taxId: null,
-          defaultCurrency: parsed.data.defaultCurrency,
+          defaultCurrency: baseCurrency,
           supplier: parsed.data.supplier,
           manufacturer: parsed.data.manufacturer,
           customer: parsed.data.customer,
@@ -210,10 +174,9 @@ export default function CompaniesPage() {
         email: "",
         phone: "",
         taxId: "",
-        defaultCurrency: "LKR",
-        supplier: true,
+        supplier: false,
         manufacturer: false,
-        customer: false,
+        customer: true,
         defaultPaymentTerms: "",
         creditLimit: "",
         creditHold: false,
@@ -226,40 +189,6 @@ export default function CompaniesPage() {
       toastApiError(err, "Failed to create company");
     } finally {
       setCreatingCompany(false);
-    }
-  }
-
-  async function handleSaveRate(e: React.FormEvent) {
-    e.preventDefault();
-    const base = me?.baseCurrency ?? "USD";
-    const schema = z
-      .object({
-        targetCurrency: isoCurrencySchema,
-        rate: positiveQtySchema("Exchange Rate", { maxDecimals: 6 }),
-      })
-      .refine((d) => d.targetCurrency !== base, {
-        path: ["targetCurrency"],
-        message: `Target currency must differ from base currency (${base})`,
-      });
-    const parsed = validateWithZod(schema, { targetCurrency: rateCurrency, rate: rateValue });
-    if (!parsed.ok) {
-      setRateError(parsed.firstError);
-      return;
-    }
-    setRateError(null);
-    setSavingRate(true);
-    try {
-      await apiFetch("/api/v1/currencies/rates", {
-        method: "POST",
-        body: JSON.stringify(parsed.data),
-      });
-      toast.success("Exchange rate updated", {
-        description: `1 ${base} = ${parsed.data.rate} ${parsed.data.targetCurrency}`,
-      });
-      await loadCompanies();
-    } catch (err) {
-      setRateError(err instanceof Error ? err.message : "Failed to update exchange rate");
-      toastApiError(err, "Failed to update exchange rate");
     }
   }
 
@@ -314,11 +243,15 @@ export default function CompaniesPage() {
       },
       {
         accessorKey: "email",
-        header: "Contact / Website",
+        header: "Contact",
         cell: ({ row }) => (
           <TruncatedText
-            text={row.original.email?.trim() || row.original.website?.trim()}
-            label="Contact / Website"
+            text={
+              row.original.email?.trim() ||
+              row.original.phone?.trim() ||
+              row.original.website?.trim()
+            }
+            label="Contact"
             maxWidthClass="max-w-xs"
             className="text-[12px] text-[var(--text-secondary)]"
           />
@@ -330,14 +263,6 @@ export default function CompaniesPage() {
 
   const companyMenuItems = useMemo<ListToolbarMenuItem[]>(() => {
     const items: ListToolbarMenuItem[] = [];
-    if (hasFeature("MULTI_CURRENCY") || hasPermission("COMPANY:UPDATE")) {
-      items.push({
-        key: "exchange-rates",
-        label: "Exchange Rates",
-        icon: <Coins className="h-4 w-4 text-[var(--brand-primary)]" />,
-        onClick: () => setShowRatesModal(true),
-      });
-    }
     if (hasFeature("IMPORT_EXPORT")) {
       items.push({
         key: "import",
@@ -347,7 +272,7 @@ export default function CompaniesPage() {
       });
     }
     return items;
-  }, [hasFeature, hasPermission, showImporter]);
+  }, [hasFeature, showImporter]);
 
   return (
     <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
@@ -496,9 +421,9 @@ export default function CompaniesPage() {
                   <StatusBadge label="Internal" tone="neutral" showDot={false} />
                 )}
               </div>
-              {(c.email || c.website) && (
+              {(c.email || c.phone || c.website) && (
                 <div className="truncate text-[12px] text-[var(--text-secondary)]">
-                  {c.email ?? c.website}
+                  {c.email || c.phone || c.website}
                 </div>
               )}
             </Link>
@@ -516,34 +441,23 @@ export default function CompaniesPage() {
         submitLabel={creatingCompany ? "Creating…" : "Create Company"}
         onSubmit={handleCreateCompany}
       >
-        <div className="grid grid-cols-3 gap-3">
-          <FormField
-            label="Company Name"
+        <FormField
+          label="Company Name"
+          required
+          error={formFieldErrors.name}
+        >
+          <Input
+            type="text"
+            maxLength={200}
             required
-            className="col-span-2"
-            error={formFieldErrors.name}
-          >
-            <Input
-              type="text"
-              maxLength={200}
-              required
-              value={companyForm.name}
-              onChange={(e) => {
-                setCompanyForm({ ...companyForm, name: e.target.value });
-                setFormFieldErrors((p) => ({ ...p, name: "" }));
-              }}
-              placeholder="Mouser Electronics"
-            />
-          </FormField>
-          <FormField label="Currency" error={formFieldErrors.defaultCurrency}>
-            <CurrencySelect
-              value={companyForm.defaultCurrency}
-              onValueChange={(val) =>
-                setCompanyForm({ ...companyForm, defaultCurrency: val })
-              }
-            />
-          </FormField>
-        </div>
+            value={companyForm.name}
+            onChange={(e) => {
+              setCompanyForm({ ...companyForm, name: e.target.value });
+              setFormFieldErrors((p) => ({ ...p, name: "" }));
+            }}
+            placeholder="Acme Trading Co."
+          />
+        </FormField>
 
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Email" error={formFieldErrors.email}>
@@ -557,16 +471,16 @@ export default function CompaniesPage() {
               }}
             />
           </FormField>
-          <FormField label="Website" error={formFieldErrors.website}>
+          <FormField label="Phone" error={formFieldErrors.phone}>
             <Input
-              type="url"
-              maxLength={300}
-              value={companyForm.website}
+              type="tel"
+              maxLength={80}
+              value={companyForm.phone}
               onChange={(e) => {
-                setCompanyForm({ ...companyForm, website: e.target.value });
-                setFormFieldErrors((p) => ({ ...p, website: "" }));
+                setCompanyForm({ ...companyForm, phone: e.target.value });
+                setFormFieldErrors((p) => ({ ...p, phone: "" }));
               }}
-              placeholder="https://example.com"
+              placeholder="+94 77 123 4567"
             />
           </FormField>
         </div>
@@ -591,7 +505,7 @@ export default function CompaniesPage() {
               </SelectContent>
             </Select>
           </FormField>
-          <FormField label={`Credit Limit (${companyForm.defaultCurrency})`}>
+          <FormField label={`Credit Limit (${baseCurrency})`}>
             <Input
               type="number"
               step="0.01"
@@ -605,9 +519,9 @@ export default function CompaniesPage() {
 
         <div className="grid grid-cols-3 gap-2 pt-1">
           {[
+            { key: "customer", label: "Customer" },
             { key: "supplier", label: "Supplier" },
             { key: "manufacturer", label: "Manufacturer" },
-            { key: "customer", label: "Customer" },
           ].map((r) => (
             <label
               key={r.key}
@@ -624,71 +538,6 @@ export default function CompaniesPage() {
           ))}
         </div>
       </FormModal>
-
-      {/* Dialog: Exchange Rates */}
-      <Dialog open={showRatesModal} onOpenChange={setShowRatesModal}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Exchange Rates (1 USD = X Target)</DialogTitle>
-            <DialogDescription>
-              Tenant base currency:{" "}
-              <strong className="font-mono">{me?.baseCurrency ?? "USD"}</strong>
-            </DialogDescription>
-          </DialogHeader>
-
-          {rateError && (
-            <Alert variant="destructive">
-              <AlertDescription>{rateError}</AlertDescription>
-            </Alert>
-          )}
-
-          <FeatureGate feature="MULTI_CURRENCY">
-            <form onSubmit={handleSaveRate} className="flex gap-2">
-              <CurrencySelect
-                value={rateCurrency}
-                onValueChange={setRateCurrency}
-                className="w-40"
-              />
-              <Input
-                type="number"
-                step="any"
-                min="0.000001"
-                required
-                value={rateValue}
-                onChange={(e) => setRateValue(e.target.value)}
-                placeholder="0.92"
-                className="flex-1 font-mono"
-              />
-              <Button type="submit" size="sm" disabled={savingRate}>
-                {savingRate ? "Updating…" : "Update Rate"}
-              </Button>
-            </form>
-          </FeatureGate>
-
-          <div className="max-h-64 overflow-y-auto rounded-[8px] border border-border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Pair</TableHead>
-                  <TableHead className="text-right">Rate</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rates.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-mono font-medium">
-                      1 {r.baseCurrency} → {r.targetCurrency}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-primary">
-                      {Number(r.rate).toFixed(4)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

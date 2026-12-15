@@ -58,7 +58,6 @@ import {
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { usePartIpnAvailability } from "@/lib/use-sku-availability";
-import { CurrencySelect } from "@/components/currency-select";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
@@ -2222,14 +2221,8 @@ export default function PartDetailPage() {
           </FormField>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <FormField label="Currency">
-            <CurrencySelect
-              value={editForm.currency}
-              onValueChange={(val) => setEditForm({ ...editForm, currency: val })}
-            />
-          </FormField>
-          <FormField label="Cost Price" error={editFieldErrors.costPrice}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label={`Cost Price (${currency})`} error={editFieldErrors.costPrice}>
             <Input
               type="number"
               step="0.01"
@@ -2239,7 +2232,7 @@ export default function PartDetailPage() {
               className="font-mono"
             />
           </FormField>
-          <FormField label="Selling Price" error={editFieldErrors.sellingPrice}>
+          <FormField label={`Selling Price (${currency})`} error={editFieldErrors.sellingPrice}>
             <Input
               type="number"
               step="0.01"

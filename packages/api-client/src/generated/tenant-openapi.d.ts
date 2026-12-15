@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/supplier-parts/{supplierPartId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateSupplierPart"];
+        post?: never;
+        delete: operations["deleteSupplierPart"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-locations/{id}": {
         parameters: {
             query?: never;
@@ -84,6 +100,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales-orders/{id}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateLine"];
+        post?: never;
+        delete: operations["deleteLine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateLine_1"];
+        post?: never;
+        delete: operations["deleteLine_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateLine_2"];
+        post?: never;
+        delete: operations["deleteLine_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateLineItem"];
+        post?: never;
+        delete: operations["removeLineItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parts/{id}": {
         parameters: {
             query?: never;
@@ -127,6 +207,118 @@ export interface paths {
         put: operations["updateCompany"];
         post?: never;
         delete: operations["deleteCompany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{id}/contacts/{contactId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateContact"];
+        post?: never;
+        delete: operations["deleteContact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{id}/addresses/{addressId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateAddress"];
+        post?: never;
+        delete: operations["deleteAddress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfer-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfer-orders/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfer-orders/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfer-orders/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dispatch"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -276,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-items/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateStockStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items/{id}/split": {
         parameters: {
             query?: never;
@@ -404,6 +612,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/audit-events/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryAuditEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/api-tokens": {
         parameters: {
             query?: never;
@@ -414,6 +638,438 @@ export interface paths {
         get: operations["listApiTokens"];
         put?: never;
         post: operations["createApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_1"];
+        put?: never;
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/shipments/{shipmentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completeShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/payments/{paymentId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addLine_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/allocate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["allocate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCustomerReceipts"];
+        put?: never;
+        post: operations["createCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-receipts/{receiptId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_2"];
+        put?: never;
+        post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/settlements/{settlementId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/replacement-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createOrLinkReplacementOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addLine_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/lines/{lineId}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receiveLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{templateId}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["render"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post: operations["create_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_3"];
+        put?: never;
+        post: operations["create_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ship"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordSettlement_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/settlements/{settlementId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidSettlement_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/receive-replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receiveReplacements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addLine_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -462,6 +1118,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["placeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordPayment_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/payments/{paymentId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidPayment_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -644,6 +1332,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/stream-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueStreamTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notes": {
         parameters: {
             query?: never;
@@ -718,6 +1438,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["commit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1092,6 +1828,150 @@ export interface paths {
         patch: operations["updateOrg"];
         trace?: never;
     };
+    "/api/v1/sales-orders/{id}/payment-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updatePaymentTerms"];
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/discount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateOrderDiscount"];
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/lines/{lineId}/replacement-expectation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateReplacementExpectation"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/payment-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updatePaymentTerms_1"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/discount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateOrderDiscount_1"];
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["markRead"];
+        trace?: never;
+    };
+    "/api/v1/transfer-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-locations/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items/{id}": {
         parameters: {
             query?: never;
@@ -1172,14 +2052,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/settings/audit-events": {
+    "/api/v1/settings/audit-events/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["searchAuditEvents"];
+        get: operations["getAuditEventDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1220,6 +2100,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/document.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["documentPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/receivables-aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["receivablesAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-summary/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customerSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-statement/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customerStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-statement/{customerId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customerStatementPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-statement/{customerId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customerStatementDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["document_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/return-orders/{id}/document.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["documentPdf_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["document_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-return-orders/{id}/document.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["documentPdf_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/{id}": {
         parameters: {
             query?: never;
@@ -1252,6 +2340,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders/{id}/document.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/supplier-summary/{supplierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplierSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parts/{partId}/where-used": {
         parameters: {
             query?: never;
@@ -1260,6 +2380,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listWhereUsed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parts/{partId}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPartTrackingHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1292,6 +2428,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPartStockSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parts/{partId}/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPricing"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1380,6 +2532,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parts/check-ipn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkIpnAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/part-categories/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1396,6 +2628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stream_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{companyId}/supplier-parts": {
         parameters: {
             query?: never;
@@ -1404,6 +2652,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listSupplierPartsForCompany"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{companyId}/supplier-parts/check-sku": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkSupplierSkuAvailability"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1492,6 +2756,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/supplier-parts/{supplierPartId}/price-breaks/{priceBreakId}": {
         parameters: {
             query?: never;
@@ -1524,7 +2804,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-orders/{id}/lines/{lineId}": {
+    "/api/v1/sales-orders/{id}/allocations/{allocationId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1534,7 +2814,23 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["removeLineItem"];
+        delete: operations["deallocate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1588,7 +2884,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/companies/{id}/contacts/{contactId}": {
+    "/api/v1/companies/{id}/credit-limit": {
         parameters: {
             query?: never;
             header?: never;
@@ -1598,23 +2894,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["deleteContact"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/companies/{id}/addresses/{addressId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteAddress"];
+        delete: operations["clearCreditLimit"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1646,7 +2926,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete"];
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1656,6 +2936,58 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UpdateSupplierPartCommand: {
+            sku: string;
+            description?: string;
+            packQuantity?: number;
+            moq?: number;
+            multiple?: number;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            currency?: string;
+            customBarcode?: string;
+            active?: boolean;
+        };
+        SupplierPartView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partId?: string;
+            partIpn?: string;
+            partName?: string;
+            partUnit?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: uuid */
+            manufacturerPartId?: string;
+            manufacturerMpn?: string;
+            sku?: string;
+            description?: string;
+            packQuantity?: number;
+            moq?: number;
+            multiple?: number;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            currency?: string;
+            customBarcode?: string;
+            active?: boolean;
+            priceBreaks?: components["schemas"]["SupplierPriceBreakView"][];
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        SupplierPriceBreakView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            supplierPartId?: string;
+            minQuantity?: number;
+            unitPrice?: number;
+            currency?: string;
+            tenantBaseCurrency?: string;
+            convertedPackPriceInBase?: number;
+            convertedInternalUnitPriceInBase?: number;
+        };
         UpdateLocationCommand: {
             name?: string;
             description?: string;
@@ -1793,6 +3125,467 @@ export interface components {
             settingValue?: string;
             valueType?: string;
         };
+        UpdateSalesOrderLineCommand: {
+            quantity: number;
+            salePrice?: number;
+            discountPercent?: number;
+            notes?: string;
+        };
+        SalesOrderAllocationView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            lineItemId?: string;
+            /** Format: uuid */
+            shipmentId?: string;
+            /** Format: uuid */
+            stockItemId?: string;
+            serialNumber?: string;
+            batchCode?: string;
+            quantity?: number;
+            shipped?: boolean;
+        };
+        SalesOrderLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: uuid */
+            partId?: string;
+            partIpn?: string;
+            partName?: string;
+            partUnit?: string;
+            quantity?: number;
+            shipped?: number;
+            allocated?: number;
+            salePrice?: number;
+            salePriceCurrency?: string;
+            discountPercent?: number;
+            grossLineTotal?: number;
+            lineDiscountAmount?: number;
+            netSalePrice?: number;
+            lineTotal?: number;
+            effectiveUnitPrice?: number;
+            reference?: string;
+            allocations?: components["schemas"]["SalesOrderAllocationView"][];
+        };
+        SalesOrderPaymentView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            amount?: number;
+            currency?: string;
+            paymentMethod?: string;
+            /** Format: uuid */
+            customerReceiptId?: string;
+            receiptNumber?: string;
+            /** Format: uuid */
+            sourceRmaSettlementId?: string;
+            sourceRmaReference?: string;
+            reference?: string;
+            /** Format: date-time */
+            paidAt?: string;
+            notes?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        SalesOrderShipmentView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            reference?: string;
+            trackingNumber?: string;
+            invoiceNumber?: string;
+            carrier?: string;
+            /** Format: date */
+            shipmentDate?: string;
+            /** Format: date */
+            deliveryDate?: string;
+            notes?: string;
+            shipped?: boolean;
+        };
+        SalesOrderView: {
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            customerReference?: string;
+            description?: string;
+            status?: string;
+            currency?: string;
+            tenantBaseCurrency?: string;
+            grossSubtotal?: number;
+            lineDiscountTotal?: number;
+            subtotal?: number;
+            discountType?: string;
+            discountValue?: number;
+            orderDiscountAmount?: number;
+            totalDiscountAmount?: number;
+            totalAmount?: number;
+            totalAmountInBase?: number;
+            paymentStatus?: string;
+            paymentTerms?: string;
+            /** Format: date */
+            dueDate?: string;
+            overdue?: boolean;
+            /** Format: int64 */
+            daysOverdue?: number;
+            paidAmount?: number;
+            appliedRmaOffsetAmount?: number;
+            creditsAppliedAmount?: number;
+            balanceDue?: number;
+            balanceDueInBase?: number;
+            /** Format: date */
+            orderDate?: string;
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date */
+            shipmentDate?: string;
+            notes?: string;
+            lines?: components["schemas"]["SalesOrderLineView"][];
+            shipments?: components["schemas"]["SalesOrderShipmentView"][];
+            payments?: components["schemas"]["SalesOrderPaymentView"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        UpdateReturnLineCommand: {
+            quantity: number;
+            unitCreditPrice?: number;
+            notes?: string;
+        };
+        LinkedRtvLineSummary: {
+            /** Format: uuid */
+            rtvId?: string;
+            rtvReference?: string;
+            rtvStatus?: string;
+            /** Format: uuid */
+            rtvLineId?: string;
+            quantity?: number;
+        };
+        ReturnOrderLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            returnOrderId?: string;
+            /** Format: uuid */
+            stockItemId?: string;
+            /** Format: uuid */
+            partId?: string;
+            partIpn?: string;
+            partName?: string;
+            partUnit?: string;
+            /** Format: uuid */
+            salesOrderLineItemId?: string;
+            serialNumber?: string;
+            batchCode?: string;
+            quantity?: number;
+            unitCreditPrice?: number;
+            priceOverridden?: boolean;
+            lineCreditTotal?: number;
+            /** Format: uuid */
+            receivedLocationId?: string;
+            outcome?: string;
+            notes?: string;
+            linkedRtv?: components["schemas"]["LinkedRtvLineSummary"];
+        };
+        ReturnOrderSettlementView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            returnOrderId?: string;
+            settlementType?: string;
+            amount?: number;
+            currency?: string;
+            paymentMethod?: string;
+            reference?: string;
+            /** Format: date-time */
+            settledAt?: string;
+            remainingCreditAmount?: number;
+            notes?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        ReturnOrderView: {
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            salesOrderReference?: string;
+            /** Format: uuid */
+            replacementSalesOrderId?: string;
+            replacementSalesOrderReference?: string;
+            replacementOrderTotal?: number;
+            status?: string;
+            resolutionType?: string;
+            currency?: string;
+            tenantBaseCurrency?: string;
+            creditSubtotal?: number;
+            restockingFee?: number;
+            returnCreditTotal?: number;
+            netDelta?: number;
+            collectedTopUpTotal?: number;
+            refundedOrCreditedTotal?: number;
+            remainingBalance?: number;
+            settlementStatus?: string;
+            originalSoTotalAmount?: number;
+            originalSoPaidAmount?: number;
+            originalSoBalanceDue?: number;
+            maxInvoiceOffsetAmount?: number;
+            maxRefundOrCreditAmount?: number;
+            customerOpenReceivableInBase?: number;
+            description?: string;
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date */
+            completionDate?: string;
+            notes?: string;
+            lines?: components["schemas"]["ReturnOrderLineView"][];
+            settlements?: components["schemas"]["ReturnOrderSettlementView"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        UpdateReturnLineRequest: {
+            quantity: number;
+            unitDebitPrice?: number;
+            expectedReplacementQty?: number;
+            reason?: string;
+            notes?: string;
+        };
+        PurchaseReturnLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            purchaseReturnOrderId?: string;
+            /** Format: uuid */
+            stockItemId?: string;
+            /** Format: uuid */
+            partId?: string;
+            partIpn?: string;
+            partName?: string;
+            partUnit?: string;
+            serialNumber?: string;
+            batchCode?: string;
+            /** Format: uuid */
+            supplierPartId?: string;
+            /** Format: uuid */
+            purchaseOrderLineItemId?: string;
+            /** Format: uuid */
+            sourceReturnOrderLineId?: string;
+            quantity?: number;
+            unitDebitPrice?: number;
+            lineDebitTotal?: number;
+            expectedReplacementQty?: number;
+            replacementReceivedQty?: number;
+            remainingReplacementQty?: number;
+            reason?: string;
+            notes?: string;
+        };
+        PurchaseReturnOrderView: {
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            purchaseOrderReference?: string;
+            status?: string;
+            resolutionType?: string;
+            currency?: string;
+            tenantBaseCurrency?: string;
+            totalReturnValue?: number;
+            expectedReplacementValue?: number;
+            expectedFinancialDebitTotal?: number;
+            settledFinancialTotal?: number;
+            remainingDebitBalance?: number;
+            settlementStatus?: string;
+            originalPoTotalAmount?: number;
+            originalPoPaidAmount?: number;
+            originalPoBalanceDue?: number;
+            maxPoOffsetAmount?: number;
+            maxSupplierCreditNoteAmount?: number;
+            maxSupplierCashRefundAmount?: number;
+            /** Format: date */
+            shippedDate?: string;
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date */
+            completionDate?: string;
+            trackingNumber?: string;
+            carrier?: string;
+            debitNoteReference?: string;
+            description?: string;
+            notes?: string;
+            lines?: components["schemas"]["PurchaseReturnLineView"][];
+            settlements?: components["schemas"]["PurchaseReturnSettlementView"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        PurchaseReturnSettlementView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            purchaseReturnOrderId?: string;
+            settlementType?: string;
+            amount?: number;
+            currency?: string;
+            paymentMethod?: string;
+            reference?: string;
+            /** Format: date-time */
+            settledAt?: string;
+            remainingCreditAmount?: number;
+            notes?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        UpdateLineItemCommand: {
+            quantity: number;
+            unitPrice?: number;
+            discountPercent?: number;
+            notes?: string;
+        };
+        PurchaseOrderExtraLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            reference?: string;
+            description?: string;
+            quantity?: number;
+            unitPrice?: number;
+            currency?: string;
+            lineTotal?: number;
+        };
+        PurchaseOrderLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            /** Format: uuid */
+            supplierPartId?: string;
+            supplierSku?: string;
+            /** Format: uuid */
+            partId?: string;
+            partIpn?: string;
+            partName?: string;
+            partUnit?: string;
+            quantity?: number;
+            received?: number;
+            remaining?: number;
+            packQuantity?: number;
+            internalQuantityTotal?: number;
+            unitPrice?: number;
+            discountPercent?: number;
+            grossLineTotal?: number;
+            lineDiscountAmount?: number;
+            netUnitPrice?: number;
+            effectiveUnitPrice?: number;
+            effectiveInternalUnitCost?: number;
+            currency?: string;
+            lineTotal?: number;
+            lineTotalInBase?: number;
+            tenantBaseCurrency?: string;
+            /** Format: uuid */
+            destinationLocationId?: string;
+            destinationLocationPath?: string;
+            /** Format: date */
+            targetDate?: string;
+            reference?: string;
+            notes?: string;
+        };
+        PurchaseOrderPaymentView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            amount?: number;
+            currency?: string;
+            paymentMethod?: string;
+            /** Format: uuid */
+            sourceRtvSettlementId?: string;
+            sourceRtvReference?: string;
+            reference?: string;
+            /** Format: date-time */
+            paidAt?: string;
+            notes?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        PurchaseOrderView: {
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            description?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            supplierReference?: string;
+            status?: string;
+            currency?: string;
+            tenantBaseCurrency?: string;
+            grossSubtotal?: number;
+            lineDiscountTotal?: number;
+            subtotal?: number;
+            discountType?: string;
+            discountValue?: number;
+            orderDiscountAmount?: number;
+            extraLinesTotal?: number;
+            totalDiscountAmount?: number;
+            totalAmount?: number;
+            totalAmountInBase?: number;
+            paymentStatus?: string;
+            paymentTerms?: string;
+            /** Format: date */
+            dueDate?: string;
+            overdue?: boolean;
+            /** Format: int64 */
+            daysOverdue?: number;
+            paidAmount?: number;
+            appliedRtvOffsetAmount?: number;
+            supplierCreditAppliedAmount?: number;
+            balanceDue?: number;
+            balanceDueInBase?: number;
+            /** Format: uuid */
+            destinationLocationId?: string;
+            destinationLocationPath?: string;
+            /** Format: date */
+            issueDate?: string;
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date */
+            completeDate?: string;
+            notes?: string;
+            lines?: components["schemas"]["PurchaseOrderLineView"][];
+            extraLines?: components["schemas"]["PurchaseOrderExtraLineView"][];
+            payments?: components["schemas"]["PurchaseOrderPaymentView"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         UpdatePartCommand: {
             ipn?: string;
             name?: string;
@@ -1899,7 +3692,7 @@ export interface components {
             updatedAt?: string;
         };
         CreateCompanyCommand: {
-            name?: string;
+            name: string;
             code?: string;
             description?: string;
             website?: string;
@@ -1912,6 +3705,11 @@ export interface components {
             customer?: boolean;
             internalCompany?: boolean;
             active?: boolean;
+            defaultPaymentTerms?: string;
+            creditLimit?: number;
+            creditHold?: boolean;
+            creditHoldReason?: string;
+            clearCreditLimit?: boolean;
         };
         CompanyView: {
             /** Format: uuid */
@@ -1929,43 +3727,146 @@ export interface components {
             customer?: boolean;
             internalCompany?: boolean;
             active?: boolean;
+            defaultPaymentTerms?: string;
+            creditLimit?: number;
+            creditHold?: boolean;
+            creditHoldReason?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
         };
-        CreateSupplierPartCommand: {
-            /** Format: uuid */
-            partId?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            /** Format: uuid */
-            manufacturerPartId?: string;
-            sku?: string;
-            description?: string;
-            packQuantity?: number;
-            moq?: number;
-            multiple?: number;
-            /** Format: int32 */
-            leadTimeDays?: number;
-            currency?: string;
-            customBarcode?: string;
+        CreateContactCommand: {
+            name: string;
+            roleTitle?: string;
+            email?: string;
+            phone?: string;
+            primaryContact?: boolean;
         };
-        SupplierPartView: {
+        ContactView: {
             /** Format: uuid */
             id?: string;
+            /** Format: uuid */
+            companyId?: string;
+            name?: string;
+            roleTitle?: string;
+            email?: string;
+            phone?: string;
+            primaryContact?: boolean;
+        };
+        CreateAddressCommand: {
+            label: string;
+            line1: string;
+            line2?: string;
+            city?: string;
+            stateRegion?: string;
+            postalCode?: string;
+            country?: string;
+            primaryShipping?: boolean;
+            primaryBilling?: boolean;
+        };
+        AddressView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            companyId?: string;
+            label?: string;
+            line1?: string;
+            line2?: string;
+            city?: string;
+            stateRegion?: string;
+            postalCode?: string;
+            country?: string;
+            primaryShipping?: boolean;
+            primaryBilling?: boolean;
+        };
+        CreateWebhookCommand: {
+            name?: string;
+            targetUrl?: string;
+            secret?: string;
+            eventTypes?: string[];
+            enabled?: boolean;
+        };
+        WebhookSubscriptionView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            targetUrl?: string;
+            eventTypes?: string[];
+            enabled?: boolean;
+            /** Format: date-time */
+            lastDeliveryAt?: string;
+            /** Format: int32 */
+            lastStatusCode?: number;
+            /** Format: int32 */
+            failureCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CreateTransferOrderCommand: {
+            /** Format: uuid */
+            sourceLocationId: string;
+            /** Format: uuid */
+            destinationLocationId: string;
+            description?: string;
+            /** Format: date */
+            targetDate?: string;
+            notes?: string;
+        };
+        TransferOrderLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            transferOrderId?: string;
+            /** Format: uuid */
+            stockItemId?: string;
             /** Format: uuid */
             partId?: string;
             partIpn?: string;
             partName?: string;
-            partUnit?: string;
+            serialNumber?: string;
+            batchCode?: string;
+            quantity?: number;
+            received?: boolean;
+            notes?: string;
+        };
+        TransferOrderView: {
             /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
+            id?: string;
+            reference?: string;
+            /** Format: uuid */
+            sourceLocationId?: string;
+            sourceLocationPath?: string;
+            /** Format: uuid */
+            destinationLocationId?: string;
+            destinationLocationPath?: string;
+            status?: string;
+            description?: string;
+            /** Format: date */
+            targetDate?: string;
+            /** Format: date */
+            completionDate?: string;
+            notes?: string;
+            lines?: components["schemas"]["TransferOrderLineView"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AddTransferLineCommand: {
+            /** Format: uuid */
+            stockItemId: string;
+            quantity?: number;
+            notes?: string;
+        };
+        CreateSupplierPartCommand: {
+            /** Format: uuid */
+            partId: string;
+            /** Format: uuid */
+            supplierId: string;
             /** Format: uuid */
             manufacturerPartId?: string;
-            manufacturerMpn?: string;
-            sku?: string;
+            sku: string;
             description?: string;
             packQuantity?: number;
             moq?: number;
@@ -1974,26 +3875,10 @@ export interface components {
             leadTimeDays?: number;
             currency?: string;
             customBarcode?: string;
-            active?: boolean;
-            priceBreaks?: components["schemas"]["SupplierPriceBreakView"][];
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        SupplierPriceBreakView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            supplierPartId?: string;
-            minQuantity?: number;
-            unitPrice?: number;
-            currency?: string;
-            tenantBaseCurrency?: string;
-            convertedPackPriceInBase?: number;
-            convertedInternalUnitPriceInBase?: number;
         };
         UpsertPriceBreakCommand: {
-            minQuantity?: number;
-            unitPrice?: number;
+            minQuantity: number;
+            unitPrice: number;
             currency?: string;
         };
         BatchSummariesRequest: {
@@ -2041,10 +3926,10 @@ export interface components {
         };
         CreateStockCommand: {
             /** Format: uuid */
-            partId?: string;
+            partId: string;
             /** Format: uuid */
             locationId?: string;
-            quantity?: number;
+            quantity: number;
             serialNumber?: string;
             batchCode?: string;
             status?: string;
@@ -2094,7 +3979,7 @@ export interface components {
         };
         TransferStockCommand: {
             /** Format: uuid */
-            targetLocationId?: string;
+            targetLocationId: string;
             quantity?: number;
             notes?: string;
         };
@@ -2102,7 +3987,7 @@ export interface components {
             /** Format: uuid */
             templateId?: string;
             testName?: string;
-            passed?: boolean;
+            passed: boolean;
             value?: string;
             notes?: string;
             /** Format: uuid */
@@ -2126,25 +4011,33 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        UpdateStockStatusCommand: {
+            status: string;
+            /** Format: uuid */
+            targetLocationId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            notes?: string;
+        };
         SplitStockCommand: {
-            splitQuantity?: number;
+            splitQuantity: number;
             /** Format: uuid */
             targetLocationId?: string;
             batchCode?: string;
             notes?: string;
         };
         SerializeStockCommand: {
-            serialNumbers?: string[];
+            serialNumbers: string[];
             /** Format: uuid */
             targetLocationId?: string;
             notes?: string;
         };
         StockQuantityOperationCommand: {
-            quantity?: number;
+            quantity: number;
             notes?: string;
         };
         MergeStockCommand: {
-            stockItemIds?: string[];
+            stockItemIds: string[];
             /** Format: uuid */
             targetLocationId?: string;
             notes?: string;
@@ -2157,6 +4050,58 @@ export interface components {
         InviteUserResult: {
             user?: components["schemas"]["UserWithRolesView"];
             inviteToken?: string;
+        };
+        AuditQueryRequest: {
+            cursor?: string;
+            /** Format: int32 */
+            size?: number;
+            category?: string;
+            entityType?: string;
+            /** Format: uuid */
+            entityId?: string;
+            action?: string;
+            outcome?: string;
+            actorType?: string;
+            /** Format: uuid */
+            actorId?: string;
+            correlationId?: string;
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            search?: string;
+        };
+        AuditEntryDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            auditSeq?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+            category?: string;
+            entityType?: string;
+            /** Format: uuid */
+            entityId?: string;
+            instanceId?: string;
+            action?: string;
+            outcome?: string;
+            actorType?: string;
+            /** Format: uuid */
+            actorId?: string;
+            actorName?: string;
+            source?: string;
+            /** Format: uuid */
+            supportSessionId?: string;
+            correlationId?: string;
+            reason?: string;
+            changedFields?: string[];
+        };
+        CursorPageAuditEntryDto: {
+            content?: components["schemas"]["AuditEntryDto"][];
+            nextCursor?: string;
+            hasMore?: boolean;
+            /** Format: int32 */
+            size?: number;
         };
         ApiTokenCreateDto: {
             name: string;
@@ -2176,99 +4121,261 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        CreatePurchaseOrderCommand: {
+        CreateSalesOrderCommand: {
             /** Format: uuid */
-            supplierId?: string;
+            customerId: string;
+            customerReference?: string;
             description?: string;
-            supplierReference?: string;
             currency?: string;
+            /** Format: date */
+            targetDate?: string;
+            notes?: string;
+            discountType?: string;
+            discountValue?: number;
+            paymentTerms?: string;
+            /** Format: date */
+            dueDate?: string;
+        };
+        CreateShipmentCommand: {
+            reference?: string;
+            trackingNumber?: string;
+            carrier?: string;
+            notes?: string;
+        };
+        CompleteShipmentCommand: {
+            trackingNumber?: string;
+            invoiceNumber?: string;
+            /** Format: date */
+            shipmentDate?: string;
+        };
+        RecordSalesOrderPaymentCommand: {
+            amount: number;
+            paymentMethod?: string;
             /** Format: uuid */
-            destinationLocationId?: string;
+            sourceRmaSettlementId?: string;
+            /** Format: uuid */
+            sourceReceiptId?: string;
+            reference?: string;
+            /** Format: date-time */
+            paidAt?: string;
+            notes?: string;
+        };
+        VoidPaymentCommand: {
+            reason?: string;
+        };
+        AddSalesOrderLineCommand: {
+            /** Format: uuid */
+            partId: string;
+            quantity: number;
+            salePrice?: number;
+            salePriceCurrency?: string;
+            discountPercent?: number;
+            reference?: string;
+            notes?: string;
+        };
+        AllocateSalesStockCommand: {
+            /** Format: uuid */
+            lineItemId: string;
+            /** Format: uuid */
+            shipmentId?: string;
+            /** Format: uuid */
+            stockItemId: string;
+            quantity: number;
+        };
+        CreateCustomerPaymentReceiptCommand: {
+            /** Format: uuid */
+            customerId: string;
+            amount: number;
+            currency?: string;
+            paymentMethod: string;
+            reference?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            notes?: string;
+            allocations?: components["schemas"]["ReceiptInvoiceAllocationInput"][];
+        };
+        ReceiptInvoiceAllocationInput: {
+            /** Format: uuid */
+            salesOrderId: string;
+            amount: number;
+        };
+        CustomerPaymentReceiptView: {
+            /** Format: uuid */
+            id?: string;
+            receiptNumber?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            amount?: number;
+            unappliedAmount?: number;
+            currency?: string;
+            paymentMethod?: string;
+            reference?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            notes?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+            allocations?: components["schemas"]["ReceiptAllocationView"][];
+        };
+        ReceiptAllocationView: {
+            /** Format: uuid */
+            salesOrderPaymentId?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            salesOrderReference?: string;
+            amount?: number;
+            voided?: boolean;
+        };
+        CreateReturnOrderCommand: {
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            resolutionType?: string;
+            currency?: string;
+            restockingFee?: number;
+            description?: string;
             /** Format: date */
             targetDate?: string;
             notes?: string;
         };
-        PurchaseOrderExtraLineView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            purchaseOrderId?: string;
+        RecordReturnSettlementCommand: {
+            settlementType: string;
+            amount: number;
+            paymentMethod?: string;
             reference?: string;
-            description?: string;
-            quantity?: number;
-            unitPrice?: number;
-            currency?: string;
-            lineTotal?: number;
+            notes?: string;
         };
-        PurchaseOrderLineView: {
+        CreateOrLinkReplacementOrderCommand: {
             /** Format: uuid */
-            id?: string;
+            existingSalesOrderId?: string;
+            description?: string;
+            /** Format: date */
+            targetDate?: string;
+            notes?: string;
+            lines?: components["schemas"]["AddSalesOrderLineCommand"][];
+        };
+        AddReturnLineCommand: {
             /** Format: uuid */
-            purchaseOrderId?: string;
-            /** Format: uuid */
-            supplierPartId?: string;
-            supplierSku?: string;
+            stockItemId?: string;
             /** Format: uuid */
             partId?: string;
-            partIpn?: string;
-            partName?: string;
-            partUnit?: string;
-            quantity?: number;
-            received?: number;
-            remaining?: number;
-            packQuantity?: number;
-            internalQuantityTotal?: number;
-            unitPrice?: number;
-            currency?: string;
-            lineTotal?: number;
-            lineTotalInBase?: number;
-            tenantBaseCurrency?: string;
             /** Format: uuid */
-            destinationLocationId?: string;
-            destinationLocationPath?: string;
+            salesOrderLineItemId?: string;
+            serialNumber?: string;
+            quantity?: number;
+            unitCreditPrice?: number;
+            notes?: string;
+        };
+        ReceiveReturnLineCommand: {
+            /** Format: uuid */
+            quarantineLocationId?: string;
+            outcome?: string;
+            notes?: string;
+        };
+        CreateReportTemplateCommand: {
+            name?: string;
+            entityType?: string;
+            templateHtml?: string;
+            pageSize?: string;
+        };
+        ReportTemplateView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            entityType?: string;
+            templateHtml?: string;
+            pageSize?: string;
+            enabled?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AddReturnLineRequest: {
+            /** Format: uuid */
+            stockItemId: string;
+            quantity?: number;
+            unitDebitPrice?: number;
+            expectedReplacementQty?: number;
+            /** Format: uuid */
+            supplierPartId?: string;
+            /** Format: uuid */
+            purchaseOrderLineItemId?: string;
+            /** Format: uuid */
+            sourceReturnOrderLineId?: string;
+            reason?: string;
+            notes?: string;
+        };
+        CreatePurchaseReturnCommand: {
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            resolutionType?: string;
+            currency?: string;
             /** Format: date */
             targetDate?: string;
+            description?: string;
+            notes?: string;
+            lines?: components["schemas"]["AddReturnLineRequest"][];
+        };
+        ShipPurchaseReturnCommand: {
+            trackingNumber?: string;
+            carrier?: string;
+            debitNoteReference?: string;
+            /** Format: date */
+            shippedDate?: string;
+            notes?: string;
+        };
+        RecordPurchaseReturnSettlementCommand: {
+            settlementType: string;
+            amount: number;
+            paymentMethod?: string;
             reference?: string;
             notes?: string;
         };
-        PurchaseOrderView: {
+        VoidPurchaseOrderPaymentCommand: {
+            reason?: string;
+        };
+        ReceiveReplacementLineRequest: {
             /** Format: uuid */
-            id?: string;
-            reference?: string;
+            lineItemId: string;
+            quantity: number;
+            /** Format: uuid */
+            locationId: string;
+            batchCode?: string;
+            serialNumbers?: string[];
+            notes?: string;
+        };
+        ReceiveReplacementsPayload: {
+            lines?: components["schemas"]["ReceiveReplacementLineRequest"][];
+        };
+        CreatePurchaseOrderCommand: {
+            /** Format: uuid */
+            supplierId: string;
             description?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
             supplierReference?: string;
-            status?: string;
             currency?: string;
-            tenantBaseCurrency?: string;
-            totalAmount?: number;
-            totalAmountInBase?: number;
             /** Format: uuid */
             destinationLocationId?: string;
-            destinationLocationPath?: string;
-            /** Format: date */
-            issueDate?: string;
             /** Format: date */
             targetDate?: string;
-            /** Format: date */
-            completeDate?: string;
             notes?: string;
-            lines?: components["schemas"]["PurchaseOrderLineView"][];
-            extraLines?: components["schemas"]["PurchaseOrderExtraLineView"][];
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            discountType?: string;
+            discountValue?: number;
+            paymentTerms?: string;
+            /** Format: date */
+            dueDate?: string;
         };
         ReceiveBatchPayload: {
             lines?: components["schemas"]["ReceiveLineRequest"][];
         };
         ReceiveLineRequest: {
             /** Format: uuid */
-            lineItemId?: string;
-            quantityPacks?: number;
+            lineItemId: string;
+            quantityPacks: number;
             /** Format: uuid */
             locationId?: string;
             batchCode?: string;
@@ -2281,11 +4388,22 @@ export interface components {
             orderStatus?: string;
             createdStockItems?: components["schemas"]["StockItemView"][];
         };
+        RecordPurchaseOrderPaymentCommand: {
+            amount: number;
+            paymentMethod?: string;
+            /** Format: uuid */
+            sourceRtvSettlementId?: string;
+            reference?: string;
+            /** Format: date-time */
+            paidAt?: string;
+            notes?: string;
+        };
         AddLineItemCommand: {
             /** Format: uuid */
-            supplierPartId?: string;
-            quantity?: number;
+            supplierPartId: string;
+            quantity: number;
             unitPrice?: number;
+            discountPercent?: number;
             /** Format: uuid */
             destinationLocationId?: string;
             /** Format: date */
@@ -2295,13 +4413,13 @@ export interface components {
         };
         AddExtraLineCommand: {
             reference?: string;
-            description?: string;
+            description: string;
             quantity?: number;
             unitPrice?: number;
         };
         CreatePartCommand: {
-            ipn?: string;
-            name?: string;
+            ipn: string;
+            name: string;
             description?: string;
             /** Format: uuid */
             categoryId?: string;
@@ -2331,7 +4449,7 @@ export interface components {
             value?: string;
         };
         CreateTestTemplateCommand: {
-            testName?: string;
+            testName: string;
             description?: string;
             required?: boolean;
             requiresValue?: boolean;
@@ -2397,7 +4515,8 @@ export interface components {
         UpsertPartParameterCommand: {
             /** Format: uuid */
             templateId?: string;
-            value?: string;
+            name?: string;
+            value: string;
         };
         CreateCategoryCommand: {
             name?: string;
@@ -2414,7 +4533,7 @@ export interface components {
             newParentId?: string;
         };
         CreateParameterTemplateCommand: {
-            name?: string;
+            name: string;
             units?: string;
             description?: string;
             choices?: string;
@@ -2442,35 +4561,24 @@ export interface components {
             entityId: string;
             content: string;
         };
-        Note: {
+        NoteView: {
             /** Format: uuid */
             id?: string;
-            /** Format: uuid */
-            tenantId?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: uuid */
-            createdBy?: string;
-            /** Format: uuid */
-            updatedBy?: string;
-            metadata?: {
-                [key: string]: Record<string, never>;
-            };
-            /** Format: int64 */
-            version?: number;
             entityType?: string;
             /** Format: uuid */
             entityId?: string;
             content?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         CreateManufacturerPartCommand: {
             /** Format: uuid */
-            partId?: string;
+            partId: string;
             /** Format: uuid */
-            manufacturerId?: string;
-            mpn?: string;
+            manufacturerId: string;
+            mpn: string;
             description?: string;
             datasheetUrl?: string;
         };
@@ -2553,55 +4661,11 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        CreateContactCommand: {
-            name?: string;
-            roleTitle?: string;
-            email?: string;
-            phone?: string;
-            primaryContact?: boolean;
-        };
-        ContactView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            companyId?: string;
-            name?: string;
-            roleTitle?: string;
-            email?: string;
-            phone?: string;
-            primaryContact?: boolean;
-        };
-        CreateAddressCommand: {
-            label?: string;
-            line1?: string;
-            line2?: string;
-            city?: string;
-            stateRegion?: string;
-            postalCode?: string;
-            country?: string;
-            primaryShipping?: boolean;
-            primaryBilling?: boolean;
-        };
-        AddressView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            companyId?: string;
-            label?: string;
-            line1?: string;
-            line2?: string;
-            city?: string;
-            stateRegion?: string;
-            postalCode?: string;
-            country?: string;
-            primaryShipping?: boolean;
-            primaryBilling?: boolean;
-        };
         CreateBuildOrderCommand: {
             /** Format: uuid */
-            partId?: string;
+            partId: string;
             title?: string;
-            quantity?: number;
+            quantity: number;
             /** Format: uuid */
             parentBuildId?: string;
             /** Format: uuid */
@@ -2683,6 +4747,7 @@ export interface components {
         CreateBuildOutputCommand: {
             quantity?: number;
             serialNumber?: string;
+            serialNumbers?: string[];
             /** Format: uuid */
             locationId?: string;
             batchCode?: string;
@@ -2695,10 +4760,10 @@ export interface components {
         };
         AllocateStockCommand: {
             /** Format: uuid */
-            buildLineId?: string;
+            buildLineId: string;
             /** Format: uuid */
-            stockItemId?: string;
-            quantity?: number;
+            stockItemId: string;
+            quantity: number;
             /** Format: uuid */
             installIntoId?: string;
         };
@@ -2762,24 +4827,9 @@ export interface components {
             fullName: string;
             password: string;
         };
-        Attachment: {
+        AttachmentView: {
             /** Format: uuid */
             id?: string;
-            /** Format: uuid */
-            tenantId?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: uuid */
-            createdBy?: string;
-            /** Format: uuid */
-            updatedBy?: string;
-            metadata?: {
-                [key: string]: Record<string, never>;
-            };
-            /** Format: int64 */
-            version?: number;
             entityType?: string;
             /** Format: uuid */
             entityId?: string;
@@ -2790,6 +4840,10 @@ export interface components {
             objectKey?: string;
             status?: string;
             comment?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         CreateUploadUrlPayload: {
             entityType: string;
@@ -2829,38 +4883,121 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        PageStockItemView: {
+        UpdateSalesOrderPaymentTermsCommand: {
+            paymentTerms?: string;
+            /** Format: date */
+            dueDate?: string;
+        };
+        UpdateSalesOrderDiscountCommand: {
+            discountType?: string;
+            discountValue?: number;
+        };
+        UpdateReturnOrderCommand: {
+            resolutionType?: string;
+            restockingFee?: number;
+            description?: string;
+            /** Format: date */
+            targetDate?: string;
+            notes?: string;
+        };
+        UpdateReplacementExpectationCommand: {
+            expectedReplacementQty: number;
+        };
+        UpdatePurchaseOrderPaymentTermsCommand: {
+            paymentTerms?: string;
+            /** Format: date */
+            dueDate?: string;
+        };
+        UpdateOrderDiscountCommand: {
+            discountType?: string;
+            discountValue?: number;
+        };
+        PageTransferOrderView: {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["TransferOrderView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"];
             pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["StockItemView"][];
-            /** Format: int32 */
-            number?: number;
             empty?: boolean;
         };
         PageableObject: {
-            paged?: boolean;
+            /** Format: int64 */
+            offset?: number;
             sort?: components["schemas"]["SortObject"];
             unpaged?: boolean;
             /** Format: int32 */
             pageSize?: number;
             /** Format: int32 */
             pageNumber?: number;
-            /** Format: int64 */
-            offset?: number;
+            paged?: boolean;
         };
         SortObject: {
-            sorted?: boolean;
+            empty?: boolean;
             unsorted?: boolean;
+            sorted?: boolean;
+        };
+        PageLocationView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageStockItemView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["StockItemView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageStockTrackingView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["StockTrackingView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         StockTrackingView: {
@@ -2882,58 +5019,85 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        AuditEvent: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            tenantId?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: uuid */
-            createdBy?: string;
-            /** Format: uuid */
-            updatedBy?: string;
-            metadata?: {
-                [key: string]: Record<string, never>;
-            };
-            /** Format: date-time */
-            occurredAt?: string;
-            actorType?: string;
-            /** Format: uuid */
-            actorId?: string;
-            actorName?: string;
-            /** Format: uuid */
-            supportSessionId?: string;
-            requestId?: string;
-            ip?: string;
-            entityType?: string;
-            /** Format: uuid */
-            entityId?: string;
-            action?: string;
-            changes?: {
-                [key: string]: Record<string, never>;
-            };
-            reason?: string;
-        };
-        PageAuditEvent: {
+        PageStockItemTestResultView: {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["StockItemTestResultView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"];
             pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageUserWithRolesView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int32 */
             size?: number;
-            content?: components["schemas"]["AuditEvent"][];
+            content?: components["schemas"]["UserWithRolesView"][];
             /** Format: int32 */
             number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        AuditEntryDetailDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            auditSeq?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+            category?: string;
+            entityType?: string;
+            /** Format: uuid */
+            entityId?: string;
+            instanceId?: string;
+            action?: string;
+            outcome?: string;
+            actorType?: string;
+            /** Format: uuid */
+            actorId?: string;
+            actorName?: string;
+            source?: string;
+            /** Format: uuid */
+            supportSessionId?: string;
+            correlationId?: string;
+            reason?: string;
+            changedFields?: string[];
+            properties?: components["schemas"]["AuditPropertyDto"][];
+            changes?: components["schemas"]["FieldDiff"][];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+            requestId?: string;
+            ip?: string;
+            userAgent?: string;
+        };
+        AuditPropertyDto: {
+            name?: string;
+            before?: Record<string, never>;
+            after?: Record<string, never>;
+            changed?: boolean;
+        };
+        FieldDiff: {
+            field?: string;
+            from?: Record<string, never>;
+            to?: Record<string, never>;
         };
         ApiToken: {
             /** Format: uuid */
@@ -2953,12 +5117,216 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        SearchResultItem: {
+        PageApiToken: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["ApiToken"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        SearchHit: {
             category?: string;
             id?: string;
             title?: string;
             subtitle?: string;
             href?: string;
+        };
+        PageSalesOrderView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["SalesOrderView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        CustomerReceivableAgingRow: {
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            customerCode?: string;
+            defaultCurrency?: string;
+            openReceivableInBase?: number;
+            currentInBase?: number;
+            days1To30InBase?: number;
+            days31To60InBase?: number;
+            days61PlusInBase?: number;
+            availableCreditInBase?: number;
+            netExposureInBase?: number;
+            creditLimitInBase?: number;
+            creditHold?: boolean;
+            creditLimitExceeded?: boolean;
+            /** Format: int64 */
+            openOrderCount?: number;
+            /** Format: int64 */
+            overdueOrderCount?: number;
+        };
+        ReceivablesOverviewResponse: {
+            tenantBaseCurrency?: string;
+            totalOpenReceivableInBase?: number;
+            totalCurrentInBase?: number;
+            totalDays1To30InBase?: number;
+            totalDays31To60InBase?: number;
+            totalDays61PlusInBase?: number;
+            totalAvailableCreditInBase?: number;
+            /** Format: int64 */
+            customersWithBalanceCount?: number;
+            /** Format: int64 */
+            overdueCustomerCount?: number;
+            rows?: components["schemas"]["CustomerReceivableAgingRow"][];
+        };
+        AvailableCustomerCreditItem: {
+            sourceType?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            reference?: string;
+            currency?: string;
+            remainingAmount?: number;
+            remainingAmountInCustomerCurrency?: number;
+            /** Format: date-time */
+            issuedAt?: string;
+        };
+        CustomerFinancialSummaryView: {
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            defaultCurrency?: string;
+            tenantBaseCurrency?: string;
+            defaultPaymentTerms?: string;
+            creditLimit?: number;
+            creditHold?: boolean;
+            creditHoldReason?: string;
+            openReceivableInCustomerCurrency?: number;
+            overdueReceivableInCustomerCurrency?: number;
+            openReceivableInBase?: number;
+            overdueReceivableInBase?: number;
+            availableStoreCreditInCustomerCurrency?: number;
+            unappliedReceiptAdvanceInCustomerCurrency?: number;
+            totalAvailableCreditInCustomerCurrency?: number;
+            netExposureInCustomerCurrency?: number;
+            remainingCreditHeadroom?: number;
+            creditLimitExceeded?: boolean;
+            /** Format: int64 */
+            openOrderCount?: number;
+            /** Format: int64 */
+            overdueOrderCount?: number;
+            currentBucket?: number;
+            days1To30Bucket?: number;
+            days31To60Bucket?: number;
+            days61PlusBucket?: number;
+            availableCredits?: components["schemas"]["AvailableCustomerCreditItem"][];
+        };
+        CustomerStatementView: {
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            customerCode?: string;
+            currency?: string;
+            /** Format: date */
+            asOfDate?: string;
+            totalInvoicedOpen?: number;
+            totalPaidOnOpen?: number;
+            totalOpenReceivable?: number;
+            currentBucket?: number;
+            days1To30Bucket?: number;
+            days31To60Bucket?: number;
+            days61PlusBucket?: number;
+            availableStoreCredit?: number;
+            unappliedAdvances?: number;
+            totalAvailableCredit?: number;
+            netBalancePayable?: number;
+            openInvoices?: components["schemas"]["StatementInvoiceLine"][];
+            availableCredits?: components["schemas"]["AvailableCustomerCreditItem"][];
+        };
+        StatementInvoiceLine: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            reference?: string;
+            /** Format: date */
+            orderDate?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: int64 */
+            daysOverdue?: number;
+            paymentTerms?: string;
+            paymentStatus?: string;
+            totalAmount?: number;
+            paidOrCreditedAmount?: number;
+            balanceDue?: number;
+        };
+        PageCustomerPaymentReceiptView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["CustomerPaymentReceiptView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageReturnOrderView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["ReturnOrderView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PagePurchaseReturnOrderView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["PurchaseReturnOrderView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
         };
         PagePurchaseOrderView: {
             /** Format: int64 */
@@ -2966,17 +5334,48 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["PurchaseOrderView"][];
             /** Format: int32 */
             number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        AvailableSupplierCreditItem: {
+            /** Format: uuid */
+            settlementId?: string;
+            /** Format: uuid */
+            rtvId?: string;
+            rtvReference?: string;
+            currency?: string;
+            remainingAmount?: number;
+            remainingAmountInSupplierCurrency?: number;
+            /** Format: date-time */
+            settledAt?: string;
+        };
+        SupplierFinancialSummaryView: {
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            defaultCurrency?: string;
+            tenantBaseCurrency?: string;
+            defaultPaymentTerms?: string;
+            openPayableInSupplierCurrency?: number;
+            overduePayableInSupplierCurrency?: number;
+            openPayableInBase?: number;
+            overduePayableInBase?: number;
+            availableCreditNoteInSupplierCurrency?: number;
+            netPayableInSupplierCurrency?: number;
+            /** Format: int64 */
+            openOrderCount?: number;
+            /** Format: int64 */
+            overdueOrderCount?: number;
+            availableCreditNotes?: components["schemas"]["AvailableSupplierCreditItem"][];
         };
         PagePartView: {
             /** Format: int64 */
@@ -2984,17 +5383,150 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["PartView"][];
             /** Format: int32 */
             number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        PageBomItemView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["BomItemView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageSupplierPartView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["SupplierPartView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        BomCostComponent: {
+            /** Format: uuid */
+            partId?: string;
+            ipn?: string;
+            name?: string;
+            quantity?: number;
+            unitMinCost?: number;
+            unitMaxCost?: number;
+            extendedMinCost?: number;
+            extendedMaxCost?: number;
+            source?: string;
+        };
+        PartPricingView: {
+            /** Format: uuid */
+            partId?: string;
+            partIpn?: string;
+            partName?: string;
+            currency?: string;
+            supplierMinUnitCost?: number;
+            supplierMaxUnitCost?: number;
+            bomMinUnitCost?: number;
+            bomMaxUnitCost?: number;
+            effectiveMinUnitCost?: number;
+            effectiveMaxUnitCost?: number;
+            bomBreakdown?: components["schemas"]["BomCostComponent"][];
+        };
+        PageManufacturerPartView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["ManufacturerPartView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        IpnAvailabilityView: {
+            available?: boolean;
+            validFormat?: boolean;
+            /** Format: uuid */
+            existingPartId?: string;
+            existingIpn?: string;
+            existingName?: string;
+        };
+        PageCategoryView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["CategoryView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        NotificationPage: {
+            items?: components["schemas"]["NotificationPayload"][];
+            nextCursor?: string;
+            hasMore?: boolean;
+            /** Format: int64 */
+            unreadCount?: number;
+        };
+        NotificationPayload: {
+            /** Format: uuid */
+            id?: string;
+            type?: string;
+            severity?: string;
+            title?: string;
+            message?: string;
+            entityType?: string;
+            /** Format: uuid */
+            entityId?: string;
+            actionUrl?: string;
+            /** Format: date-time */
+            readAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        SseEmitter: {
+            /** Format: int64 */
+            timeout?: number;
         };
         EffectiveFeature: {
             featureKey?: string;
@@ -3041,17 +5573,27 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["CompanyView"][];
             /** Format: int32 */
             number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        SupplierSkuAvailabilityView: {
+            available?: boolean;
+            /** Format: uuid */
+            existingSupplierPartId?: string;
+            existingSku?: string;
+            /** Format: uuid */
+            existingPartId?: string;
+            existingPartIpn?: string;
+            existingPartName?: string;
         };
         PageBuildOrderView: {
             /** Format: int64 */
@@ -3059,16 +5601,16 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BuildOrderView"][];
             /** Format: int32 */
             number?: number;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         DownloadUrlResponse: {
@@ -3091,6 +5633,52 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    updateSupplierPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierPartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSupplierPartCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierPartView"];
+                };
+            };
+        };
+    };
+    deleteSupplierPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierPartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getLocation: {
         parameters: {
             query?: never;
@@ -3303,6 +5891,206 @@ export interface operations {
             };
         };
     };
+    updateLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSalesOrderLineCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    deleteLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    updateLine_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReturnLineCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    deleteLine_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    updateLine_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReturnLineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    deleteLine_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    updateLineItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLineItemCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    removeLineItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
     getPart: {
         parameters: {
             query?: never;
@@ -3509,10 +6297,288 @@ export interface operations {
             };
         };
     };
-    createSupplierPart: {
+    updateContact: {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                id: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContactCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContactView"];
+                };
+            };
+        };
+    };
+    deleteContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAddressCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AddressView"];
+                };
+            };
+        };
+    };
+    deleteAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookSubscriptionView"][];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhookCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookSubscriptionView"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageTransferOrderView"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTransferOrderCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferOrderView"];
+                };
+            };
+        };
+    };
+    receive: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferOrderView"];
+                };
+            };
+        };
+    };
+    addLine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTransferLineCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferOrderView"];
+                };
+            };
+        };
+    };
+    dispatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferOrderView"];
+                };
+            };
+        };
+    };
+    createSupplierPart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3536,7 +6602,10 @@ export interface operations {
     upsertPriceBreak: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 supplierPartId: string;
             };
@@ -3588,7 +6657,10 @@ export interface operations {
     reconcileStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3628,7 +6700,10 @@ export interface operations {
     createLocation: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3652,7 +6727,10 @@ export interface operations {
     moveLocationSubtree: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3685,8 +6763,12 @@ export interface operations {
                 batchCode?: string;
                 serialNumber?: string;
                 q?: string;
+                inWarehouseOnly?: boolean;
+                building?: boolean;
+                shippedOnly?: boolean;
                 page?: number;
                 size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -3708,7 +6790,10 @@ export interface operations {
     createStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3732,7 +6817,10 @@ export interface operations {
     transferStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3757,7 +6845,10 @@ export interface operations {
     };
     listTestResults: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -3772,7 +6863,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["StockItemTestResultView"][];
+                    "*/*": components["schemas"]["PageStockItemTestResultView"];
                 };
             };
         };
@@ -3780,7 +6871,10 @@ export interface operations {
     recordTestResult: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3803,10 +6897,42 @@ export interface operations {
             };
         };
     };
+    updateStockStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStockStatusCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockItemView"];
+                };
+            };
+        };
+    };
     splitStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3832,7 +6958,10 @@ export interface operations {
     serializeStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3858,7 +6987,10 @@ export interface operations {
     removeStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3884,7 +7016,10 @@ export interface operations {
     countStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3910,7 +7045,10 @@ export interface operations {
     addStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -3936,7 +7074,10 @@ export interface operations {
     mergeStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3960,7 +7101,10 @@ export interface operations {
     inviteUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4004,7 +7148,10 @@ export interface operations {
     createRole: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4025,9 +7172,36 @@ export interface operations {
             };
         };
     };
-    listApiTokens: {
+    queryAuditEvents: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuditQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageAuditEntryDto"];
+                };
+            };
+        };
+    };
+    listApiTokens: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4040,7 +7214,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiToken"][];
+                    "*/*": components["schemas"]["PageApiToken"];
                 };
             };
         };
@@ -4048,7 +7222,10 @@ export interface operations {
     createApiToken: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4069,14 +7246,904 @@ export interface operations {
             };
         };
     };
+    search_1: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                customerId?: string;
+                paymentStatus?: string;
+                overdue?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageSalesOrderView"];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesOrderCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    createShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateShipmentCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderShipmentView"];
+                };
+            };
+        };
+    };
+    completeShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                shipmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompleteShipmentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    recordPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSalesOrderPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    voidPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    addLine_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSalesOrderLineCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    issue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    allocate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllocateSalesStockCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderAllocationView"];
+                };
+            };
+        };
+    };
+    listCustomerReceipts: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageCustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    createCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomerPaymentReceiptCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    voidCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    search_2: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageReturnOrderView"];
+                };
+            };
+        };
+    };
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReturnOrderCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    recordSettlement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReturnSettlementCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    voidSettlement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                settlementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    createOrLinkReplacementOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateOrLinkReplacementOrderCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    addLine_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddReturnLineCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    receiveLine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveReturnLineCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    cancel_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    render: {
+        parameters: {
+            query?: {
+                entityId?: string;
+            };
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: {
+                entityType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportTemplateView"][];
+                };
+            };
+        };
+    };
+    create_4: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportTemplateCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportTemplateView"];
+                };
+            };
+        };
+    };
+    search_3: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                supplierId?: string;
+                purchaseOrderId?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    create_5: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePurchaseReturnCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    ship: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ShipPurchaseReturnCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    recordSettlement_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPurchaseReturnSettlementCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    voidSettlement_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                settlementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPurchaseOrderPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    receiveReplacements: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveReplacementsPayload"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    addLine_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddReturnLineRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    cancel_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
     searchPurchaseOrders: {
         parameters: {
             query?: {
                 q?: string;
                 status?: string;
                 supplierId?: string;
+                paymentStatus?: string;
+                overdue?: boolean;
                 page?: number;
                 size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -4098,7 +8165,10 @@ export interface operations {
     createPurchaseOrder: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4122,7 +8192,10 @@ export interface operations {
     receiveLineItems: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4148,7 +8221,10 @@ export interface operations {
     placeOrder: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4167,10 +8243,72 @@ export interface operations {
             };
         };
     };
+    recordPayment_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPurchaseOrderPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    voidPayment_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPurchaseOrderPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
     addLineItem: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4196,7 +8334,10 @@ export interface operations {
     holdOrder: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4218,7 +8359,10 @@ export interface operations {
     addExtraLine: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4244,7 +8388,10 @@ export interface operations {
     cancelOrder: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4282,8 +8429,10 @@ export interface operations {
                 paramMin?: string;
                 paramMax?: string;
                 paramValueText?: string;
+                lowStock?: boolean;
                 page?: number;
                 size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -4305,7 +8454,10 @@ export interface operations {
     createPart: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4351,7 +8503,10 @@ export interface operations {
     createTestTemplate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 partId: string;
             };
@@ -4376,7 +8531,10 @@ export interface operations {
     };
     listBom: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 partId: string;
@@ -4391,7 +8549,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["BomItemView"][];
+                    "*/*": components["schemas"]["PageBomItemView"];
                 };
             };
         };
@@ -4399,7 +8557,10 @@ export interface operations {
     addBomItem: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 partId: string;
             };
@@ -4447,7 +8608,10 @@ export interface operations {
     upsertPartParameter: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4493,7 +8657,10 @@ export interface operations {
     createCategory: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4517,7 +8684,10 @@ export interface operations {
     moveCategorySubtree: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4565,7 +8735,10 @@ export interface operations {
     createParameterTemplate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4582,6 +8755,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ParameterTemplateView"];
+                };
+            };
+        };
+    };
+    issueStreamTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: number;
+                    };
                 };
             };
         };
@@ -4604,7 +8821,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Note"][];
+                    "*/*": components["schemas"]["NoteView"][];
                 };
             };
         };
@@ -4612,7 +8829,10 @@ export interface operations {
     createNote: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4628,7 +8848,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Note"];
+                    "*/*": components["schemas"]["NoteView"];
                 };
             };
         };
@@ -4636,7 +8856,10 @@ export interface operations {
     createManufacturerPart: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4689,7 +8912,10 @@ export interface operations {
     dryRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 sessionId: string;
             };
@@ -4715,7 +8941,10 @@ export interface operations {
     commit: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 sessionId: string;
             };
@@ -4734,6 +8963,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CommitResult"];
+                };
+            };
+        };
+    };
+    issueTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -4761,7 +9012,10 @@ export interface operations {
     upsertExchangeRate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4792,6 +9046,7 @@ export interface operations {
                 active?: boolean;
                 page?: number;
                 size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -4813,7 +9068,10 @@ export interface operations {
     createCompany: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4859,7 +9117,10 @@ export interface operations {
     createContact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4907,7 +9168,10 @@ export interface operations {
     createAddress: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -4938,6 +9202,7 @@ export interface operations {
                 partId?: string;
                 page?: number;
                 size?: number;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -4959,7 +9224,10 @@ export interface operations {
     createBuild: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4983,7 +9251,10 @@ export interface operations {
     startBuild: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5005,7 +9276,10 @@ export interface operations {
     createBuildOutput: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5031,7 +9305,10 @@ export interface operations {
     completeBuildOutput: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5057,7 +9334,10 @@ export interface operations {
     cancelBuild: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5079,7 +9359,10 @@ export interface operations {
     autoAllocate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5101,7 +9384,10 @@ export interface operations {
     allocateStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5127,7 +9413,10 @@ export interface operations {
     addSubstitute: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 bomItemId: string;
             };
@@ -5343,7 +9632,10 @@ export interface operations {
     completeUpload: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5357,7 +9649,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Attachment"];
+                    "*/*": components["schemas"]["AttachmentView"];
                 };
             };
         };
@@ -5365,7 +9657,10 @@ export interface operations {
     requestUploadUrl: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5389,7 +9684,10 @@ export interface operations {
     updateOrg: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5406,6 +9704,269 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Tenant"];
+                };
+            };
+        };
+    };
+    updatePaymentTerms: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSalesOrderPaymentTermsCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    updateOrderDiscount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSalesOrderDiscountCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReturnOrderCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnOrderView"];
+                };
+            };
+        };
+    };
+    updateReplacementExpectation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReplacementExpectationCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    updatePaymentTerms_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePurchaseOrderPaymentTermsCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    updateOrderDiscount_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrderDiscountCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferOrderView"];
+                };
+            };
+        };
+    };
+    searchLocations: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageLocationView"];
                 };
             };
         };
@@ -5434,7 +9995,10 @@ export interface operations {
     };
     listTrackingHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -5449,14 +10013,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["StockTrackingView"][];
+                    "*/*": components["schemas"]["PageStockTrackingView"];
                 };
             };
         };
     };
     listUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5469,7 +10037,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["UserWithRolesView"][];
+                    "*/*": components["schemas"]["PageUserWithRolesView"];
                 };
             };
         };
@@ -5514,20 +10082,13 @@ export interface operations {
             };
         };
     };
-    searchAuditEvents: {
+    getAuditEventDetail: {
         parameters: {
-            query?: {
-                entityType?: string;
-                entityId?: string;
-                actorId?: string;
-                action?: string;
-                from?: string;
-                to?: string;
-                page?: number;
-                size?: number;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -5538,7 +10099,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageAuditEvent"];
+                    "*/*": components["schemas"]["AuditEntryDetailDto"];
                 };
             };
         };
@@ -5546,12 +10107,17 @@ export interface operations {
     exportAuditEventsCsv: {
         parameters: {
             query?: {
+                category?: string;
                 entityType?: string;
                 entityId?: string;
-                actorId?: string;
                 action?: string;
+                outcome?: string;
+                actorType?: string;
+                actorId?: string;
+                correlationId?: string;
                 from?: string;
                 to?: string;
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -5587,7 +10153,295 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SearchResultItem"][];
+                    "*/*": components["schemas"]["SearchHit"][];
+                };
+            };
+        };
+    };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    documentPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    receivablesAging: {
+        parameters: {
+            query?: {
+                q?: string;
+                overdueOnly?: boolean;
+                creditAlertOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReceivablesOverviewResponse"];
+                };
+            };
+        };
+    };
+    customerSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerFinancialSummaryView"];
+                };
+            };
+        };
+    };
+    customerStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerStatementView"];
+                };
+            };
+        };
+    };
+    customerStatementPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    customerStatementDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    document_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    documentPdf_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseReturnOrderView"];
+                };
+            };
+        };
+    };
+    document_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    documentPdf_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -5636,9 +10490,56 @@ export interface operations {
             };
         };
     };
-    listWhereUsed: {
+    getDocumentPdf: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    supplierSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierFinancialSummaryView"];
+                };
+            };
+        };
+    };
+    listWhereUsed: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 partId: string;
@@ -5653,14 +10554,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["BomItemView"][];
+                    "*/*": components["schemas"]["PageBomItemView"];
+                };
+            };
+        };
+    };
+    listPartTrackingHistory: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageStockTrackingView"];
                 };
             };
         };
     };
     listSupplierPartsForPart: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 partId: string;
@@ -5675,7 +10604,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SupplierPartView"][];
+                    "*/*": components["schemas"]["PageSupplierPartView"];
                 };
             };
         };
@@ -5698,6 +10627,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["StockSummaryView"];
+                };
+            };
+        };
+    };
+    getPricing: {
+        parameters: {
+            query?: {
+                quantity?: number;
+            };
+            header?: never;
+            path: {
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartPricingView"];
                 };
             };
         };
@@ -5728,7 +10681,10 @@ export interface operations {
     };
     listManufacturerPartsForPart: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 partId: string;
@@ -5743,14 +10699,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ManufacturerPartView"][];
+                    "*/*": components["schemas"]["PageManufacturerPartView"];
                 };
             };
         };
     };
     listVariants: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -5765,7 +10724,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PartView"][];
+                    "*/*": components["schemas"]["PagePartView"];
                 };
             };
         };
@@ -5814,6 +10773,122 @@ export interface operations {
             };
         };
     };
+    checkIpnAvailability: {
+        parameters: {
+            query: {
+                ipn: string;
+                revision?: string;
+                excludeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IpnAvailabilityView"];
+                };
+            };
+        };
+    };
+    searchCategories: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageCategoryView"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                unreadOnly?: boolean;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationPage"];
+                };
+            };
+        };
+    };
+    unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    stream: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -5834,9 +10909,35 @@ export interface operations {
             };
         };
     };
+    stream_1: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
     listSupplierPartsForCompany: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 companyId: string;
@@ -5851,14 +10952,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SupplierPartView"][];
+                    "*/*": components["schemas"]["PageSupplierPartView"];
+                };
+            };
+        };
+    };
+    checkSupplierSkuAvailability: {
+        parameters: {
+            query: {
+                sku: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierSkuAvailabilityView"];
                 };
             };
         };
     };
     listManufacturerPartsForCompany: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 companyId: string;
@@ -5873,7 +11001,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ManufacturerPartView"][];
+                    "*/*": components["schemas"]["PageManufacturerPartView"];
                 };
             };
         };
@@ -5943,7 +11071,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Attachment"][];
+                    "*/*": components["schemas"]["AttachmentView"][];
                 };
             };
         };
@@ -5967,6 +11095,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DownloadUrlResponse"];
                 };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6011,13 +11159,13 @@ export interface operations {
             };
         };
     };
-    removeLineItem: {
+    deallocate: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
-                lineId: string;
+                allocationId: string;
             };
             cookie?: never;
         };
@@ -6029,8 +11177,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PurchaseOrderView"];
+                    "*/*": components["schemas"]["SalesOrderView"];
                 };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6095,45 +11263,25 @@ export interface operations {
             };
         };
     };
-    deleteContact: {
+    clearCreditLimit: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
-                contactId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-        };
-    };
-    deleteAddress: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                addressId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
+                content: {
+                    "*/*": components["schemas"]["CompanyView"];
                 };
-                content?: never;
             };
         };
     };
@@ -6157,7 +11305,7 @@ export interface operations {
             };
         };
     };
-    delete: {
+    delete_2: {
         parameters: {
             query?: never;
             header?: never;

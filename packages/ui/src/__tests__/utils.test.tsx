@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cn, useDebouncedValue, useIsMobileBreakpoint } from "../utils";
+import { cn, formatMoney, formatMoneyInput, useDebouncedValue, useIsMobileBreakpoint } from "../utils";
 
 describe("ui utils", () => {
   beforeEach(() => {
@@ -51,5 +51,14 @@ describe("ui utils", () => {
       listener?.();
     });
     expect(result.current).toBe(false);
+  });
+
+  it("formats money consistently to 2 decimal places", () => {
+    expect(formatMoney(1250)).toBe("1,250.00");
+    expect(formatMoney("49.999")).toBe("50.00");
+    expect(formatMoney(12.5)).toBe("12.50");
+    expect(formatMoney(null)).toBe("0.00");
+    expect(formatMoneyInput(1250.5)).toBe("1250.50");
+    expect(formatMoneyInput("")).toBe("");
   });
 });

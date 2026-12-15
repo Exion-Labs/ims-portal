@@ -22,13 +22,11 @@ import {
   Combobox,
   ConfirmDialog,
   DetailPageHeader,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
+  formatMoneyInput,
   Input,
   optionalNonNegativeDecimalSchema,
   optionalTrimmed,
@@ -52,6 +50,7 @@ import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { PurchaseOrderDocumentDialog } from "@/components/purchase-order-document-dialog";
 import { fetchSupplierPartOptions } from "@/lib/async-pickers";
 import {
   ArrowLeft,
@@ -74,7 +73,7 @@ export default function PurchaseOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const poId = params.id;
-  const { hasPermission } = useEntitlements();
+  const { me, hasPermission } = useEntitlements();
 
   const [po, setPo] = useState<PurchaseOrderView | null>(null);
   const [locations, setLocations] = useState<LocationView[]>([]);
@@ -112,7 +111,7 @@ export default function PurchaseOrderDetailPage() {
   const [receiving, setReceiving] = useState(false);
 
   // Printable Document preview
-  const [docHtml, setDocHtml] = useState<string | null>(null);
+  const [showDocDialog, setShowDocDialog] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [removeLineTarget, setRemoveLineTarget] = useState<PurchaseOrderLineView | null>(null);
 
@@ -416,19 +415,9 @@ export default function PurchaseOrderDetailPage() {
     }
   }
 
-  async function handleOpenDocument() {
+  function handleOpenDocument() {
     if (!po) return;
-    try {
-      const res = await fetch(`/api/v1/purchase-orders/${po.id}/document`);
-      if (!res.ok) {
-        toast.error("Failed to load PO document");
-        return;
-      }
-      const html = await res.text();
-      setDocHtml(html);
-    } catch {
-      toast.error("Failed to load PO document");
-    }
+    setShowDocDialog(true);
   }
 
   if (loading) {
@@ -599,18 +588,21 @@ export default function PurchaseOrderDetailPage() {
           items={[
             {
               label: "Order Total",
-              value: `${Number(po.totalAmount).toLocaleString()} ${po.currency}`,
-              hint: `Base: ${Number(po.totalAmountInBase).toLocaleString()} ${po.tenantBaseCurrency}`,
+              value: `${formatMoney(po.totalAmount)} ${po.currency}`,
+              hint:
+                po.tenantBaseCurrency && po.currency !== po.tenantBaseCurrency
+                  ? `Base: ${formatMoney(po.totalAmountInBase)} ${po.tenantBaseCurrency}`
+                  : undefined,
               mono: true,
             },
             {
               label: "Paid / Offset",
-              value: `${(Number(po.paidAmount ?? 0) + Number(po.appliedRtvOffsetAmount ?? 0)).toLocaleString()} ${po.currency}`,
+              value: `${formatMoney(Number(po.paidAmount ?? 0) + Number(po.appliedRtvOffsetAmount ?? 0))} ${po.currency}`,
               mono: true,
             },
             {
               label: "Balance Due",
-              value: `${Number(po.balanceDue ?? 0).toLocaleString()} ${po.currency}`,
+              value: `${formatMoney(po.balanceDue ?? 0)} ${po.currency}`,
               mono: true,
             },
             {
@@ -734,15 +726,15 @@ export default function PurchaseOrderDetailPage() {
                     {l.discountPercent > 0 ? (
                       <>
                         <div className="text-[11px] text-muted-foreground line-through">
-                          {l.unitPrice} {l.currency}
+                          {formatMoney(l.unitPrice)} {l.currency}
                         </div>
                         <div>
-                          {l.netUnitPrice} {l.currency}
+                          {formatMoney(l.netUnitPrice)} {l.currency}
                         </div>
                       </>
                     ) : (
                       <span>
-                        {l.unitPrice} {l.currency}
+                        {formatMoney(l.unitPrice)} {l.currency}
                       </span>
                     )}
                   </div>
@@ -764,7 +756,7 @@ export default function PurchaseOrderDetailPage() {
                 align: "right",
                 cell: (l) => (
                   <span className="font-mono text-[12px] font-semibold">
-                    {l.lineTotal} {l.currency}
+                    {formatMoney(l.lineTotal)} {l.currency}
                   </span>
                 ),
               },
@@ -804,7 +796,7 @@ export default function PurchaseOrderDetailPage() {
                           onClick={() => {
                             setEditLine(l);
                             setEditLineQty(String(l.quantity));
-                            setEditLinePrice(String(l.unitPrice));
+                            setEditLinePrice(formatMoneyInput(l.unitPrice));
                             setEditLineDiscountPct(String(l.discountPercent ?? 0));
                           }}
                         >
@@ -838,12 +830,12 @@ export default function PurchaseOrderDetailPage() {
                     </div>
                   </div>
                   <div className="shrink-0 text-right font-mono font-semibold">
-                    {l.lineTotal} {l.currency}
+                    {formatMoney(l.lineTotal)} {l.currency}
                   </div>
                 </div>
                 <div className="flex items-center justify-between font-mono text-[12px] text-muted-foreground">
                   <span>Received: {l.received} / {l.quantity} packs</span>
-                  <span>{l.unitPrice} {l.currency}/pack</span>
+                  <span>{formatMoney(l.unitPrice)} {l.currency}/pack</span>
                 </div>
                 {(canReceive && l.remaining > 0) || (canEditLines && l.received === 0) ? (
                   <div className="flex items-center gap-2 pt-1">
@@ -888,12 +880,12 @@ export default function PurchaseOrderDetailPage() {
             <div className="w-full max-w-xs space-y-1.5">
               <div className="flex justify-between text-muted-foreground">
                 <span>Merchandise Subtotal</span>
-                <span className="font-mono">{Number(po.subtotal).toLocaleString()} {po.currency}</span>
+                <span className="font-mono">{formatMoney(po.subtotal)} {po.currency}</span>
               </div>
               {po.lineDiscountTotal > 0 && (
                 <div className="flex justify-between text-[var(--status-success-fg)]">
                   <span>Line Discounts Included</span>
-                  <span className="font-mono">-{Number(po.lineDiscountTotal).toLocaleString()} {po.currency}</span>
+                  <span className="font-mono">-{formatMoney(po.lineDiscountTotal)} {po.currency}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
@@ -904,7 +896,7 @@ export default function PurchaseOrderDetailPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[var(--status-success-fg)]">
                     {po.orderDiscountAmount > 0
-                      ? `-${Number(po.orderDiscountAmount).toLocaleString()} ${po.currency}`
+                      ? `-${formatMoney(po.orderDiscountAmount)} ${po.currency}`
                       : "—"}
                   </span>
                   {canEditOrderDiscount && (
@@ -927,12 +919,12 @@ export default function PurchaseOrderDetailPage() {
               {po.extraLinesTotal > 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Extra Charges</span>
-                  <span className="font-mono">+{Number(po.extraLinesTotal).toLocaleString()} {po.currency}</span>
+                  <span className="font-mono">+{formatMoney(po.extraLinesTotal)} {po.currency}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
                 <span>Net Total</span>
-                <span className="font-mono">{Number(po.totalAmount).toLocaleString()} {po.currency}</span>
+                <span className="font-mono">{formatMoney(po.totalAmount)} {po.currency}</span>
               </div>
             </div>
           </div>
@@ -1077,20 +1069,12 @@ export default function PurchaseOrderDetailPage() {
         </FormModal>
 
         {/* Dialog: Printable PO Document Preview */}
-        <Dialog open={Boolean(docHtml)} onOpenChange={(open) => !open && setDocHtml(null)}>
-          <DialogContent className="p-0 sm:max-w-4xl">
-            <DialogHeader className="px-5 pt-4 pb-3">
-              <DialogTitle>Purchase Order Document · {po.reference}</DialogTitle>
-            </DialogHeader>
-            {docHtml && (
-              <iframe
-                title="PO Document"
-                srcDoc={docHtml}
-                className="h-[75vh] w-full border-0"
-              />
-            )}
-          </DialogContent>
-        </Dialog>
+        <PurchaseOrderDocumentDialog
+          open={showDocDialog}
+          onOpenChange={setShowDocDialog}
+          order={po}
+          buyerName={me?.tenantName ?? "IMS Store"}
+        />
 
         {/* Confirm Cancel PO */}
         <ConfirmDialog

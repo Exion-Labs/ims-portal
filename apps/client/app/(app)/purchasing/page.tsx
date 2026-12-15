@@ -22,6 +22,7 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   getApiFieldErrors,
   Input,
   optionalTrimmed,
@@ -45,7 +46,6 @@ import {
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
-import { CurrencySelect } from "@/components/currency-select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
 import { PaymentFilterSelect } from "@/components/payment-filter-select";
@@ -421,7 +421,7 @@ function PurchaseOrdersPageContent() {
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>{po.lines.length} line(s){po.targetDate ? ` · Due ${po.targetDate}` : ""}</span>
                   <span className="font-mono font-semibold text-foreground">
-                    {Number(po.totalAmount).toLocaleString()} {po.currency}
+                    {formatMoney(po.totalAmount)} {po.currency}
                   </span>
                 </div>
               </Link>
@@ -453,28 +453,17 @@ function PurchaseOrdersPageContent() {
             />
           </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Currency">
-              <CurrencySelect
-                value={form.currency}
-                onValueChange={(val) => {
-                  setCurrencyOverridden(true);
-                  setForm({ ...form, currency: val });
-                }}
-              />
-            </FormField>
-            <FormField label="Default Receiving Bin">
-              <AsyncCombobox
-                title="Select Receiving Bin"
-                value={form.destinationLocationId}
-                fetchOptions={fetchLocationOptions}
-                resolveSelected={resolveLocationOption}
-                onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
-                placeholder="Select bin at receive time"
-                searchPlaceholder="Search bins…"
-              />
-            </FormField>
-          </div>
+          <FormField label="Default Receiving Bin">
+            <AsyncCombobox
+              title="Select Receiving Bin"
+              value={form.destinationLocationId}
+              fetchOptions={fetchLocationOptions}
+              resolveSelected={resolveLocationOption}
+              onValueChange={(val) => setForm({ ...form, destinationLocationId: val })}
+              placeholder="Select bin at receive time"
+              searchPlaceholder="Search bins…"
+            />
+          </FormField>
 
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Supplier Reference" error={formFieldErrors.supplierReference}>
