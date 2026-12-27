@@ -109,11 +109,11 @@ body {
 }
 .apt-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 14px;
 }
 .apt-card {
-  min-height: 128px;
+  min-height: 132px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
@@ -121,9 +121,10 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 10px;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+  transition: border-color 0.18s ease, box-shadow 0.15s ease, transform 0.15s ease, background-color 0.18s ease, opacity 0.18s ease;
   position: relative;
   box-sizing: border-box;
   backdrop-filter: blur(6px);
@@ -277,9 +278,55 @@ body {
 }
 .apt-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+.apt-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid rgba(24, 24, 27, 0.14);
+  background-color: rgba(255, 255, 255, 0.78);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  padding: 0 8px;
+}
+.dark .apt-action-btn {
+  border-color: rgba(255, 255, 255, 0.16);
+  background-color: rgba(15, 23, 42, 0.65);
+}
+.apt-action-btn:hover:not(:disabled) {
+  background-color: var(--bg-surface);
+}
+.apt-action-btn:disabled {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0.72;
+}
+.apt-action-btn:focus-visible:disabled {
+  outline: none;
+}
+.apt-action-btn.is-arrived {
+  border-color: #52525B;
+  background-color: #52525B;
+  color: #ffffff;
+}
+.apt-action-btn.is-completed {
+  border-color: rgba(22, 163, 74, 0.55);
+  background-color: #15803D;
+  color: #ffffff;
+}
+.apt-action-btn.is-completed:disabled {
+  background-color: rgba(21, 128, 61, 0.68);
+  border-color: rgba(22, 163, 74, 0.45);
+  opacity: 0.85;
 }
 .apt-no {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -323,9 +370,9 @@ body {
   overflow: hidden;
 }
 .apt-card-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
   font-size: 12px;
@@ -361,7 +408,7 @@ body {
 }
 .apt-modal {
   width: 100%;
-  max-width: 460px;
+  max-width: 500px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
@@ -424,8 +471,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 20px;
+  gap: 8px;
+  padding: 12px 20px;
   border-top: 1px solid var(--border-subtle);
   background-color: var(--bg-canvas);
 }
@@ -435,7 +482,7 @@ body {
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;
 }
@@ -448,7 +495,7 @@ body {
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
@@ -469,7 +516,7 @@ body {
   color: #ffffff;
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;

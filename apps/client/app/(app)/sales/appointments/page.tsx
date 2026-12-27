@@ -13,6 +13,7 @@ import {
 } from "@ims/api-client";
 import {
   Button,
+  ConfirmDialog,
   DataTable,
   ErrorState,
   Input,
@@ -30,6 +31,7 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { AppointmentFormModal } from "@/components/appointments/appointment-form-modal";
+import { ReopenAppointmentModal } from "@/components/appointments/reopen-appointment-modal";
 import {
   formatAppointmentDate,
   formatAppointmentTime,
@@ -39,7 +41,7 @@ import {
   getLocalWeekBoundsISO,
   getTodayLocalISO,
 } from "@/components/appointments/appointment-helpers";
-import { Check, Pencil, Plus, UserCheck, XCircle } from "lucide-react";
+import { Check, Pencil, Plus, RotateCcw, UserCheck, XCircle } from "lucide-react";
 
 type DateWindow = "all" | "today" | "week" | "date";
 
@@ -50,6 +52,7 @@ function AppointmentsPageContent() {
 
   const canCreate = hasPermission("ORDER:CREATE");
   const canUpdate = hasPermission("ORDER:UPDATE");
+  const canReopen = hasPermission("ADMIN:UPDATE");
 
   const [aptPage, setAptPage] = useState<PageResponse<AppointmentView> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,6 +68,11 @@ function AppointmentsPageContent() {
 
   const [showModal, setShowModal] = useState(false);
   const [editingApt, setEditingApt] = useState<AppointmentView | null>(null);
+  const [confirmTerminal, setConfirmTerminal] = useState<{
+    apt: AppointmentView;
+    nextStatus: "COMPLETED" | "CANCELLED";
+  } | null>(null);
+  const [reopenApt, setReopenApt] = useState<AppointmentView | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -151,15 +159,26 @@ function AppointmentsPageContent() {
       {
         accessorKey: "reference",
         header: "Reference",
-        cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={() => openEditModal(row.original)}
-            className="font-mono font-semibold text-primary hover:underline"
-          >
-            {row.original.reference}
-          </button>
-        ),
+        cell: ({ row }) => {
+          const isTerminal =
+            row.original.status === "COMPLETED" || row.original.status === "CANCELLED";
+          if (isTerminal || !canUpdate) {
+            return (
+              <span className="font-mono font-semibold text-muted-foreground">
+                {row.original.reference}
+              </span>
+            );
+          }
+          return (
+            <button
+              type="button"
+              onClick={() => openEditModal(row.original)}
+              className="font-mono font-semibold text-primary hover:underline"
+            >
+              {row.original.reference}
+            </button>
+          );
+        },
       },
       {
         accessorKey: "customerName",
@@ -245,12 +264,12 @@ function AppointmentsPageContent() {
         header: "",
         enableSorting: false,
         cell: ({ row }) => {
-          if (!canUpdate) return null;
           const apt = row.original;
+          const isTerminal = apt.status === "COMPLETED" || apt.status === "CANCELLED";
           const isBusy = busyId === apt.id;
           return (
             <div className="flex items-center justify-end gap-1">
-              {apt.status === "SCHEDULED" && (
+              {!isTerminal && canUpdate && apt.status === "SCHEDULED" && (
                 <Button
                   type="button"
                   size="sm"
@@ -262,39 +281,53 @@ function AppointmentsPageContent() {
                   <UserCheck className="h-3.5 w-3.5" /> Attended
                 </Button>
               )}
-              {(apt.status === "SCHEDULED" || apt.status === "ARRIVED") && (
+              {!isTerminal && canUpdate && (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   disabled={isBusy}
-                  onClick={() => void handleStatusChange(apt, "COMPLETED")}
-                  title="Mark Completed"
+                  onClick={() => setConfirmTerminal({ apt, nextStatus: "COMPLETED" })}
+                  title="Complete & lock appointment"
                 >
                   <Check className="h-3.5 w-3.5" /> Done
                 </Button>
               )}
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={isBusy}
-                onClick={() => openEditModal(apt)}
-                title="Edit appointment"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              {apt.status !== "CANCELLED" && apt.status !== "COMPLETED" && (
+              {!isTerminal && canUpdate && (
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
                   disabled={isBusy}
-                  onClick={() => void handleStatusChange(apt, "CANCELLED")}
+                  onClick={() => openEditModal(apt)}
+                  title="Edit appointment"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              {!isTerminal && canUpdate && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isBusy}
+                  onClick={() => setConfirmTerminal({ apt, nextStatus: "CANCELLED" })}
                   title="Cancel appointment"
                   className="text-muted-foreground hover:text-destructive"
                 >
                   <XCircle className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              {isTerminal && canReopen && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => setReopenApt(apt)}
+                  title="Reopen locked appointment (Admin)"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Reopen
                 </Button>
               )}
             </div>
@@ -302,7 +335,7 @@ function AppointmentsPageContent() {
         },
       },
     ],
-    [busyId, canUpdate, handleStatusChange]
+    [busyId, canReopen, canUpdate, handleStatusChange]
   );
 
   const items = aptPage?.content ?? [];
@@ -466,6 +499,47 @@ function AppointmentsPageContent() {
           onOpenChange={setShowModal}
           appointment={editingApt}
           onSaved={() => {
+            queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments-dots"] });
+            void loadData();
+          }}
+        />
+
+        <ConfirmDialog
+          open={Boolean(confirmTerminal)}
+          onOpenChange={(open) => {
+            if (!open) setConfirmTerminal(null);
+          }}
+          title={
+            confirmTerminal
+              ? confirmTerminal.nextStatus === "COMPLETED"
+                ? `Complete ${confirmTerminal.apt.reference}?`
+                : `Cancel ${confirmTerminal.apt.reference}?`
+              : "Confirm action"
+          }
+          description={
+            confirmTerminal?.nextStatus === "COMPLETED"
+              ? "Marking this appointment as Completed locks it. Only an administrator can reopen it later with a reason."
+              : "Cancelling this appointment locks it. Only an administrator can reopen it later with a reason."
+          }
+          confirmLabel={
+            confirmTerminal?.nextStatus === "COMPLETED" ? "Complete & Lock" : "Cancel Appointment"
+          }
+          variant={confirmTerminal?.nextStatus === "CANCELLED" ? "destructive" : "default"}
+          onConfirm={() => {
+            if (!confirmTerminal) return;
+            const { apt, nextStatus } = confirmTerminal;
+            setConfirmTerminal(null);
+            void handleStatusChange(apt, nextStatus);
+          }}
+        />
+
+        <ReopenAppointmentModal
+          appointment={reopenApt}
+          onOpenChange={(open) => {
+            if (!open) setReopenApt(null);
+          }}
+          onReopened={() => {
             queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] });
             queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments-dots"] });
             void loadData();

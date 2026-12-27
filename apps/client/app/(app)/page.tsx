@@ -16,7 +16,7 @@ import { Card, LoadingScreen, StatusBadge } from "@ims/ui";
 import { getStatusTone } from "@/components/order-status-badge";
 import { DashboardAppointmentsWidget } from "@/components/appointments/dashboard-appointments-widget";
 import { useEntitlements } from "@/lib/entitlements";
-import { Boxes, Cpu, Package, ShoppingCart } from "lucide-react";
+import { Boxes, Cpu, Package, PieChart, ShoppingCart, Wallet } from "lucide-react";
 
 const OPEN_SO_STATUSES = new Set(["PENDING", "IN_PROGRESS"]);
 const OPEN_PO_STATUSES = new Set(["PENDING", "PLACED", "IN_PROGRESS"]);
@@ -96,6 +96,62 @@ function toTimestamp(dateStr: string | null | undefined): number {
   if (!dateStr) return 0;
   const ts = Date.parse(dateStr);
   return Number.isNaN(ts) ? 0 : ts;
+}
+
+function KpiSparkline({
+  values,
+  color,
+  gradientId,
+}: {
+  values: number[];
+  color: string;
+  gradientId: string;
+}) {
+  const width = 68;
+  const height = 28;
+  const padY = 4;
+  const series = values.length >= 2 ? values : [0, ...values];
+  const max = Math.max(1, ...series);
+  const stepX = width / (series.length - 1);
+
+  const points = series.map((v, idx) => {
+    const x = idx * stepX;
+    const y = height - padY - (v / max) * (height - padY * 2);
+    return { x, y };
+  });
+
+  const linePath = points
+    .map((pt, idx) => `${idx === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+    .join(" ");
+  const areaPath = `${linePath} L${width},${height} L0,${height} Z`;
+  const last = points[points.length - 1];
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="shrink-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradientId})`} />
+      <path
+        d={linePath}
+        fill="none"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx={last.x} cy={last.y} r="2.8" fill={color} />
+    </svg>
+  );
 }
 
 function toDayKey(dateStr: string | null | undefined): string | null {
@@ -322,6 +378,28 @@ export default function DashboardPage() {
     return combined.slice(0, 5);
   }, [salesOrders, purchaseOrders, baseCurrency]);
 
+  const { recentSoSpark, recentPoSpark, combinedOrderSpark } = useMemo(() => {
+    // Bucket 30 days into 10 x 3-day intervals so sparklines stay smooth and match the 30-day chart
+    const bucket = (arr: number[]) => {
+      const out: number[] = [];
+      for (let i = 0; i < arr.length; i += 3) {
+        out.push(arr.slice(i, i + 3).reduce((sum, n) => sum + n, 0));
+      }
+      return out;
+    };
+    return {
+      recentSoSpark: bucket(orderVolume30Days.days.map((d) => d.so)),
+      recentPoSpark: bucket(orderVolume30Days.days.map((d) => d.po)),
+      combinedOrderSpark: bucket(orderVolume30Days.days.map((d) => d.so + d.po)),
+    };
+  }, [orderVolume30Days.days]);
+  const stockHealthPct = useMemo(() => {
+    const total = parts.length;
+    if (total === 0) return 100;
+    const healthy = Math.max(0, total - lowStockAlerts.items.length);
+    return Math.round((healthy / total) * 100);
+  }, [parts.length, lowStockAlerts.items.length]);
+
   const inventoryIsLoading =
     (stockEnabled && stockItemsLoading) || (partsEnabled && partsLoading);
   const inventoryIsError =
@@ -346,152 +424,222 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
-          <div className="text-[12px] font-medium text-muted-foreground">
-            Total Inventory Value
+        {/* Total Inventory Value */}
+        <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-emerald-500/12 text-emerald-700 dark:text-emerald-400">
+              <Wallet className="h-4 w-4" />
+            </span>
+            <span className="truncate text-[12px] font-medium text-muted-foreground">
+              Total Inventory Value
+            </span>
           </div>
           {inventoryIsError ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-destructive">
                 Unavailable
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
                 {(stockItemsErrorObj || partsErrorObj)?.message ?? "Failed to load inventory data"}
               </div>
-            </>
+            </div>
           ) : inventoryIsLoading ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">Loading inventory…</div>
-            </>
+              <div className="mt-0.5 text-[12px] text-muted-foreground">Loading inventory…</div>
+            </div>
           ) : (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-                {formatCurrency(inventoryMetrics.totalValue, baseCurrency)}
+            <div className="flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate font-mono text-[20px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+                  {formatCurrency(inventoryMetrics.totalValue, baseCurrency)}
+                </div>
+                <div className="mt-1 truncate text-[12px] text-muted-foreground">
+                  {inventoryMetrics.totalUnits.toLocaleString("en-US")} units across{" "}
+                  {inventoryMetrics.partsCount} parts
+                </div>
               </div>
-              <div className="mt-1 text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
-                {inventoryMetrics.totalUnits.toLocaleString("en-US")} units across{" "}
-                {inventoryMetrics.partsCount} parts
-              </div>
-            </>
+              <KpiSparkline
+                values={combinedOrderSpark}
+                color="#047857"
+                gradientId="kpi-spark-inv"
+              />
+            </div>
           )}
         </div>
 
-        <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
-          <div className="text-[12px] font-medium text-muted-foreground">Open Sales Orders</div>
+        {/* Open Sales Orders */}
+        <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-blue-500/12 text-blue-700 dark:text-blue-400">
+              <Package className="h-4 w-4" />
+            </span>
+            <span className="truncate text-[12px] font-medium text-muted-foreground">
+              Open Sales Orders
+            </span>
+          </div>
           {!salesEnabled ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">Sales module disabled</div>
-            </>
+              <div className="mt-0.5 text-[12px] text-muted-foreground">Sales module disabled</div>
+            </div>
           ) : salesError ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-destructive">
                 Unavailable
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
                 {salesErrorObj?.message ?? "Failed to load sales orders"}
               </div>
-            </>
+            </div>
           ) : salesLoading ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">Loading sales orders…</div>
-            </>
+              <div className="mt-0.5 text-[12px] text-muted-foreground">Loading sales orders…</div>
+            </div>
           ) : (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-                {openSalesMetrics.count}
+            <div className="flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-mono text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+                  {openSalesMetrics.count}
+                </div>
+                <div className="mt-1 truncate text-[12px] text-muted-foreground">
+                  {formatCurrency(openSalesMetrics.pendingValue, baseCurrency)} pending shipment
+                </div>
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
-                {formatCurrency(openSalesMetrics.pendingValue, baseCurrency)} pending shipment
-              </div>
-            </>
+              <KpiSparkline
+                values={recentSoSpark}
+                color="#1D4ED8"
+                gradientId="kpi-spark-so"
+              />
+            </div>
           )}
         </div>
 
-        <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
-          <div className="text-[12px] font-medium text-muted-foreground">
-            Open Purchase Orders
+        {/* Open Purchase Orders */}
+        <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-amber-500/14 text-amber-700 dark:text-amber-400">
+              <ShoppingCart className="h-4 w-4" />
+            </span>
+            <span className="truncate text-[12px] font-medium text-muted-foreground">
+              Open Purchase Orders
+            </span>
           </div>
           {!purchasingEnabled ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
                 Purchasing module disabled
               </div>
-            </>
+            </div>
           ) : purchaseError ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-destructive">
                 Unavailable
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
                 {purchaseErrorObj?.message ?? "Failed to load purchase orders"}
               </div>
-            </>
+            </div>
           ) : purchaseLoading ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
                 Loading purchase orders…
               </div>
-            </>
+            </div>
           ) : (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-                {openPurchaseMetrics.count}
+            <div className="flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-mono text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+                  {openPurchaseMetrics.count}
+                </div>
+                <div className="mt-1 truncate text-[12px] text-muted-foreground">
+                  {openPurchaseMetrics.inTransit} in transit, {openPurchaseMetrics.awaitingReceipt}{" "}
+                  awaiting receipt
+                </div>
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
-                {openPurchaseMetrics.inTransit} in transit, {openPurchaseMetrics.awaitingReceipt}{" "}
-                awaiting receipt
-              </div>
-            </>
+              <KpiSparkline
+                values={recentPoSpark}
+                color="#D97706"
+                gradientId="kpi-spark-po"
+              />
+            </div>
           )}
         </div>
 
-        <div className="rounded-[12px] border border-border bg-card p-4 shadow-xs">
-          <div className="text-[12px] font-medium text-muted-foreground">Low Stock Alerts</div>
+        {/* Low Stock Alerts (Stock Health bar) */}
+        <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${
+                lowStockAlerts.items.length > 0
+                  ? "bg-red-500/12 text-red-700 dark:text-red-400"
+                  : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+              }`}
+            >
+              <PieChart className="h-4 w-4" />
+            </span>
+            <span className="truncate text-[12px] font-medium text-muted-foreground">
+              Low Stock Alerts
+            </span>
+          </div>
           {!partsEnabled || !stockEnabled ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">Stock alerts unavailable</div>
-            </>
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
+                Stock alerts unavailable
+              </div>
+            </div>
           ) : lowStockIsError ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-destructive">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-destructive">
                 Unavailable
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[12px] text-muted-foreground">
                 {(partsErrorObj || stockSummariesErrorObj)?.message ?? "Failed to load stock alerts"}
               </div>
-            </>
+            </div>
           ) : lowStockIsLoading ? (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight text-muted-foreground">
+            <div>
+              <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">
                 —
               </div>
-              <div className="mt-1 text-[12px] text-muted-foreground">Loading stock alerts…</div>
-            </>
+              <div className="mt-0.5 text-[12px] text-muted-foreground">Loading stock alerts…</div>
+            </div>
           ) : (
-            <>
-              <div className="mt-1.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-foreground">
-                {lowStockAlerts.items.length}
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+                  {lowStockAlerts.items.length}
+                </span>
+                <span className="font-mono text-[12px] font-medium tabular-nums text-muted-foreground">
+                  {stockHealthPct}% healthy
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    lowStockAlerts.items.length > 0 ? "bg-amber-500" : "bg-[#047857]"
+                  }`}
+                  style={{ width: `${stockHealthPct}%` }}
+                />
               </div>
               <div
-                className={`mt-1 text-[12px] font-medium ${
+                className={`truncate text-[12px] font-medium ${
                   lowStockAlerts.items.length > 0
                     ? "text-red-700 dark:text-red-400"
                     : "text-emerald-700 dark:text-emerald-400"
@@ -501,7 +649,7 @@ export default function DashboardPage() {
                   ? `${lowStockAlerts.criticalCount} critical, ${lowStockAlerts.belowMinCount} below minimum`
                   : "All parts above minimum"}
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -576,8 +724,8 @@ export default function DashboardPage() {
       {appointmentsEnabled && <DashboardAppointmentsWidget />}
 
       {/* 30-Day Order Volume Chart */}
-      <div className="rounded-[12px] border border-border bg-card p-5 shadow-xs">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-[12px] border border-border bg-card shadow-xs">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-[15px] font-semibold text-foreground">30-Day Order Volume</h2>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -591,7 +739,7 @@ export default function DashboardPage() {
                 Sales Orders
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#10B981]" />
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#047857]" />
                 Purchase Orders
               </span>
             </div>
@@ -603,112 +751,176 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {ordersIsError ? (
-          <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
-            <div>Unable to load order volume data.</div>
-            <button
-              type="button"
-              onClick={() => {
-                if (salesError) void refetchSales();
-                if (purchaseError) void refetchPurchase();
-              }}
-              className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
-            >
-              Retry
-            </button>
-          </div>
-        ) : ordersIsLoading ? (
-          <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
-            Loading order volume…
-          </div>
-        ) : (
-        <div className="w-full">
-          <svg
-            className="h-auto w-full"
-            viewBox="0 0 800 195"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            role="img"
-            aria-label="30-Day Order Volume Chart"
-          >
-            {[0, 1, 2, 3].map((stepIdx) => {
-              const y = 160 - stepIdx * 45;
-              const val = stepIdx * orderVolume30Days.yStep;
-              return (
-                <g key={stepIdx}>
-                  <line
-                    x1="36"
-                    y1={y}
-                    x2="788"
-                    y2={y}
-                    className="stroke-muted"
-                    strokeWidth="1"
+        <div className="p-5">
+          {ordersIsError ? (
+            <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
+              <div>Unable to load order volume data.</div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (salesError) void refetchSales();
+                  if (purchaseError) void refetchPurchase();
+                }}
+                className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              >
+                Retry
+              </button>
+            </div>
+          ) : ordersIsLoading ? (
+            <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
+              Loading order volume…
+            </div>
+          ) : (() => {
+            const chartLeft = 36;
+            const chartRight = 788;
+            const chartTop = 22;
+            const chartBottom = 160;
+            const chartW = chartRight - chartLeft;
+            const chartH = chartBottom - chartTop;
+            const count = orderVolume30Days.days.length;
+            const stepX = count > 1 ? chartW / (count - 1) : chartW;
+
+            const soPoints = orderVolume30Days.days.map((day, idx) => ({
+              x: chartLeft + idx * stepX,
+              y: chartBottom - (day.so / orderVolume30Days.yMax) * chartH,
+              day,
+            }));
+            const poPoints = orderVolume30Days.days.map((day, idx) => ({
+              x: chartLeft + idx * stepX,
+              y: chartBottom - (day.po / orderVolume30Days.yMax) * chartH,
+              day,
+            }));
+
+            const buildPath = (pts: { x: number; y: number }[]) =>
+              pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+            const soLine = buildPath(soPoints);
+            const poLine = buildPath(poPoints);
+            const soArea = `${soLine} L${chartRight},${chartBottom} L${chartLeft},${chartBottom} Z`;
+            const poArea = `${poLine} L${chartRight},${chartBottom} L${chartLeft},${chartBottom} Z`;
+            const lastSo = soPoints[soPoints.length - 1];
+            const lastPo = poPoints[poPoints.length - 1];
+
+            return (
+              <div className="w-full">
+                <svg
+                  className="h-auto w-full"
+                  viewBox="0 0 800 190"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  role="img"
+                  aria-label="30-Day Order Volume Chart"
+                >
+                  <defs>
+                    <linearGradient id="chart-area-so" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0" />
+                    </linearGradient>
+                    <linearGradient id="chart-area-po" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#047857" stopOpacity="0.20" />
+                      <stop offset="100%" stopColor="#047857" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+
+                  {[0, 1, 2, 3].map((stepIdx) => {
+                    const y = chartBottom - stepIdx * (chartH / 3);
+                    const val = stepIdx * orderVolume30Days.yStep;
+                    return (
+                      <g key={stepIdx}>
+                        <line
+                          x1={chartLeft}
+                          y1={y}
+                          x2={chartRight}
+                          y2={y}
+                          className="stroke-border"
+                          strokeWidth="1"
+                          strokeDasharray={stepIdx === 0 ? undefined : "3 3"}
+                        />
+                        <text
+                          x="26"
+                          y={y + 4}
+                          textAnchor="end"
+                          fill="#71717A"
+                          fontSize="11"
+                          fontFamily="ui-monospace, monospace"
+                        >
+                          {val}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  <path d={soArea} fill="url(#chart-area-so)" />
+                  <path
+                    d={soLine}
+                    fill="none"
+                    stroke="#1D4ED8"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
-                  <text
-                    x="26"
-                    y={y + 4}
-                    textAnchor="end"
-                    fill="#71717A"
-                    fontSize="11"
-                    fontFamily="ui-monospace, monospace"
-                  >
-                    {val}
-                  </text>
-                </g>
-              );
-            })}
 
-            {orderVolume30Days.days.map((day, idx) => {
-              const x = 44 + idx * 25;
-              const chartHeight = 135;
-              const soHeight = Math.round((day.so / orderVolume30Days.yMax) * chartHeight);
-              const poHeight = Math.round((day.po / orderVolume30Days.yMax) * chartHeight);
-              const soY = 160 - soHeight;
-              const poGap = day.so > 0 && day.po > 0 ? 2 : 0;
-              const poY = soY - poGap - poHeight;
-              const showLabel = idx === 0 || idx === 7 || idx === 14 || idx === 21 || idx === 29;
+                  <path d={poArea} fill="url(#chart-area-po)" />
+                  <path
+                    d={poLine}
+                    fill="none"
+                    stroke="#047857"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
 
-              return (
-                <g key={day.key}>
-                  {soHeight > 0 ? (
-                    <rect x={x} y={soY} width="14" height={soHeight} rx="2" fill="#1D4ED8">
-                      <title>{`${day.label}: ${day.so} Sales Orders`}</title>
-                    </rect>
-                  ) : null}
-                  {poHeight > 0 ? (
-                    <rect x={x} y={poY} width="14" height={poHeight} rx="2" fill="#10B981">
-                      <title>{`${day.label}: ${day.po} Purchase Orders`}</title>
-                    </rect>
-                  ) : null}
-                  {soHeight === 0 && poHeight === 0 ? (
-                    <rect
-                      x={x}
-                      y={157}
-                      width="14"
-                      height="3"
-                      rx="1.5"
-                      className="fill-muted"
+                  {soPoints.map((pt, idx) => (
+                    <circle
+                      key={`so-${pt.day.key}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={idx === count - 1 ? 3.5 : 3}
+                      fill="#1D4ED8"
+                      fillOpacity={idx === count - 1 || pt.day.so > 0 ? 1 : 0}
                     >
-                      <title>{`${day.label}: 0 orders`}</title>
-                    </rect>
-                  ) : null}
-                  {showLabel && (
-                    <text
-                      x={x + 7}
-                      y="182"
-                      textAnchor={idx === 29 ? "end" : idx === 0 ? "start" : "middle"}
-                      fill="#71717A"
-                      fontSize="11"
+                      <title>{`${pt.day.label}: ${pt.day.so} Sales Orders, ${pt.day.po} Purchase Orders`}</title>
+                    </circle>
+                  ))}
+
+                  {poPoints.map((pt, idx) => (
+                    <circle
+                      key={`po-${pt.day.key}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={idx === count - 1 ? 3.5 : 2.5}
+                      fill="#047857"
+                      fillOpacity={idx === count - 1 || pt.day.po > 0 ? 1 : 0}
                     >
-                      {day.label}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
+                      <title>{`${pt.day.label}: ${pt.day.so} Sales Orders, ${pt.day.po} Purchase Orders`}</title>
+                    </circle>
+                  ))}
+
+                  {lastSo && <circle cx={lastSo.x} cy={lastSo.y} r="3.5" fill="#1D4ED8" />}
+                  {lastPo && <circle cx={lastPo.x} cy={lastPo.y} r="3.5" fill="#047857" />}
+
+                  {orderVolume30Days.days.map((day, idx) => {
+                    const showLabel =
+                      idx === 0 || idx === 7 || idx === 14 || idx === 21 || idx === 29;
+                    if (!showLabel) return null;
+                    const x = chartLeft + idx * stepX;
+                    return (
+                      <text
+                        key={`lbl-${day.key}`}
+                        x={x}
+                        y="180"
+                        textAnchor={idx === 29 ? "end" : idx === 0 ? "start" : "middle"}
+                        fill="#71717A"
+                        fontSize="11"
+                      >
+                        {day.label}
+                      </text>
+                    );
+                  })}
+                </svg>
+              </div>
+            );
+          })()}
         </div>
-        )}
       </div>
 
       {/* Bottom 2-Column Grid */}
