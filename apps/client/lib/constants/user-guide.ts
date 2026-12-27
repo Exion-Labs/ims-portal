@@ -306,6 +306,32 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
     ],
   },
   {
+    id: "appointments",
+    title: "Appointments & Scheduling",
+    category: "Sales",
+    summary:
+      "Schedule customer appointments, track arrivals and completions from the dashboard card board or Sales tab.",
+    routePrefixes: ["/sales/appointments"],
+    feature: "APPOINTMENTS",
+    steps: [
+      {
+        title: "Track Today & Upcoming Bookings",
+        description:
+          "Use the Dashboard Appointments widget to view color-coded cards (Next 5h, Today, Upcoming, Attended, Done) or switch between Today, Weekly, and Calendar views.",
+      },
+      {
+        title: "Quick Attendance & Completion",
+        description:
+          "Click the circular Attended or Completed buttons directly on any appointment card or row to update status in one click.",
+      },
+      {
+        title: "Create & Manage Appointments",
+        description:
+          "Open Sales → Appointments to search, filter by date or status, create new APT bookings, edit details, or cancel appointments.",
+      },
+    ],
+  },
+  {
     id: "settings",
     title: "Settings, Users, Roles & Audit Log",
     category: "Settings",

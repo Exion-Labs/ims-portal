@@ -14,6 +14,7 @@ import {
 } from "@ims/api-client";
 import { Card, LoadingScreen, StatusBadge } from "@ims/ui";
 import { getStatusTone } from "@/components/order-status-badge";
+import { DashboardAppointmentsWidget } from "@/components/appointments/dashboard-appointments-widget";
 import { useEntitlements } from "@/lib/entitlements";
 import { Boxes, Cpu, Package, ShoppingCart } from "lucide-react";
 
@@ -105,10 +106,12 @@ function toDayKey(dateStr: string | null | undefined): string | null {
 }
 
 export default function DashboardPage() {
-  const { me, isLoading, hasFeature } = useEntitlements();
+  const { me, isLoading, hasFeature, hasPermission } = useEntitlements();
   const baseCurrency = me?.baseCurrency ?? "LKR";
 
   const salesEnabled = !isLoading && hasFeature("SALES");
+  const appointmentsEnabled =
+    !isLoading && hasFeature("APPOINTMENTS") && hasPermission("ORDER:VIEW");
   const purchasingEnabled = !isLoading && hasFeature("PURCHASING");
   const partsEnabled = !isLoading && hasFeature("PARTS");
   const stockEnabled = !isLoading && hasFeature("STOCK");
@@ -568,6 +571,9 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Appointments Widget (gated on APPOINTMENTS feature toggle) */}
+      {appointmentsEnabled && <DashboardAppointmentsWidget />}
 
       {/* 30-Day Order Volume Chart */}
       <div className="rounded-[12px] border border-border bg-card p-5 shadow-xs">

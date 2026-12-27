@@ -66,6 +66,8 @@ function SalesOrdersPageContent() {
       router.replace("/sales/receivables");
     } else if (tab === "returns") {
       router.replace("/sales/returns");
+    } else if (tab === "appointments") {
+      router.replace("/sales/appointments");
     }
   }, [searchParams, router]);
 

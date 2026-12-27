@@ -1,0 +1,485 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { ColumnDef, SortingState } from "@tanstack/react-table";
+import {
+  apiFetch,
+  AppointmentStatus,
+  AppointmentView,
+  PageResponse,
+} from "@ims/api-client";
+import {
+  Button,
+  DataTable,
+  ErrorState,
+  Input,
+  LoadingScreen,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatusBadge,
+  TruncatedText,
+  toast,
+  toastApiError,
+} from "@ims/ui";
+import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { ListToolbar } from "@/components/list-toolbar";
+import { AppointmentFormModal } from "@/components/appointments/appointment-form-modal";
+import {
+  formatAppointmentDate,
+  formatAppointmentTime,
+  getAppointmentTableBadge,
+  getAppointmentTone,
+  getLocalDayBoundsISO,
+  getLocalWeekBoundsISO,
+  getTodayLocalISO,
+} from "@/components/appointments/appointment-helpers";
+import { Check, Pencil, Plus, UserCheck, XCircle } from "lucide-react";
+
+type DateWindow = "all" | "today" | "week" | "date";
+
+function AppointmentsPageContent() {
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const { hasPermission } = useEntitlements();
+
+  const canCreate = hasPermission("ORDER:CREATE");
+  const canUpdate = hasPermission("ORDER:UPDATE");
+
+  const [aptPage, setAptPage] = useState<PageResponse<AppointmentView> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [dateWindow, setDateWindow] = useState<DateWindow>("all");
+  const [customDate, setCustomDate] = useState(getTodayLocalISO());
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const [showModal, setShowModal] = useState(false);
+  const [editingApt, setEditingApt] = useState<AppointmentView | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      params.set("page", String(pageIndex));
+      params.set("size", String(pageSize));
+      params.set("includeCancelled", statusFilter === "" ? "true" : "false");
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (statusFilter) params.set("status", statusFilter);
+
+      if (dateWindow === "today") {
+        const bounds = getLocalDayBoundsISO(getTodayLocalISO());
+        params.set("from", bounds.from);
+        params.set("to", bounds.to);
+      } else if (dateWindow === "week") {
+        const bounds = getLocalWeekBoundsISO();
+        params.set("from", bounds.from);
+        params.set("to", bounds.to);
+      } else if (dateWindow === "date" && customDate) {
+        const bounds = getLocalDayBoundsISO(customDate);
+        params.set("from", bounds.from);
+        params.set("to", bounds.to);
+      }
+
+      if (sorting.length > 0) {
+        const s = sorting[0];
+        params.set("sort", `${s.id},${s.desc ? "desc" : "asc"}`);
+      } else {
+        params.set("sort", "scheduledAt,asc");
+      }
+
+      const data = await apiFetch<PageResponse<AppointmentView>>(
+        `/api/v1/appointments?${params.toString()}`
+      );
+      setAptPage(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load appointments");
+    } finally {
+      setLoading(false);
+    }
+  }, [pageIndex, pageSize, searchQuery, statusFilter, dateWindow, customDate, sorting]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handleStatusChange = useCallback(
+    async (apt: AppointmentView, status: AppointmentStatus) => {
+      if (!canUpdate || busyId) return;
+      setBusyId(apt.id);
+      try {
+        await apiFetch<AppointmentView>(`/api/v1/appointments/${apt.id}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        });
+        toast.success(`Status updated to ${status}`, { description: apt.reference });
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments-dots"] });
+        await loadData();
+      } catch (err) {
+        toastApiError(err, "Failed to update appointment status");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [busyId, canUpdate, loadData, queryClient]
+  );
+
+  function openCreateModal() {
+    setEditingApt(null);
+    setShowModal(true);
+  }
+
+  function openEditModal(apt: AppointmentView) {
+    setEditingApt(apt);
+    setShowModal(true);
+  }
+
+  const columns = useMemo<ColumnDef<AppointmentView, unknown>[]>(
+    () => [
+      {
+        accessorKey: "reference",
+        header: "Reference",
+        cell: ({ row }) => (
+          <button
+            type="button"
+            onClick={() => openEditModal(row.original)}
+            className="font-mono font-semibold text-primary hover:underline"
+          >
+            {row.original.reference}
+          </button>
+        ),
+      },
+      {
+        accessorKey: "customerName",
+        header: "Customer",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Link
+            href={`/companies/${row.original.customerId}`}
+            className="font-medium text-foreground hover:text-primary hover:underline"
+          >
+            {row.original.customerName ?? "Customer"}
+          </Link>
+        ),
+      },
+      {
+        accessorKey: "serviceTitle",
+        header: "Service / Purpose",
+        cell: ({ row }) => (
+          <div className="min-w-0">
+            <TruncatedText
+              text={row.original.serviceTitle}
+              label="Service / Purpose"
+              maxWidthClass="max-w-xs"
+              className="text-sm font-medium text-foreground"
+            />
+            {row.original.notes && (
+              <TruncatedText
+                text={row.original.notes}
+                label="Notes"
+                maxWidthClass="max-w-xs"
+                className="text-xs text-muted-foreground"
+              />
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "scheduledAt",
+        header: "Scheduled Date & Time",
+        cell: ({ row }) => {
+          const isUrgent =
+            row.original.status === "SCHEDULED" &&
+            getAppointmentTone(row.original) === "urgent";
+          return (
+            <div className="text-xs tabular-nums">
+              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                <span>{formatAppointmentDate(row.original.scheduledAt)}</span>
+                {isUrgent && (
+                  <StatusBadge label="Next 5h" tone="danger" showDot={false} />
+                )}
+              </div>
+              <div className="text-muted-foreground">
+                {formatAppointmentTime(row.original.scheduledAt)} · {row.original.durationMins} min
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "assignedLead",
+        header: "Lead & Location",
+        cell: ({ row }) => (
+          <div className="text-xs">
+            <div className="font-medium text-foreground">
+              {row.original.assignedLead ?? "—"}
+            </div>
+            <div className="text-muted-foreground">
+              {row.original.location ?? "—"}
+            </div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => {
+          const badge = getAppointmentTableBadge(row.original.status);
+          return <StatusBadge label={badge.label} tone={badge.tone} />;
+        },
+      },
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        cell: ({ row }) => {
+          if (!canUpdate) return null;
+          const apt = row.original;
+          const isBusy = busyId === apt.id;
+          return (
+            <div className="flex items-center justify-end gap-1">
+              {apt.status === "SCHEDULED" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => void handleStatusChange(apt, "ARRIVED")}
+                  title="Mark Client Attended"
+                >
+                  <UserCheck className="h-3.5 w-3.5" /> Attended
+                </Button>
+              )}
+              {(apt.status === "SCHEDULED" || apt.status === "ARRIVED") && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => void handleStatusChange(apt, "COMPLETED")}
+                  title="Mark Completed"
+                >
+                  <Check className="h-3.5 w-3.5" /> Done
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={isBusy}
+                onClick={() => openEditModal(apt)}
+                title="Edit appointment"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              {apt.status !== "CANCELLED" && apt.status !== "COMPLETED" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isBusy}
+                  onClick={() => void handleStatusChange(apt, "CANCELLED")}
+                  title="Cancel appointment"
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    [busyId, canUpdate, handleStatusChange]
+  );
+
+  const items = aptPage?.content ?? [];
+
+  return (
+    <FeatureGate feature="APPOINTMENTS" fallback="not-in-plan">
+      <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
+        <ListToolbar
+          searchQuery={searchQuery}
+          onSearchChange={(val) => {
+            setSearchQuery(val);
+            setPageIndex(0);
+          }}
+          searchPlaceholder="Search APT reference, service, lead, or location…"
+          hideActionsOnMobile
+          filters={
+            <div className="flex flex-wrap gap-2">
+              <Select
+                value={statusFilter || "__all__"}
+                onValueChange={(val) => {
+                  setStatusFilter(val === "__all__" ? "" : val);
+                  setPageIndex(0);
+                }}
+              >
+                <SelectTrigger className="w-full sm:w-[160px]">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All Statuses</SelectItem>
+                  <SelectItem value="SCHEDULED">Scheduled</SelectItem>
+                  <SelectItem value="ARRIVED">Client Attended</SelectItem>
+                  <SelectItem value="COMPLETED">Completed</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={dateWindow}
+                onValueChange={(val) => {
+                  setDateWindow(val as DateWindow);
+                  setPageIndex(0);
+                }}
+              >
+                <SelectTrigger className="w-full sm:w-[150px]">
+                  <SelectValue placeholder="All Dates" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Dates</SelectItem>
+                  <SelectItem value="today">Today</SelectItem>
+                  <SelectItem value="week">This Week</SelectItem>
+                  <SelectItem value="date">Custom Date</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {dateWindow === "date" && (
+                <Input
+                  type="date"
+                  value={customDate}
+                  onChange={(e) => {
+                    setCustomDate(e.target.value);
+                    setPageIndex(0);
+                  }}
+                  className="w-full sm:w-[155px]"
+                />
+              )}
+            </div>
+          }
+          primaryAction={
+            canCreate
+              ? {
+                  label: "New Appointment",
+                  onClick: openCreateModal,
+                }
+              : undefined
+          }
+        />
+
+        {error ? (
+          <ErrorState message={error} onRetry={() => void loadData()} />
+        ) : (
+          <DataTable
+            fillHeight
+            headerStats={[
+              { label: "Total", value: aptPage?.totalElements ?? 0 },
+              {
+                label: "Scheduled",
+                value: items.filter((a) => a.status === "SCHEDULED").length,
+              },
+              {
+                label: "Attended",
+                value: items.filter((a) => a.status === "ARRIVED").length,
+              },
+              {
+                label: "Completed",
+                value: items.filter((a) => a.status === "COMPLETED").length,
+              },
+            ]}
+            columns={columns}
+            data={items}
+            isLoading={loading}
+            emptyTitle="No appointments found"
+            emptyDescription="Schedule a customer appointment to track it here and on the dashboard."
+            emptyAction={
+              canCreate ? (
+                <Button type="button" onClick={openCreateModal}>
+                  <Plus className="h-4 w-4" />
+                  <span>New Appointment</span>
+                </Button>
+              ) : undefined
+            }
+            pageIndex={pageIndex}
+            pageSize={pageSize}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPageIndex(0);
+            }}
+            totalCount={aptPage?.totalElements ?? items.length}
+            onPageChange={setPageIndex}
+            sorting={sorting}
+            onSortingChange={(next) => {
+              setSorting(next);
+              setPageIndex(0);
+            }}
+            renderMobileCard={(apt) => {
+              const badge = getAppointmentTableBadge(apt.status);
+              return (
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(apt)}
+                        className="font-mono text-[12px] font-semibold text-primary hover:underline"
+                      >
+                        {apt.reference}
+                      </button>
+                      <div className="truncate text-[14px] font-semibold">
+                        {apt.customerName ?? "Customer"}
+                      </div>
+                    </div>
+                    <StatusBadge label={badge.label} tone={badge.tone} />
+                  </div>
+                  <div className="truncate text-[12px] text-muted-foreground">
+                    {apt.serviceTitle}
+                  </div>
+                  <div className="flex items-center justify-between text-[12px] text-muted-foreground tabular-nums">
+                    <span>
+                      {formatAppointmentDate(apt.scheduledAt)} ·{" "}
+                      {formatAppointmentTime(apt.scheduledAt)}
+                    </span>
+                    <span>{apt.assignedLead ?? apt.location ?? ""}</span>
+                  </div>
+                </div>
+              );
+            }}
+          />
+        )}
+
+        <AppointmentFormModal
+          open={showModal}
+          onOpenChange={setShowModal}
+          appointment={editingApt}
+          onSaved={() => {
+            queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments-dots"] });
+            void loadData();
+          }}
+        />
+      </div>
+    </FeatureGate>
+  );
+}
+
+export default function AppointmentsPage() {
+  return (
+    <React.Suspense fallback={<LoadingScreen description="Loading appointments…" />}>
+      <AppointmentsPageContent />
+    </React.Suspense>
+  );
+}

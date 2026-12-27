@@ -3,6 +3,7 @@ import {
   Boxes,
   Building,
   Building2,
+  CalendarClock,
   Cpu,
   CreditCard,
   Factory,
@@ -115,6 +116,7 @@ export const WORKSPACE_DOMAINS: WorkspaceDomain[] = [
     icon: Package,
     items: [
       { label: "Sales Orders", href: "/sales", icon: Package, feature: "SALES" },
+      { label: "Appointments", href: "/sales/appointments", icon: CalendarClock, feature: "APPOINTMENTS" },
       { label: "Receivables (AR)", href: "/sales/receivables", icon: Wallet, feature: "SALES" },
       {
         label: "Customer Returns (RMA)",
@@ -302,6 +304,14 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     subtitle: "Customer orders, stock allocations, and shipment dispatch",
     href: "/sales",
     feature: "SALES",
+  },
+  {
+    category: "Sales",
+    id: "nav-sales-appointments",
+    title: "Appointments",
+    subtitle: "Customer appointments, scheduling, attendance, and completion tracking",
+    href: "/sales/appointments",
+    feature: "APPOINTMENTS",
   },
   {
     category: "Sales",

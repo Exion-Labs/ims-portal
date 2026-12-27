@@ -1285,3 +1285,58 @@ export interface PartQuickSummaryView {
   otherSupplierParts: QuickSupplierPartSummaryView[];
   recentPurchases: QuickPurchaseHistoryItemView[];
 }
+
+export type AppointmentStatus = "SCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELLED";
+
+export interface AppointmentView {
+  id: string;
+  reference: string;
+  customerId: string;
+  customerName: string | null;
+  serviceTitle: string;
+  partId: string | null;
+  partName: string | null;
+  salesOrderId: string | null;
+  salesOrderReference: string | null;
+  scheduledAt: string;
+  durationMins: number;
+  assignedLead: string | null;
+  location: string | null;
+  status: AppointmentStatus;
+  arrivedAt: string | null;
+  completedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAppointmentRequest {
+  customerId: string;
+  serviceTitle: string;
+  partId?: string | null;
+  salesOrderId?: string | null;
+  scheduledAt: string;
+  durationMins?: number;
+  assignedLead?: string | null;
+  location?: string | null;
+  notes?: string | null;
+}
+
+export interface UpdateAppointmentRequest {
+  customerId?: string;
+  serviceTitle?: string;
+  partId?: string | null;
+  clearPartId?: boolean;
+  salesOrderId?: string | null;
+  clearSalesOrderId?: boolean;
+  scheduledAt?: string;
+  durationMins?: number;
+  assignedLead?: string | null;
+  location?: string | null;
+  notes?: string | null;
+}
+
+export interface AppointmentCalendarDotsResponse {
+  dates: string[];
+  monthTotal: number;
+}

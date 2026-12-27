@@ -37,6 +37,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   PURCHASE_RETURN_ORDER: "Purchase Return",
   TRANSFER_ORDER: "Transfer Order",
   SALES_ORDER: "Sales Order",
+  APPOINTMENT: "Appointment",
   RETURN_ORDER: "Return Order",
   BUILD_ORDER: "Build Order",
   ATTACHMENT: "Attachment",

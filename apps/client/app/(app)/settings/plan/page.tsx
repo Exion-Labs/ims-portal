@@ -26,6 +26,7 @@ const FEATURE_LABELS: Record<string, string> = {
   PURCHASING: "Purchasing",
   MANUFACTURING: "Manufacturing",
   SALES: "Sales",
+  APPOINTMENTS: "Appointments",
   RETURNS: "Returns",
   TRANSFERS: "Transfers",
   PRICING_ROLLUP: "Pricing Rollup",
