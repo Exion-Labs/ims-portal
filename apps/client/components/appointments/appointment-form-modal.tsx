@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { apiFetch, AppointmentView } from "@ims/api-client";
+import { apiFetch, AppointmentView, CompanyView } from "@ims/api-client";
 import {
   AsyncCombobox,
   FormField,
@@ -41,8 +41,9 @@ export function AppointmentFormModal({
   appointment,
   onSaved,
 }: AppointmentFormModalProps) {
-  const { me } = useEntitlements();
+  const { me, hasFeature } = useEntitlements();
   const isEditing = Boolean(appointment);
+  const walkInEnabled = hasFeature("WALK_IN_BOOKINGS");
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
   const fetchSalableParts = useMemo(
@@ -55,8 +56,12 @@ export function AppointmentFormModal({
     [me?.baseCurrency]
   );
 
+  const [bookingMode, setBookingMode] = useState<"existing" | "guest">("existing");
   const [form, setForm] = useState({
     customerId: "",
+    guestName: "",
+    guestPhone: "",
+    saveToCustomers: false,
     serviceTitle: "",
     partId: "",
     date: getTodayLocalISO(),
@@ -74,8 +79,13 @@ export function AppointmentFormModal({
     setError(null);
     if (appointment) {
       const dt = new Date(appointment.scheduledAt);
+      const isGuest = !appointment.customerId && Boolean(appointment.guestName);
+      setBookingMode(walkInEnabled && isGuest ? "guest" : "existing");
       setForm({
-        customerId: appointment.customerId,
+        customerId: appointment.customerId ?? "",
+        guestName: appointment.guestName ?? "",
+        guestPhone: appointment.guestPhone ?? "",
+        saveToCustomers: false,
         serviceTitle: appointment.serviceTitle,
         partId: appointment.partId ?? "",
         date: Number.isNaN(dt.getTime()) ? getTodayLocalISO() : toLocalDateISO(dt),
@@ -86,8 +96,12 @@ export function AppointmentFormModal({
         notes: appointment.notes ?? "",
       });
     } else {
+      setBookingMode("existing");
       setForm({
         customerId: "",
+        guestName: "",
+        guestPhone: "",
+        saveToCustomers: false,
         serviceTitle: "",
         partId: "",
         date: getTodayLocalISO(),
@@ -98,12 +112,20 @@ export function AppointmentFormModal({
         notes: "",
       });
     }
-  }, [open, appointment, me?.fullName]);
+  }, [open, appointment, me?.fullName, walkInEnabled]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const isGuestMode = walkInEnabled && bookingMode === "guest";
+
     const schema = z.object({
-      customerId: z.string().min(1, "Customer is required"),
+      customerId: isGuestMode
+        ? z.string().transform((v) => v || null)
+        : z.string().min(1, "Customer is required"),
+      guestName: isGuestMode
+        ? z.string().trim().min(1, "Guest name is required").max(150)
+        : z.string().trim().max(150).transform((v) => v || null),
+      guestPhone: z.string().trim().max(40).transform((v) => v || null),
       serviceTitle: z.string().trim().min(1, "Service / purpose is required").max(255),
       partId: z.string().transform((v) => v || null),
       date: z.string().min(1, "Date is required"),
@@ -129,11 +151,34 @@ export function AppointmentFormModal({
     setBusy(true);
 
     try {
+      let resolvedCustomerId: string | null = isGuestMode ? null : parsed.data.customerId;
+      let resolvedGuestName: string | null = isGuestMode ? parsed.data.guestName : null;
+      let resolvedGuestPhone: string | null = isGuestMode ? parsed.data.guestPhone : null;
+
+      if (isGuestMode && form.saveToCustomers && parsed.data.guestName) {
+        const createdCustomer = await apiFetch<CompanyView>("/api/v1/companies", {
+          method: "POST",
+          body: JSON.stringify({
+            name: parsed.data.guestName,
+            phone: parsed.data.guestPhone,
+            customer: true,
+            defaultCurrency: me?.baseCurrency ?? "LKR",
+            active: true,
+          }),
+        });
+        resolvedCustomerId = createdCustomer.id;
+        resolvedGuestName = null;
+        resolvedGuestPhone = null;
+      }
+
       if (appointment) {
         const updated = await apiFetch<AppointmentView>(`/api/v1/appointments/${appointment.id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            customerId: parsed.data.customerId,
+            customerId: resolvedCustomerId,
+            clearCustomer: isGuestMode && !resolvedCustomerId && Boolean(appointment.customerId),
+            guestName: resolvedGuestName ?? "",
+            guestPhone: resolvedGuestPhone ?? "",
             serviceTitle: parsed.data.serviceTitle,
             partId: parsed.data.partId,
             clearPartId: !parsed.data.partId && Boolean(appointment.partId),
@@ -150,7 +195,9 @@ export function AppointmentFormModal({
         const created = await apiFetch<AppointmentView>("/api/v1/appointments", {
           method: "POST",
           body: JSON.stringify({
-            customerId: parsed.data.customerId,
+            customerId: resolvedCustomerId,
+            guestName: resolvedGuestName,
+            guestPhone: resolvedGuestPhone,
             serviceTitle: parsed.data.serviceTitle,
             partId: parsed.data.partId,
             scheduledAt,
@@ -172,6 +219,11 @@ export function AppointmentFormModal({
     }
   }
 
+  const missingClient =
+    walkInEnabled && bookingMode === "guest"
+      ? !form.guestName.trim()
+      : !form.customerId;
+
   return (
     <FormModal
       open={open}
@@ -179,21 +231,80 @@ export function AppointmentFormModal({
       title={isEditing ? `Edit Appointment · ${appointment?.reference}` : "New Appointment"}
       error={error}
       busy={busy}
-      submitDisabled={!form.customerId || !form.serviceTitle.trim()}
+      submitDisabled={missingClient || !form.serviceTitle.trim()}
       submitLabel={busy ? "Saving…" : isEditing ? "Save Changes" : "Create Appointment"}
       onSubmit={handleSubmit}
     >
-      <FormField label="Customer" required>
-        <AsyncCombobox
-          title="Select Customer"
-          value={form.customerId}
-          fetchOptions={fetchCustomers}
-          resolveSelected={resolveCompanyOption}
-          onValueChange={(val) => setForm((prev) => ({ ...prev, customerId: val }))}
-          placeholder="Select customer…"
-          searchPlaceholder="Search customers…"
-        />
-      </FormField>
+      {walkInEnabled && (
+        <div className="inline-flex w-full rounded-[8px] border border-border bg-muted/60 p-0.5 text-xs">
+          <button
+            type="button"
+            className={`flex-1 rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
+              bookingMode === "existing"
+                ? "bg-card text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            onClick={() => setBookingMode("existing")}
+          >
+            Existing Customer
+          </button>
+          <button
+            type="button"
+            className={`flex-1 rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
+              bookingMode === "guest"
+                ? "bg-card text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            onClick={() => setBookingMode("guest")}
+          >
+            New / Walk-in
+          </button>
+        </div>
+      )}
+
+      {walkInEnabled && bookingMode === "guest" ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Guest Name" required>
+              <Input
+                value={form.guestName}
+                onChange={(e) => setForm((prev) => ({ ...prev, guestName: e.target.value }))}
+                placeholder="e.g. Kasun Perera"
+              />
+            </FormField>
+            <FormField label="Phone">
+              <Input
+                value={form.guestPhone}
+                onChange={(e) => setForm((prev) => ({ ...prev, guestPhone: e.target.value }))}
+                placeholder="e.g. 077-123-4567"
+              />
+            </FormField>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={form.saveToCustomers}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, saveToCustomers: e.target.checked }))
+              }
+              className="h-3.5 w-3.5 rounded border-border accent-primary"
+            />
+            <span>Also save as a customer record for future visits</span>
+          </label>
+        </div>
+      ) : (
+        <FormField label="Customer" required>
+          <AsyncCombobox
+            title="Select Customer"
+            value={form.customerId}
+            fetchOptions={fetchCustomers}
+            resolveSelected={resolveCompanyOption}
+            onValueChange={(val) => setForm((prev) => ({ ...prev, customerId: val }))}
+            placeholder="Select customer…"
+            searchPlaceholder="Search customers…"
+          />
+        </FormField>
+      )}
 
       <FormField label="Catalog Item / Service (Optional)">
         <AsyncCombobox

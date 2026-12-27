@@ -1291,8 +1291,10 @@ export type AppointmentStatus = "SCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELL
 export interface AppointmentView {
   id: string;
   reference: string;
-  customerId: string;
+  customerId: string | null;
   customerName: string | null;
+  guestName: string | null;
+  guestPhone: string | null;
   serviceTitle: string;
   partId: string | null;
   partName: string | null;
@@ -1311,7 +1313,9 @@ export interface AppointmentView {
 }
 
 export interface CreateAppointmentRequest {
-  customerId: string;
+  customerId?: string | null;
+  guestName?: string | null;
+  guestPhone?: string | null;
   serviceTitle: string;
   partId?: string | null;
   salesOrderId?: string | null;
@@ -1323,7 +1327,10 @@ export interface CreateAppointmentRequest {
 }
 
 export interface UpdateAppointmentRequest {
-  customerId?: string;
+  customerId?: string | null;
+  clearCustomer?: boolean;
+  guestName?: string | null;
+  guestPhone?: string | null;
   serviceTitle?: string;
   partId?: string | null;
   clearPartId?: boolean;

@@ -10,7 +10,7 @@ import {
   AppointmentView,
   PageResponse,
 } from "@ims/api-client";
-import { ConfirmDialog, Switch, toast, toastApiError } from "@ims/ui";
+import { Button, ConfirmDialog, Switch, toast, toastApiError } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import {
   Calendar,
@@ -19,10 +19,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
+  Plus,
   RotateCcw,
   UserCheck,
   X,
 } from "lucide-react";
+import { AppointmentFormModal } from "./appointment-form-modal";
 import { ReopenAppointmentModal } from "./reopen-appointment-modal";
 import {
   formatAppointmentDate,
@@ -58,6 +60,7 @@ type FilterMode = "today" | "weekly" | "date";
 export function DashboardAppointmentsWidget() {
   const queryClient = useQueryClient();
   const { hasPermission } = useEntitlements();
+  const canCreate = hasPermission("ORDER:CREATE");
   const canUpdate = hasPermission("ORDER:UPDATE");
   const canReopen = hasPermission("ADMIN:UPDATE");
 
@@ -72,6 +75,7 @@ export function DashboardAppointmentsWidget() {
   const [calYear, setCalYear] = useState(initialDate.getFullYear());
   const [calMonth, setCalMonth] = useState(initialDate.getMonth());
   const [activeApt, setActiveApt] = useState<AppointmentView | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [confirmCompleteApt, setConfirmCompleteApt] = useState<AppointmentView | null>(null);
   const [confirmCancelApt, setConfirmCancelApt] = useState<AppointmentView | null>(null);
   const [reopenApt, setReopenApt] = useState<AppointmentView | null>(null);
@@ -544,6 +548,16 @@ export function DashboardAppointmentsWidget() {
               </div>
             )}
           </div>
+          {canCreate && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setShowCreateModal(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New Appointment</span>
+            </Button>
+          )}
           <Link
             href="/sales/appointments"
             className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
@@ -626,7 +640,9 @@ export function DashboardAppointmentsWidget() {
                   </div>
 
                   <div className="apt-card-body">
-                    <div className="apt-customer">{apt.customerName ?? "Customer"}</div>
+                    <div className="apt-customer">
+                      {apt.customerName ?? apt.guestName ?? "Walk-in"}
+                    </div>
                     <div className="apt-service">{apt.serviceTitle}</div>
                   </div>
 
@@ -716,7 +732,12 @@ export function DashboardAppointmentsWidget() {
             <div className="apt-modal-body">
               <div>
                 <div id="apt-modal-title" className="text-[18px] font-semibold text-foreground">
-                  {activeApt.customerName ?? "Customer"}
+                  {activeApt.customerName ?? activeApt.guestName ?? "Walk-in"}
+                  {!activeApt.customerId && (
+                    <span className="ml-2 inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">
+                      Walk-in{activeApt.guestPhone ? ` · ${activeApt.guestPhone}` : ""}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-0.5 text-[13px] text-muted-foreground">
                   {activeApt.serviceTitle}
@@ -850,6 +871,16 @@ export function DashboardAppointmentsWidget() {
           if (!open) setReopenApt(null);
         }}
         onReopened={handleReopened}
+      />
+
+      <AppointmentFormModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+        onSaved={() => {
+          queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] });
+          queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments-dots"] });
+          queryClient.invalidateQueries({ queryKey: ["appointments"] });
+        }}
       />
     </section>
   );

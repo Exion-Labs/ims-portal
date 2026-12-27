@@ -184,14 +184,25 @@ function AppointmentsPageContent() {
         accessorKey: "customerName",
         header: "Customer",
         enableSorting: false,
-        cell: ({ row }) => (
-          <Link
-            href={`/companies/${row.original.customerId}`}
-            className="font-medium text-foreground hover:text-primary hover:underline"
-          >
-            {row.original.customerName ?? "Customer"}
-          </Link>
-        ),
+        cell: ({ row }) =>
+          row.original.customerId ? (
+            <Link
+              href={`/companies/${row.original.customerId}`}
+              className="font-medium text-foreground hover:text-primary hover:underline"
+            >
+              {row.original.customerName ?? "Customer"}
+            </Link>
+          ) : (
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <span>{row.original.guestName ?? "Walk-in"}</span>
+                <StatusBadge label="Walk-in" tone="neutral" showDot={false} />
+              </div>
+              {row.original.guestPhone && (
+                <div className="text-xs text-muted-foreground">{row.original.guestPhone}</div>
+              )}
+            </div>
+          ),
       },
       {
         accessorKey: "serviceTitle",
@@ -473,7 +484,7 @@ function AppointmentsPageContent() {
                         {apt.reference}
                       </button>
                       <div className="truncate text-[14px] font-semibold">
-                        {apt.customerName ?? "Customer"}
+                        {apt.customerName ?? apt.guestName ?? "Walk-in"}
                       </div>
                     </div>
                     <StatusBadge label={badge.label} tone={badge.tone} />
