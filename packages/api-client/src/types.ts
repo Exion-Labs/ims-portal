@@ -17,6 +17,45 @@ export interface EffectiveFeature {
   description: string;
 }
 
+export type BusinessVertical = "TRADE_SPAREPARTS" | "SALON" | "FLOWER_DECOR";
+
+export interface DashboardWidgetLayout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface DashboardWidgetInstance {
+  id: string;
+  type: string;
+  layout: DashboardWidgetLayout;
+  props: Record<string, unknown>;
+}
+
+export interface CatalogWidgetMeta {
+  type: string;
+  category: string;
+  defaultTitle: string;
+  description: string;
+  defaultW: number;
+  defaultH: number;
+  requiredFeature: string | null;
+  requiredPermission: string | null;
+}
+
+export interface ResolvedDashboardResponse {
+  id: string;
+  scope: "USER" | "TENANT";
+  presetCode: string;
+  businessVertical: BusinessVertical;
+  title: string;
+  hasUserOverride: boolean;
+  canEditTenantDefault: boolean;
+  widgets: DashboardWidgetInstance[];
+  availableWidgets: CatalogWidgetMeta[];
+}
+
 export interface MeResponse {
   userId: string;
   email: string;
@@ -26,6 +65,7 @@ export interface MeResponse {
   tenantSlug: string;
   baseCurrency: string;
   timezone: string;
+  businessVertical: BusinessVertical;
   permissions: string[];
   planCode: string;
   planName: string;
