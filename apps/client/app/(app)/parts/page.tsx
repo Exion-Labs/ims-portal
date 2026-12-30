@@ -746,13 +746,13 @@ function PartsCatalogPageContent() {
       >
         <a
           href="/api/v1/parts/export?format=csv"
-          className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white hover:bg-white/25"
+          className="rounded-full bg-background/15 px-3 py-1 text-[12px] font-medium text-background hover:bg-background/25"
         >
           Export CSV
         </a>
         <a
           href="/api/v1/parts/export?format=xlsx"
-          className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white hover:bg-white/25"
+          className="rounded-full bg-background/15 px-3 py-1 text-[12px] font-medium text-background hover:bg-background/25"
         >
           Export XLSX
         </a>

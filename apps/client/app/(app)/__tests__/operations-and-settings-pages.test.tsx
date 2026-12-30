@@ -52,7 +52,7 @@ describe("operations and settings pages", () => {
 
   it("renders HelpPage and filters topics", () => {
     renderWithQueryClient(<HelpPage />);
-    expect(screen.getByText("User Guide")).toBeInTheDocument();
+    expect(screen.getByText(/Step-by-step instructions/)).toBeInTheDocument();
     expect(screen.getByText("Parts Catalog & Categories")).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search topics or steps…"), {

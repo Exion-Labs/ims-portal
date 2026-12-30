@@ -581,11 +581,11 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart-1" />
                 Sales Orders
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#10B981]" />
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart-2" />
                 Purchase Orders
               </span>
             </div>
@@ -606,7 +606,7 @@ export default function DashboardPage() {
                 if (salesError) void refetchSales();
                 if (purchaseError) void refetchPurchase();
               }}
-              className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              className="mt-2 text-[12px] font-medium text-link hover:underline"
             >
               Retry
             </button>
@@ -642,7 +642,7 @@ export default function DashboardPage() {
                     x="26"
                     y={y + 4}
                     textAnchor="end"
-                    fill="#71717A"
+                    className="fill-muted-foreground"
                     fontSize="11"
                     fontFamily="ui-monospace, monospace"
                   >
@@ -665,12 +665,12 @@ export default function DashboardPage() {
               return (
                 <g key={day.key}>
                   {soHeight > 0 ? (
-                    <rect x={x} y={soY} width="14" height={soHeight} rx="2" fill="#1D4ED8">
+                    <rect x={x} y={soY} width="14" height={soHeight} rx="2" className="fill-chart-1">
                       <title>{`${day.label}: ${day.so} Sales Orders`}</title>
                     </rect>
                   ) : null}
                   {poHeight > 0 ? (
-                    <rect x={x} y={poY} width="14" height={poHeight} rx="2" fill="#10B981">
+                    <rect x={x} y={poY} width="14" height={poHeight} rx="2" className="fill-chart-2">
                       <title>{`${day.label}: ${day.po} Purchase Orders`}</title>
                     </rect>
                   ) : null}
@@ -691,7 +691,7 @@ export default function DashboardPage() {
                       x={x + 7}
                       y="182"
                       textAnchor={idx === 29 ? "end" : idx === 0 ? "start" : "middle"}
-                      fill="#71717A"
+                      className="fill-muted-foreground"
                       fontSize="11"
                     >
                       {day.label}
@@ -714,7 +714,7 @@ export default function DashboardPage() {
               Recent Sales &amp; Purchase Orders
             </h2>
             <Link
-              className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              className="text-[12px] font-medium text-link hover:underline"
               href={salesEnabled ? "/sales" : "/purchasing"}
             >
               View all
@@ -730,7 +730,7 @@ export default function DashboardPage() {
                     if (salesError) void refetchSales();
                     if (purchaseError) void refetchPurchase();
                   }}
-                  className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+                  className="mt-2 text-[12px] font-medium text-link hover:underline"
                 >
                   Retry
                 </button>
@@ -786,7 +786,7 @@ export default function DashboardPage() {
               Low Stock &amp; Reorder Alerts
             </h2>
             <Link
-              className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              className="text-[12px] font-medium text-link hover:underline"
               href="/stock"
             >
               Manage stock
@@ -807,7 +807,7 @@ export default function DashboardPage() {
                     if (stockSummariesError) void refetchStockSummaries();
                     if (stockItemsError) void refetchStockItems();
                   }}
-                  className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+                  className="mt-2 text-[12px] font-medium text-link hover:underline"
                 >
                   Retry
                 </button>
@@ -850,7 +850,7 @@ export default function DashboardPage() {
                       <StatusBadge label="Low Stock" tone="warning" />
                     )}
                     <Link
-                      className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+                      className="text-[12px] font-medium text-link hover:underline"
                       href="/purchasing"
                     >
                       Reorder

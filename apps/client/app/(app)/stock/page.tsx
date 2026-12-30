@@ -789,7 +789,7 @@ function StockAndLocationsPageContent() {
                   setOpModal({ type: "transfer", item });
                 }}
                 title="Transfer (full or partial auto-split)"
-                className="inline-flex h-7 items-center rounded border border-[var(--border-subtle)] bg-white px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                className="inline-flex h-7 items-center rounded border border-[var(--border-subtle)] bg-card px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
               >
                 Transfer
               </button>
@@ -802,7 +802,7 @@ function StockAndLocationsPageContent() {
                     setOpError(null);
                     setOpModal({ type: "adjust", item, mode: "count" });
                   }}
-                  className="inline-flex h-7 items-center rounded border border-[var(--border-subtle)] bg-white px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                  className="inline-flex h-7 items-center rounded border border-[var(--border-subtle)] bg-card px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                 >
                   Count / +/-
                 </button>
@@ -822,7 +822,7 @@ function StockAndLocationsPageContent() {
                       type="button"
                       aria-label="More stock operations"
                       title="More actions"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)]"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] bg-card text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)]"
                     >
                       <MoreHorizontal className="h-3.5 w-3.5" />
                     </button>

@@ -11,6 +11,7 @@ import {
   DialogTitle,
   toast,
 } from "@ims/ui";
+import { DEFAULT_THEME } from "@/lib/constants/themes";
 import { Printer, Share2 } from "lucide-react";
 import { printA4HtmlElement } from "@/lib/print-html";
 
@@ -183,7 +184,11 @@ export function PrintDocumentDialog({
           ) : emptyState ? (
             emptyState
           ) : (
-            <div className="rounded-lg border border-border bg-white p-6 text-gray-900 shadow-xs">
+            // Documents are shown as printed: always on white paper, whatever the theme.
+            <div
+              data-theme={DEFAULT_THEME}
+              className="rounded-lg border border-border bg-white p-6 text-gray-900 shadow-xs"
+            >
               <div ref={printRef}>{children}</div>
             </div>
           )}

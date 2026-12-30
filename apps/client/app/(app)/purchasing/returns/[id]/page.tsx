@@ -33,6 +33,7 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { RtvDebitNoteDialog } from "@/components/rtv-debit-note-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
@@ -56,6 +57,7 @@ export default function PurchaseReturnDetailPage() {
   const { me, hasPermission } = useEntitlements();
 
   const [rtv, setRtv] = useState<PurchaseReturnOrderView | null>(null);
+  useRecordTitle(rtv?.reference);
   const [locations, setLocations] = useState<LocationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
