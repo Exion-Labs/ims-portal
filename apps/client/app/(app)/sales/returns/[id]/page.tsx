@@ -121,7 +121,7 @@ export default function ReturnOrderDetailPage() {
   const [rtvReason, setRtvReason] = useState("");
 
   const fetchShippedStock = useMemo(() => fetchStockItemOptions({ shippedOnly: true }), []);
-  const fetchSalableParts = useMemo(() => fetchPartOptions({ salable: true }), []);
+  const fetchSalableParts = useMemo(() => fetchPartOptions({ salable: true, itemType: "GOODS" }), []);
   const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
   const fetchCustomerSos = useMemo(
     () => fetchSalesOrderOptions(rma?.customerId),

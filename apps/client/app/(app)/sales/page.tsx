@@ -52,6 +52,7 @@ import {
   orderDiscountFieldsSchema,
 } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { Plus } from "lucide-react";
 
@@ -249,7 +250,10 @@ function SalesOrdersPageContent() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+        cell: ({ row }) => <OrderStatusBadge
+            status={row.original.status}
+            label={getSalesOrderStatusLabel(row.original.status, me?.businessVertical)}
+          />,
       },
       {
         accessorKey: "paymentStatus",
@@ -396,7 +400,10 @@ function SalesOrdersPageContent() {
                     </span>
                     <div className="truncate text-[14px] font-semibold">{so.customerName}</div>
                   </div>
-                  <OrderStatusBadge status={so.status} />
+                  <OrderStatusBadge
+                    status={so.status}
+                    label={getSalesOrderStatusLabel(so.status, me?.businessVertical)}
+                  />
                 </div>
                 {so.description && (
                   <div className="truncate text-[12px] text-muted-foreground">{so.description}</div>

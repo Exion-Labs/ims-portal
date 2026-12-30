@@ -218,6 +218,16 @@ export function nonNegativeDecimalSchema(
   return requiredDecimalSchema(label, opts, true);
 }
 
+/** Whole minutes within an inclusive range, from a text or number input. */
+export function serviceMinutesSchema(label: string, min: number, max: number) {
+  return z
+    .string()
+    .trim()
+    .regex(/^\d+$/, `${label} must be a whole number of minutes`)
+    .transform(Number)
+    .refine((n) => n >= min && n <= max, `${label} must be between ${min} and ${max} minutes`);
+}
+
 export function optionalNonNegativeDecimalSchema(
   label = "Value",
   opts?: { max?: number; maxDecimals?: number }

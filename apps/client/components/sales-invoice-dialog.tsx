@@ -10,12 +10,14 @@ import {
 } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
+import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 
 export interface SalesInvoiceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: SalesOrderView;
   sellerName: string;
+  businessVertical?: string | null;
 }
 
 export function SalesInvoiceDialog({
@@ -23,6 +25,7 @@ export function SalesInvoiceDialog({
   onOpenChange,
   order,
   sellerName,
+  businessVertical,
 }: SalesInvoiceDialogProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [customer, setCustomer] = useState<CompanyView | null>(null);
@@ -269,7 +272,7 @@ export function SalesInvoiceDialog({
 
       <div className="doc-footer mt-8 flex justify-between border-t border-gray-200 pt-3 text-xs text-gray-500">
         <span>Thank you for your business!</span>
-        <span>Status: {order.status}</span>
+        <span>Status: {getSalesOrderStatusLabel(order.status, businessVertical)}</span>
       </div>
     </PrintDocumentDialog>
   );

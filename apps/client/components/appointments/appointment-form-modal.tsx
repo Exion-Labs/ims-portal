@@ -22,7 +22,13 @@ import {
 } from "@/lib/async-pickers";
 import { useEntitlements } from "@/lib/entitlements";
 import {
+  BookedServicesField,
+  getServicesMinutes,
+  type BookedService,
+} from "./booked-services";
+import {
   combineLocalDateAndTime,
+  formatAppointmentTime,
   getTodayLocalISO,
   toLocalDateISO,
   toLocalTimeInputValue,
@@ -46,10 +52,13 @@ export function AppointmentFormModal({
   const walkInEnabled = hasFeature("WALK_IN_BOOKINGS");
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
-  const fetchSalableParts = useMemo(
+  const currency = me?.baseCurrency ?? "LKR";
+  const isSalon = me?.businessVertical === "SALON";
+  const fetchRelatedItems = useMemo(
     () =>
       fetchPartOptions({
         salable: true,
+        itemType: "GOODS",
         context: "sales",
         baseCurrency: me?.baseCurrency,
       }),
@@ -71,12 +80,14 @@ export function AppointmentFormModal({
     location: "",
     notes: "",
   });
+  const [services, setServices] = useState<BookedService[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setServices(appointment?.services ?? []);
     if (appointment) {
       const dt = new Date(appointment.scheduledAt);
       const isGuest = !appointment.customerId && Boolean(appointment.guestName);
@@ -114,6 +125,30 @@ export function AppointmentFormModal({
     }
   }, [open, appointment, me?.fullName, walkInEnabled]);
 
+  // A salon books from its service list. Older free-text bookings keep their title until services are chosen.
+  const servicesRequired = isSalon && (!appointment || appointment.services.length > 0);
+  const showTitle = services.length === 0 && !servicesRequired;
+  const servicesMinutes = getServicesMinutes(services);
+  const durationMins = Number(form.durationMins);
+
+  function handleServicesChange(next: BookedService[]) {
+    // Any time that staff added or removed by hand is kept when the list changes.
+    const adjustment = services.length > 0 ? durationMins - servicesMinutes : 0;
+    const nextMinutes = getServicesMinutes(next) + (Number.isFinite(adjustment) ? adjustment : 0);
+    setServices(next);
+    if (next.length > 0) {
+      setForm((prev) => ({ ...prev, durationMins: String(Math.max(5, nextMinutes)) }));
+    }
+  }
+
+  function getEndTime(): string | null {
+    if (!form.date || !form.time || !Number.isFinite(durationMins) || durationMins <= 0) return null;
+    const start = new Date(combineLocalDateAndTime(form.date, form.time));
+    if (Number.isNaN(start.getTime())) return null;
+    return formatAppointmentTime(new Date(start.getTime() + durationMins * 60_000).toISOString());
+  }
+  const endTime = getEndTime();
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const isGuestMode = walkInEnabled && bookingMode === "guest";
@@ -126,7 +161,9 @@ export function AppointmentFormModal({
         ? z.string().trim().min(1, "Guest name is required").max(150)
         : z.string().trim().max(150).transform((v) => v || null),
       guestPhone: z.string().trim().max(40).transform((v) => v || null),
-      serviceTitle: z.string().trim().min(1, "Service / purpose is required").max(255),
+      serviceTitle: showTitle
+        ? z.string().trim().min(1, "Service / purpose is required").max(255)
+        : z.string().transform(() => undefined),
       partId: z.string().transform((v) => v || null),
       date: z.string().min(1, "Date is required"),
       time: z.string().min(1, "Time is required"),
@@ -145,6 +182,19 @@ export function AppointmentFormModal({
       setError(parsed.firstError);
       return;
     }
+
+    if (servicesRequired && services.length === 0) {
+      setError("Select at least one service");
+      return;
+    }
+
+    const servicePayload = services.map((s) => ({
+      partId: s.partId,
+      durationMins: s.durationMins,
+      bufferMins: s.bufferMins,
+      unitPrice: s.unitPrice,
+    }));
+    const servicesChanged = services !== appointment?.services;
 
     const scheduledAt = combineLocalDateAndTime(parsed.data.date, parsed.data.time);
     setError(null);
@@ -180,6 +230,7 @@ export function AppointmentFormModal({
             guestName: resolvedGuestName ?? "",
             guestPhone: resolvedGuestPhone ?? "",
             serviceTitle: parsed.data.serviceTitle,
+            services: servicesChanged ? servicePayload : undefined,
             partId: parsed.data.partId,
             clearPartId: !parsed.data.partId && Boolean(appointment.partId),
             scheduledAt,
@@ -199,6 +250,7 @@ export function AppointmentFormModal({
             guestName: resolvedGuestName,
             guestPhone: resolvedGuestPhone,
             serviceTitle: parsed.data.serviceTitle,
+            services: servicePayload,
             partId: parsed.data.partId,
             scheduledAt,
             durationMins: parsed.data.durationMins,
@@ -231,7 +283,9 @@ export function AppointmentFormModal({
       title={isEditing ? `Edit Appointment · ${appointment?.reference}` : "New Appointment"}
       error={error}
       busy={busy}
-      submitDisabled={missingClient || !form.serviceTitle.trim()}
+      submitDisabled={
+        missingClient || (showTitle ? !form.serviceTitle.trim() : services.length === 0)
+      }
       submitLabel={busy ? "Saving…" : isEditing ? "Save Changes" : "Create Appointment"}
       onSubmit={handleSubmit}
     >
@@ -306,37 +360,48 @@ export function AppointmentFormModal({
         </FormField>
       )}
 
-      <FormField label="Catalog Item / Service (Optional)">
-        <AsyncCombobox
-          title="Select Service or Item"
-          value={form.partId}
-          fetchOptions={fetchSalableParts}
-          resolveSelected={(id) =>
-            resolvePartOption(id, { context: "sales", baseCurrency: me?.baseCurrency })
-          }
-          onValueChange={(val, opt) => {
-            const meta = opt?.meta as PartOptionMeta | undefined;
-            setForm((prev) => ({
-              ...prev,
-              partId: val,
-              serviceTitle:
-                !prev.serviceTitle.trim() && meta?.part?.name
-                  ? meta.part.name
-                  : prev.serviceTitle,
-            }));
-          }}
-          placeholder="Optional — prefill from catalog…"
-          searchPlaceholder="Search items or services…"
-        />
-      </FormField>
+      <BookedServicesField
+        services={services}
+        onChange={handleServicesChange}
+        currency={currency}
+        required={servicesRequired}
+      />
 
-      <FormField label="Service / Purpose" required>
-        <Input
-          value={form.serviceTitle}
-          onChange={(e) => setForm((prev) => ({ ...prev, serviceTitle: e.target.value }))}
-          placeholder="e.g. Equipment inspection, consultation, fitting…"
-        />
-      </FormField>
+      {!isSalon && (
+        <FormField label="Related Item (Optional)">
+          <AsyncCombobox
+            title="Select Related Item"
+            value={form.partId}
+            fetchOptions={fetchRelatedItems}
+            resolveSelected={(id) =>
+              resolvePartOption(id, { context: "sales", baseCurrency: me?.baseCurrency })
+            }
+            onValueChange={(val, opt) => {
+              const meta = opt?.meta as PartOptionMeta | undefined;
+              setForm((prev) => ({
+                ...prev,
+                partId: val,
+                serviceTitle:
+                  !prev.serviceTitle.trim() && meta?.part?.name
+                    ? meta.part.name
+                    : prev.serviceTitle,
+              }));
+            }}
+            placeholder="Optional: the product this visit is about…"
+            searchPlaceholder="Search items…"
+          />
+        </FormField>
+      )}
+
+      {showTitle && (
+        <FormField label="Service / Purpose" required>
+          <Input
+            value={form.serviceTitle}
+            onChange={(e) => setForm((prev) => ({ ...prev, serviceTitle: e.target.value }))}
+            placeholder="e.g. Equipment inspection, consultation, fitting…"
+          />
+        </FormField>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <FormField label="Date" required>
@@ -363,6 +428,19 @@ export function AppointmentFormModal({
           />
         </FormField>
       </div>
+
+      <p className="-mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        {endTime && <span>Ends at {endTime}</span>}
+        {services.length > 0 && durationMins !== servicesMinutes && (
+          <button
+            type="button"
+            className="font-medium text-primary hover:underline"
+            onClick={() => setForm((prev) => ({ ...prev, durationMins: String(servicesMinutes) }))}
+          >
+            Use the services total ({servicesMinutes} min)
+          </button>
+        )}
+      </p>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Assigned Lead">

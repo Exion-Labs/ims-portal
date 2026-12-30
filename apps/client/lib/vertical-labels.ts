@@ -32,6 +32,14 @@ export function getVerticalLabels(vertical?: BusinessVertical | string | null): 
   return DEFAULT_LABELS;
 }
 
+/** Salons do not ship orders, so a fulfilled bill reads as completed. */
+export function getSalesOrderStatusLabel(
+  status: string,
+  vertical?: BusinessVertical | string | null
+): string {
+  return vertical === "SALON" && status === "SHIPPED" ? "COMPLETED" : status;
+}
+
 export function getVerticalDisplayName(vertical?: BusinessVertical | string | null): string {
   switch (vertical) {
     case "SALON":

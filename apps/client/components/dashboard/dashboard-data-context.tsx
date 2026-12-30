@@ -306,11 +306,11 @@ export function DashboardDataProvider({
   }, [parts, stockSummaries]);
 
   const stockHealthPct = useMemo(() => {
-    const total = parts.length;
+    const total = parts.filter((p) => p.itemType !== "SERVICE").length;
     if (total === 0) return 100;
     const healthy = Math.max(0, total - lowStockAlerts.items.length);
     return Math.round((healthy / total) * 100);
-  }, [parts.length, lowStockAlerts.items.length]);
+  }, [parts, lowStockAlerts.items.length]);
 
   const orderVolume30Days = useMemo(() => {
     const today = new Date();

@@ -43,6 +43,7 @@ import {
   SelectValue,
   StatGrid,
   StatusBadge,
+  Textarea,
   toast,
   toastApiError,
 } from "@ims/ui";
@@ -56,6 +57,7 @@ import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
 
@@ -106,6 +108,8 @@ export default function SalesOrderDetailPage() {
   const [allocShipmentId, setAllocShipmentId] = useState("");
   const [allocQty, setAllocQty] = useState("1");
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [undoServicesOpen, setUndoServicesOpen] = useState(false);
+  const [undoServicesReason, setUndoServicesReason] = useState("");
 
   // Story 3: Payments, Credit Summary & Payment Terms
   const [customerSummary, setCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
@@ -159,6 +163,14 @@ export default function SalesOrderDetailPage() {
   const isOpen = so.status === "PENDING" || so.status === "IN_PROGRESS";
   const canEditOrderDiscount = canUpdate && isOpen && so.lines.every((l) => Number(l.shipped) === 0);
   const orderTotal = Number(so.totalAmount ?? 0);
+  const serviceLines = so.lines.filter((l) => l.itemType === "SERVICE");
+  const hasGoods = so.lines.some((l) => l.itemType !== "SERVICE");
+  const servicesOutstanding = serviceLines.some((l) => Number(l.shipped) < Number(l.quantity));
+  const canUndoServices =
+    hasPermission("ADMIN:UPDATE") &&
+    (so.status === "IN_PROGRESS" || so.status === "SHIPPED") &&
+    serviceLines.some((l) => Number(l.shipped) > 0);
+  const showShipments = hasGoods || serviceLines.length === 0 || so.shipments.length > 0;
 
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
@@ -174,7 +186,10 @@ export default function SalesOrderDetailPage() {
           title={so.customerName}
           badges={
             <div className="flex flex-wrap items-center gap-2">
-              <OrderStatusBadge status={so.status} />
+              <OrderStatusBadge
+                status={so.status}
+                label={getSalesOrderStatusLabel(so.status, me?.businessVertical)}
+              />
               <PaymentStatusBadge
                 paymentStatus={so.paymentStatus}
                 overdue={so.overdue}
@@ -208,7 +223,22 @@ export default function SalesOrderDetailPage() {
                       <Send className="h-4 w-4" /> Issue Order
                     </Button>
                   )}
-                  {so.status === "IN_PROGRESS" && (
+                  {so.status === "IN_PROGRESS" && servicesOutstanding && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          () => apiFetch(`/api/v1/sales-orders/${soId}/deliver-services`, { method: "POST" }),
+                          "Services marked as delivered"
+                        )
+                      }
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> Mark Services Delivered
+                    </Button>
+                  )}
+                  {so.status === "IN_PROGRESS" && hasGoods && (
                     <Button
                       type="button"
                       variant="outline"
@@ -232,6 +262,20 @@ export default function SalesOrderDetailPage() {
                     <XCircle className="h-4 w-4" /> Cancel
                   </Button>
                 </>
+              )}
+              {canUndoServices && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setUndoServicesReason("");
+                    setUndoServicesOpen(true);
+                  }}
+                >
+                  Undo Service Delivery
+                </Button>
               )}
             </div>
           }
@@ -354,7 +398,11 @@ export default function SalesOrderDetailPage() {
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
                     </Link>
-                    <StockSummaryPopover partId={line.partId} quantity={line.quantity} context="so" />
+                    {line.itemType === "SERVICE" ? (
+                      <StatusBadge label="Service" tone="warning" showDot={false} />
+                    ) : (
+                      <StockSummaryPopover partId={line.partId} quantity={line.quantity} context="so" />
+                    )}
                   </div>
                 ),
               },
@@ -368,11 +416,13 @@ export default function SalesOrderDetailPage() {
                 key: "allocated",
                 header: "Allocated",
                 align: "right",
-                cell: (line) => <span className="font-mono">{line.allocated}</span>,
+                cell: (line) => (
+                  <span className="font-mono">{line.itemType === "SERVICE" ? "—" : line.allocated}</span>
+                ),
               },
               {
                 key: "shipped",
-                header: "Shipped",
+                header: serviceLines.length > 0 ? "Shipped / Delivered" : "Shipped",
                 align: "right",
                 cell: (line) => <span className="font-mono">{line.shipped}</span>,
               },
@@ -433,6 +483,7 @@ export default function SalesOrderDetailPage() {
                   canUpdate && isOpen ? (
                     <div className="inline-flex items-center justify-end gap-1.5">
                       {so.status === "IN_PROGRESS" &&
+                        line.itemType !== "SERVICE" &&
                         Number(line.allocated) + Number(line.shipped) < Number(line.quantity) && (
                           <Button type="button" variant="outline" size="xs" onClick={() => openAllocate(line)}>
                             Allocate
@@ -495,12 +546,15 @@ export default function SalesOrderDetailPage() {
                 </div>
                 <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
                   <span>Ord: {line.quantity}</span>
-                  <span>Alloc: {line.allocated}</span>
-                  <span>Shipped: {line.shipped}</span>
+                  {line.itemType !== "SERVICE" && <span>Alloc: {line.allocated}</span>}
+                  <span>
+                    {line.itemType === "SERVICE" ? "Delivered" : "Shipped"}: {line.shipped}
+                  </span>
                 </div>
                 {canUpdate && isOpen && (
                   <div className="flex flex-wrap gap-2">
                     {so.status === "IN_PROGRESS" &&
+                      line.itemType !== "SERVICE" &&
                       Number(line.allocated) + Number(line.shipped) < Number(line.quantity) && (
                         <Button
                           type="button"
@@ -603,6 +657,7 @@ export default function SalesOrderDetailPage() {
           </div>
         </Card>
 
+        {showShipments && (
         <Card className="overflow-hidden p-0">
           <div className="border-b px-5 py-4">
             <h2 className="text-base font-semibold">Shipments</h2>
@@ -694,6 +749,41 @@ export default function SalesOrderDetailPage() {
             )}
           </div>
         </Card>
+        )}
+
+        <FormModal
+          open={undoServicesOpen}
+          onOpenChange={setUndoServicesOpen}
+          title={`Undo Service Delivery · ${so.reference}`}
+          error={null}
+          busy={busy}
+          submitDisabled={!undoServicesReason.trim()}
+          submitLabel="Undo Delivery"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runAction(
+              () =>
+                apiFetch(`/api/v1/sales-orders/${soId}/undo-service-delivery`, {
+                  method: "POST",
+                  body: JSON.stringify({ reason: undoServicesReason.trim() }),
+                }),
+              "Service delivery undone"
+            ).then(() => setUndoServicesOpen(false));
+          }}
+        >
+          <p className="text-xs text-muted-foreground">
+            All services on this order return to outstanding and the order reopens. Payments and
+            shipped goods are not changed. Your reason is recorded in the audit log.
+          </p>
+          <FormField label="Reason" required>
+            <Textarea
+              rows={3}
+              maxLength={500}
+              value={undoServicesReason}
+              onChange={(e) => setUndoServicesReason(e.target.value)}
+            />
+          </FormField>
+        </FormModal>
 
         {/* Payments & Credits Card */}
         <Card className="space-y-4">
@@ -1289,6 +1379,7 @@ export default function SalesOrderDetailPage() {
           onOpenChange={setShowInvoiceDialog}
           order={so}
           sellerName={me?.tenantName ?? "IMS Store"}
+          businessVertical={me?.businessVertical}
         />
 
         {/* Dialog: Order-Level Discount */}

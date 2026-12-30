@@ -133,6 +133,7 @@ export interface SalesOrderLineView {
   effectiveUnitPrice: number | null;
   reference: string | null;
   allocations: SalesOrderAllocationView[];
+  itemType: ItemType;
 }
 
 export interface SalesOrderShipmentView {
@@ -642,6 +643,8 @@ export interface PartParameterView {
   updatedAt: string;
 }
 
+export type ItemType = "GOODS" | "SERVICE";
+
 export interface PartView {
   id: string;
   ipn: string;
@@ -667,6 +670,9 @@ export interface PartView {
   parameters: PartParameterView[];
   createdAt: string;
   updatedAt: string;
+  itemType: ItemType;
+  serviceDurationMins: number | null;
+  serviceBufferMins: number;
 }
 
 
@@ -1328,6 +1334,23 @@ export interface PartQuickSummaryView {
 
 export type AppointmentStatus = "SCHEDULED" | "ARRIVED" | "COMPLETED" | "CANCELLED";
 
+export interface AppointmentServiceView {
+  id: string;
+  partId: string;
+  serviceName: string;
+  durationMins: number;
+  bufferMins: number;
+  /** Null means the price is decided at checkout. */
+  unitPrice: number | null;
+}
+
+export interface AppointmentServiceInput {
+  partId: string;
+  durationMins?: number;
+  bufferMins?: number;
+  unitPrice?: number | null;
+}
+
 export interface AppointmentView {
   id: string;
   reference: string;
@@ -1350,13 +1373,23 @@ export interface AppointmentView {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+  services: AppointmentServiceView[];
+  /** True when a sales order that is not cancelled is linked. */
+  billed: boolean;
+}
+
+export interface AppointmentCheckoutResult {
+  appointment: AppointmentView;
+  order: SalesOrderView;
 }
 
 export interface CreateAppointmentRequest {
   customerId?: string | null;
   guestName?: string | null;
   guestPhone?: string | null;
-  serviceTitle: string;
+  /** Required only when no services are booked. */
+  serviceTitle?: string;
+  services?: AppointmentServiceInput[];
   partId?: string | null;
   salesOrderId?: string | null;
   scheduledAt: string;
@@ -1372,6 +1405,8 @@ export interface UpdateAppointmentRequest {
   guestName?: string | null;
   guestPhone?: string | null;
   serviceTitle?: string;
+  /** Omit to keep the booked services. A list replaces them. */
+  services?: AppointmentServiceInput[];
   partId?: string | null;
   clearPartId?: boolean;
   salesOrderId?: string | null;

@@ -329,6 +329,16 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         description:
           "Open Sales → Appointments to search, filter by date or status, create new APT bookings, edit details, or cancel appointments.",
       },
+      {
+        title: "Book One or More Services",
+        description:
+          "Add each service to the appointment. The duration and estimated total are filled in from the catalog, and you can adjust the duration. Only active services that are for sale appear in the list.",
+      },
+      {
+        title: "Check Out a Visit",
+        description:
+          "Select Checkout to bill the booked services, add products, apply a discount, and record payment in one step. Registered clients may leave a balance on their account. Walk-in guests pay in full. To correct a bill that contains only services, undo the service delivery and void the payments on the sales order, cancel it, and then reopen the appointment. Cancelling does not put sold products back in stock, so record a return for products.",
+      },
     ],
   },
   {

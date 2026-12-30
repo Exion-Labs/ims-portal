@@ -15,6 +15,10 @@ import {
   Button,
   ConfirmDialog,
   DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   ErrorState,
   Input,
   LoadingScreen,
@@ -31,6 +35,8 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { AppointmentFormModal } from "@/components/appointments/appointment-form-modal";
+import { AppointmentCheckoutDialog } from "@/components/appointments/checkout-dialog";
+import { useCheckoutAccess } from "@/components/appointments/checkout-helpers";
 import { ReopenAppointmentModal } from "@/components/appointments/reopen-appointment-modal";
 import {
   formatAppointmentDate,
@@ -41,7 +47,7 @@ import {
   getLocalWeekBoundsISO,
   getTodayLocalISO,
 } from "@/components/appointments/appointment-helpers";
-import { Check, Pencil, Plus, RotateCcw, UserCheck, XCircle } from "lucide-react";
+import { Check, MoreVertical, Pencil, Plus, Receipt, RotateCcw, UserCheck, XCircle } from "lucide-react";
 
 type DateWindow = "all" | "today" | "week" | "date";
 
@@ -49,6 +55,7 @@ function AppointmentsPageContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { hasPermission } = useEntitlements();
+  const canCheckout = useCheckoutAccess();
 
   const canCreate = hasPermission("ORDER:CREATE");
   const canUpdate = hasPermission("ORDER:UPDATE");
@@ -72,6 +79,7 @@ function AppointmentsPageContent() {
     apt: AppointmentView;
     nextStatus: "COMPLETED" | "CANCELLED";
   } | null>(null);
+  const [checkoutApt, setCheckoutApt] = useState<AppointmentView | null>(null);
   const [reopenApt, setReopenApt] = useState<AppointmentView | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -267,7 +275,19 @@ function AppointmentsPageContent() {
         header: "Status",
         cell: ({ row }) => {
           const badge = getAppointmentTableBadge(row.original.status);
-          return <StatusBadge label={badge.label} tone={badge.tone} />;
+          return (
+            <div className="space-y-0.5">
+              <StatusBadge label={badge.label} tone={badge.tone} />
+              {row.original.billed && row.original.salesOrderId && (
+                <Link
+                  href={`/sales/${row.original.salesOrderId}`}
+                  className="block font-mono text-xs text-primary hover:underline"
+                >
+                  {row.original.salesOrderReference}
+                </Link>
+              )}
+            </div>
+          );
         },
       },
       {
@@ -278,6 +298,7 @@ function AppointmentsPageContent() {
           const apt = row.original;
           const isTerminal = apt.status === "COMPLETED" || apt.status === "CANCELLED";
           const isBusy = busyId === apt.id;
+          const showCheckout = canCheckout(apt);
           return (
             <div className="flex items-center justify-end gap-1">
               {!isTerminal && canUpdate && apt.status === "SCHEDULED" && (
@@ -292,7 +313,18 @@ function AppointmentsPageContent() {
                   <UserCheck className="h-3.5 w-3.5" /> Attended
                 </Button>
               )}
-              {!isTerminal && canUpdate && (
+              {showCheckout && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() => setCheckoutApt(apt)}
+                  title="Bill and complete this visit"
+                >
+                  <Receipt className="h-3.5 w-3.5" /> Checkout
+                </Button>
+              )}
+              {!isTerminal && canUpdate && !showCheckout && (
                 <Button
                   type="button"
                   size="sm"
@@ -329,7 +361,24 @@ function AppointmentsPageContent() {
                   <XCircle className="h-3.5 w-3.5" />
                 </Button>
               )}
-              {isTerminal && canReopen && (
+              {!isTerminal && canUpdate && showCheckout && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" size="sm" variant="ghost" disabled={isBusy} aria-label="More actions">
+                      <MoreVertical className="h-3.5 w-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() => setConfirmTerminal({ apt, nextStatus: "COMPLETED" })}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Complete without bill</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {isTerminal && canReopen && !apt.billed && (
                 <Button
                   type="button"
                   size="sm"
@@ -346,7 +395,7 @@ function AppointmentsPageContent() {
         },
       },
     ],
-    [busyId, canReopen, canUpdate, handleStatusChange]
+    [busyId, canCheckout, canReopen, canUpdate, handleStatusChange]
   );
 
   const items = aptPage?.content ?? [];
@@ -499,6 +548,11 @@ function AppointmentsPageContent() {
                     </span>
                     <span>{apt.assignedLead ?? apt.location ?? ""}</span>
                   </div>
+                  {canCheckout(apt) && (
+                    <Button type="button" size="sm" className="w-full" onClick={() => setCheckoutApt(apt)}>
+                      <Receipt className="h-3.5 w-3.5" /> Checkout
+                    </Button>
+                  )}
                 </div>
               );
             }}
@@ -542,6 +596,17 @@ function AppointmentsPageContent() {
             const { apt, nextStatus } = confirmTerminal;
             setConfirmTerminal(null);
             void handleStatusChange(apt, nextStatus);
+          }}
+        />
+
+        <AppointmentCheckoutDialog
+          appointment={checkoutApt}
+          onOpenChange={(open) => {
+            if (!open) setCheckoutApt(null);
+          }}
+          onCheckedOut={() => {
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            void loadData();
           }}
         />
 

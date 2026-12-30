@@ -20,11 +20,15 @@ import {
   ChevronRight,
   Lock,
   Plus,
+  Receipt,
   RotateCcw,
   UserCheck,
   X,
 } from "lucide-react";
 import { AppointmentFormModal } from "./appointment-form-modal";
+import { BookedServicesList } from "./booked-services";
+import { AppointmentCheckoutDialog } from "./checkout-dialog";
+import { useCheckoutAccess } from "./checkout-helpers";
 import { ReopenAppointmentModal } from "./reopen-appointment-modal";
 import {
   formatAppointmentDate,
@@ -59,10 +63,11 @@ type FilterMode = "today" | "weekly" | "date";
 
 export function DashboardAppointmentsWidget() {
   const queryClient = useQueryClient();
-  const { hasPermission } = useEntitlements();
+  const { me, hasPermission } = useEntitlements();
   const canCreate = hasPermission("ORDER:CREATE");
   const canUpdate = hasPermission("ORDER:UPDATE");
   const canReopen = hasPermission("ADMIN:UPDATE");
+  const canCheckout = useCheckoutAccess();
 
   const todayISO = useMemo(() => getTodayLocalISO(), []);
   const [filterMode, setFilterMode] = useState<FilterMode>("today");
@@ -78,6 +83,7 @@ export function DashboardAppointmentsWidget() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [confirmCompleteApt, setConfirmCompleteApt] = useState<AppointmentView | null>(null);
   const [confirmCancelApt, setConfirmCancelApt] = useState<AppointmentView | null>(null);
+  const [checkoutApt, setCheckoutApt] = useState<AppointmentView | null>(null);
   const [reopenApt, setReopenApt] = useState<AppointmentView | null>(null);
 
   const calWrapRef = useRef<HTMLDivElement>(null);
@@ -300,6 +306,10 @@ export function DashboardAppointmentsWidget() {
   function handleRequestComplete(apt: AppointmentView, e?: React.MouseEvent) {
     if (e) e.stopPropagation();
     if (!canUpdate || statusMutation.isPending) return;
+    if (canCheckout(apt)) {
+      setCheckoutApt(apt);
+      return;
+    }
     if (apt.status === "COMPLETED" || apt.status === "CANCELLED") return;
     setConfirmCompleteApt(apt);
   }
@@ -662,19 +672,27 @@ export function DashboardAppointmentsWidget() {
                         type="button"
                         className={`apt-action-btn ${isCompleted ? "is-completed" : ""}`}
                         disabled={
-                          isCompleted ||
+                          (isCompleted && !canCheckout(apt)) ||
                           apt.status === "CANCELLED" ||
                           statusMutation.isPending
                         }
-                        aria-label={isCompleted ? "Completed (locked)" : "Mark completed"}
+                        aria-label={
+                          canCheckout(apt)
+                            ? "Checkout"
+                            : isCompleted
+                              ? "Completed (locked)"
+                              : "Mark completed"
+                        }
                         onClick={(e) => handleRequestComplete(apt, e)}
                       >
-                        {isCompleted ? (
+                        {canCheckout(apt) ? (
+                          <Receipt className="h-3.5 w-3.5 shrink-0" />
+                        ) : isCompleted ? (
                           <Lock className="h-3 w-3 shrink-0" />
                         ) : (
                           <Check className="h-3.5 w-3.5 shrink-0" />
                         )}
-                        <span>{isCompleted ? "Done" : "Complete"}</span>
+                        <span>{canCheckout(apt) ? "Checkout" : isCompleted ? "Done" : "Complete"}</span>
                       </button>
                     </div>
                   )}
@@ -767,6 +785,11 @@ export function DashboardAppointmentsWidget() {
                 </div>
               </div>
 
+              <BookedServicesList
+                services={activeApt.services}
+                currency={me?.baseCurrency ?? "LKR"}
+              />
+
               <div>
                 <div className="apt-detail-label">Notes</div>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
@@ -783,19 +806,49 @@ export function DashboardAppointmentsWidget() {
                 Manage in Sales
               </Link>
               {activeApt.status === "COMPLETED" || activeApt.status === "CANCELLED" ? (
-                canReopen && (
-                  <button
-                    type="button"
-                    className="apt-btn-secondary inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-                    onClick={() => setReopenApt(activeApt)}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reopen</span>
-                  </button>
-                )
+                <div className="flex shrink-0 items-center gap-2">
+                  {activeApt.billed && activeApt.salesOrderId && (
+                    <Link
+                      href={`/sales/${activeApt.salesOrderId}`}
+                      className="font-mono text-[12px] font-medium text-primary hover:underline"
+                    >
+                      Bill {activeApt.salesOrderReference}
+                    </Link>
+                  )}
+                  {canReopen && !activeApt.billed && (
+                    <button
+                      type="button"
+                      className="apt-btn-secondary inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
+                      onClick={() => setReopenApt(activeApt)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Reopen</span>
+                    </button>
+                  )}
+                  {canCheckout(activeApt) && (
+                    <button
+                      type="button"
+                      className="apt-btn-primary whitespace-nowrap"
+                      onClick={() => handleRequestComplete(activeApt)}
+                    >
+                      <Receipt className="h-3.5 w-3.5 shrink-0" />
+                      <span>Checkout</span>
+                    </button>
+                  )}
+                </div>
               ) : (
                 canUpdate && (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {canCheckout(activeApt) && (
+                      <button
+                        type="button"
+                        className="apt-btn-secondary whitespace-nowrap"
+                        disabled={statusMutation.isPending}
+                        onClick={() => setConfirmCompleteApt(activeApt)}
+                      >
+                        <span>Complete without bill</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="apt-btn-secondary whitespace-nowrap text-destructive hover:bg-destructive/10"
@@ -823,8 +876,12 @@ export function DashboardAppointmentsWidget() {
                       disabled={statusMutation.isPending}
                       onClick={() => handleRequestComplete(activeApt)}
                     >
-                      <Check className="h-3.5 w-3.5 shrink-0" />
-                      <span>Complete</span>
+                      {canCheckout(activeApt) ? (
+                        <Receipt className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{canCheckout(activeApt) ? "Checkout" : "Complete"}</span>
                     </button>
                   </div>
                 )
@@ -863,6 +920,18 @@ export function DashboardAppointmentsWidget() {
         confirmLabel="Cancel Appointment"
         variant="destructive"
         onConfirm={handleConfirmCancel}
+      />
+
+      <AppointmentCheckoutDialog
+        appointment={checkoutApt}
+        onOpenChange={(open) => {
+          if (!open) setCheckoutApt(null);
+        }}
+        onCheckedOut={(updated) => {
+          setActiveApt((prev) => (prev?.id === updated.id ? updated : prev));
+          queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+          queryClient.invalidateQueries({ queryKey: ["appointments"] });
+        }}
       />
 
       <ReopenAppointmentModal
