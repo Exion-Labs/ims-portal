@@ -50,6 +50,7 @@ import {
   z,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
@@ -91,6 +92,7 @@ export default function PurchaseOrderDetailPage() {
   const { me, hasPermission } = useEntitlements();
 
   const [po, setPo] = useState<PurchaseOrderView | null>(null);
+  useRecordTitle(po?.reference);
   const [locations, setLocations] = useState<LocationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

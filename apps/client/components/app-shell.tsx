@@ -7,20 +7,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Boxes,
-  ChevronDown,
+  ChevronRight,
+  ChevronsUpDown,
   Cpu,
   HelpCircle,
   LayoutDashboard,
-  Lock,
   LogOut,
   Menu,
+  Moon,
   Package,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
-  Pencil,
+  PencilLine,
   Search,
   Settings,
   ShoppingCart,
+  Sun,
   User,
 } from "lucide-react";
 import {
@@ -48,17 +51,19 @@ import {
   isNavItemVisible,
   SETTINGS_GROUPS,
   SETTINGS_NAV,
-  WORKSPACE_DOMAINS,
+  SIDEBAR_GROUPS,
   type NavGroup,
 } from "@/lib/constants";
 import { notifyAuthSignedOut } from "@ims/api-client";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
+import { useCurrentRecordTitle } from "@/lib/record-title";
+import { toggleColorMode, useTheme } from "@/lib/theme";
 import { CommandPalette } from "./command-palette";
 import { HelpDrawer } from "./help-drawer";
 import { NotificationBell } from "./notification-bell";
 
-const OPEN_DOMAINS_STORAGE_KEY = "ims.sidebar.openDomains.v1";
+const WORKSPACE_NAV = SIDEBAR_GROUPS.flatMap((group) => group.items);
 
 function matchesHref(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -77,46 +82,26 @@ function findActiveLeaf<T extends { href: string }>(pathname: string, items: T[]
   return best;
 }
 
-function findActiveDomainId(pathname: string): string | undefined {
-  for (const domain of WORKSPACE_DOMAINS) {
-    if (domain.items?.length && findActiveLeaf(pathname, domain.items)) {
-      return domain.id;
-    }
-  }
-  return undefined;
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { me, hasFeature, hasPermission } = useEntitlements();
   const { editMode, canUseEditMode, setEditMode, toggleEditMode } = useEditMode();
+  const { resolvedMode } = useTheme();
+  const ModeIcon = resolvedMode === "dark" ? Sun : Moon;
+  const modeLabel = resolvedMode === "dark" ? "Switch to light mode" : "Switch to dark mode";
   const [cmdOpen, setCmdOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [lastWorkspacePath, setLastWorkspacePath] = useState("/");
-  const [openDomains, setOpenDomains] = useState<Record<string, boolean>>(() => {
-    const activeId = findActiveDomainId(pathname);
-    return activeId ? { [activeId]: true } : { inventory: true };
-  });
+  const [searchShortcut, setSearchShortcut] = useState("Ctrl K");
+  const recordTitle = useCurrentRecordTitle();
 
   const isSettingsMode = pathname.startsWith("/settings");
 
-  // Hydrate persisted open domains once on mount
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(OPEN_DOMAINS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, boolean>;
-        if (parsed && typeof parsed === "object") {
-          const activeId = findActiveDomainId(window.location.pathname);
-          setOpenDomains(activeId ? { ...parsed, [activeId]: true } : parsed);
-        }
-      }
-    } catch {
-      // Ignore malformed storage or restricted environments
-    }
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setSearchShortcut("⌘ K");
   }, []);
 
   useEffect(() => {
@@ -124,32 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!pathname.startsWith("/settings")) {
       setLastWorkspacePath(pathname);
     }
-    const activeId = findActiveDomainId(pathname);
-    if (activeId) {
-      setOpenDomains((prev) => {
-        if (prev[activeId]) return prev;
-        const next = { ...prev, [activeId]: true };
-        try {
-          window.localStorage.setItem(OPEN_DOMAINS_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore storage write errors
-        }
-        return next;
-      });
-    }
   }, [pathname]);
-
-  function toggleDomain(domainId: string) {
-    setOpenDomains((prev) => {
-      const next = { ...prev, [domainId]: !prev[domainId] };
-      try {
-        window.localStorage.setItem(OPEN_DOMAINS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage write errors
-      }
-      return next;
-    });
-  }
 
   const userInitial = (me?.fullName || me?.email || "U").trim().charAt(0).toUpperCase();
   const tenantInitials = (() => {
@@ -158,35 +118,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (words[0] ?? "IM").slice(0, 2).toUpperCase();
   })();
 
-  const currentBreadcrumb: {
-    section?: string;
-    page: string;
-  } = (() => {
-    if (pathname === "/") {
-      return { section: "Overview", page: "Dashboard" };
+  const activeItem = isSettingsMode
+    ? findActiveLeaf(pathname === "/settings" ? "/settings/organization" : pathname, SETTINGS_NAV)
+    : findActiveLeaf(pathname, WORKSPACE_NAV);
+  const activeHref = activeItem?.href;
+  const currentPage = (() => {
+    if (matchesHref(pathname, "/help")) {
+      return { label: "User Guide", href: "/help", isRecord: false };
     }
-    if (pathname.startsWith("/settings")) {
-      const settingMatch = SETTINGS_NAV.find(
-        (item) =>
-          matchesHref(pathname, item.href) ||
-          (pathname === "/settings" && item.href === "/settings/organization")
-      );
-      return {
-        section: "Settings",
-        page: settingMatch ? settingMatch.label : "Organization",
-      };
-    }
-    for (const domain of WORKSPACE_DOMAINS) {
-      if (domain.items?.length) {
-        const activeLeaf = findActiveLeaf(pathname, domain.items);
-        if (activeLeaf) {
-          return { section: domain.label, page: activeLeaf.label };
-        }
-      } else if (domain.href && domain.href !== "/" && matchesHref(pathname, domain.href)) {
-        return { section: domain.section ?? domain.label, page: domain.label };
-      }
-    }
-    return { page: pathname };
+    if (!activeItem) return { label: pathname, href: pathname, isRecord: false };
+    return {
+      label: activeItem.label,
+      href: activeItem.href,
+      isRecord: !isSettingsMode && pathname !== activeItem.href,
+    };
   })();
 
   const [loggingOut, setLoggingOut] = useState(false);
@@ -241,521 +186,388 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  function renderWorkspaceNav(collapsed: boolean, onNavigate?: () => void) {
-    return (
-      <nav
-        aria-label="Workspace Navigation"
-        className={`flex-1 overflow-y-auto py-4 ${
-          collapsed ? "space-y-1.5 px-2" : "space-y-1 px-3"
+  function renderNavLink(
+    item: { label: string; href: string; icon: React.ComponentType<{ className?: string }>; feature?: string },
+    active: boolean,
+    collapsed: boolean,
+    onNavigate?: () => void
+  ) {
+    const Icon = item.icon;
+    const link = (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        className={`flex h-11 items-center rounded-[8px] text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring lg:h-[34px] ${
+          collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
+        } ${
+          active
+            ? "bg-accent font-semibold text-accent-foreground"
+            : "font-medium text-foreground hover:bg-background active:bg-muted"
         }`}
       >
-        {WORKSPACE_DOMAINS.map((domain) => {
-          if (!isNavItemVisible(domain, hasFeature, hasPermission)) return null;
+        <Icon className="h-4 w-4 shrink-0" />
+        {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+        {!collapsed && isTrialFeature(item.feature) && (
+          <StatusBadge label="Trial" tone="violet" showDot={false} />
+        )}
+      </Link>
+    );
 
-          // Case 1: Domain has child pages
-          if (domain.items) {
-            const visibleItems = domain.items.filter((item) =>
-              isNavItemVisible(item, hasFeature, hasPermission)
-            );
-            if (visibleItems.length === 0) return null;
-
-            // 1-Visible-Child Rule: render as direct 1-click link instead of a 1-item folder
-            if (visibleItems.length === 1) {
-              const singleItem = visibleItems[0];
-              const isPlanFilteredFromMulti = domain.items.length > 1;
-              const directLabel = isPlanFilteredFromMulti ? singleItem.label : domain.label;
-              const DirectIcon =
-                isPlanFilteredFromMulti && singleItem.icon ? singleItem.icon : domain.icon;
-              const active = matchesHref(pathname, singleItem.href);
-              const showTrial = isTrialFeature(singleItem.feature ?? domain.feature);
-
-              const directLink = (
-                <Link
-                  key={domain.id}
-                  href={singleItem.href}
-                  onClick={onNavigate}
-                  className={`flex h-10 items-center rounded-[8px] text-[13px] font-medium transition-colors lg:h-9 ${
-                    collapsed ? "justify-center px-0" : "justify-between px-2.5"
-                  } ${
-                    active
-                      ? "bg-accent font-semibold text-accent-foreground"
-                      : "text-muted-foreground hover:bg-background hover:text-foreground"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <DirectIcon className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span className="truncate">{directLabel}</span>}
-                  </span>
-                  {!collapsed && showTrial && (
-                    <StatusBadge label="Trial" tone="violet" showDot={false} />
-                  )}
-                </Link>
-              );
-
-              return collapsed ? (
-                <Tooltip key={domain.id}>
-                  <TooltipTrigger asChild>{directLink}</TooltipTrigger>
-                  <TooltipContent side="right">{directLabel}</TooltipContent>
-                </Tooltip>
-              ) : (
-                directLink
-              );
-            }
-
-            // 2+ Visible Children: Collapsible Domain Accordion (or Flyout Menu when sidebar is collapsed)
-            const DomainIcon = domain.icon;
-            const activeChild = findActiveLeaf(pathname, visibleItems);
-            const hasActiveChild = Boolean(activeChild);
-            const isOpen = Boolean(openDomains[domain.id]);
-
-            if (collapsed) {
-              return (
-                <DropdownMenu key={domain.id}>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={domain.label}
-                      title={domain.label}
-                      className={`flex h-9 w-full items-center justify-center rounded-[8px] text-[13px] font-medium transition-colors ${
-                        hasActiveChild
-                          ? "bg-accent text-accent-foreground"
-                          : "text-muted-foreground hover:bg-background hover:text-foreground"
-                      }`}
-                    >
-                      <DomainIcon className="h-4 w-4 shrink-0" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    side="right"
-                    align="start"
-                    sideOffset={8}
-                    className="w-56 rounded-[12px] p-1.5"
-                  >
-                    <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {domain.label}
-                    </div>
-                    <DropdownMenuSeparator className="my-1" />
-                    {visibleItems.map((child) => {
-                      const childActive = activeChild?.href === child.href;
-                      const showTrial = isTrialFeature(child.feature);
-                      return (
-                        <DropdownMenuItem key={child.href} asChild>
-                          <Link
-                            href={child.href}
-                            onClick={onNavigate}
-                            className={`flex cursor-pointer items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[13px] ${
-                              childActive ? "bg-accent font-semibold text-accent-foreground" : ""
-                            }`}
-                          >
-                            <span className="truncate">{child.label}</span>
-                            {showTrial && (
-                              <StatusBadge label="Trial" tone="violet" showDot={false} />
-                            )}
-                          </Link>
-                        </DropdownMenuItem>
-                      );
-                    })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              );
-            }
-
-            return (
-              <div key={domain.id} className="space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => toggleDomain(domain.id)}
-                  aria-expanded={isOpen}
-                  className={`flex h-10 w-full items-center justify-between rounded-[8px] px-2.5 text-[13px] transition-colors lg:h-9 ${
-                    !isOpen && hasActiveChild
-                      ? "bg-accent/70 font-semibold text-accent-foreground"
-                      : hasActiveChild
-                        ? "font-semibold text-foreground hover:bg-background"
-                        : "font-medium text-muted-foreground hover:bg-background hover:text-foreground"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <DomainIcon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{domain.label}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    {!isOpen && hasActiveChild && (
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full bg-primary"
-                      />
-                    )}
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 ${
-                        isOpen ? "rotate-0" : "-rotate-90"
-                      }`}
-                    />
-                  </span>
-                </button>
-
-                {isOpen && (
-                  <div className="ml-[18px] space-y-0.5 border-l border-border py-0.5 pl-3">
-                    {visibleItems.map((child) => {
-                      const childActive = activeChild?.href === child.href;
-                      const showTrial = isTrialFeature(child.feature);
-                      return (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          onClick={onNavigate}
-                          className={`flex h-9 items-center justify-between rounded-[7px] px-2.5 text-[13px] transition-colors lg:h-8 ${
-                            childActive
-                              ? "bg-accent font-semibold text-accent-foreground"
-                              : "font-medium text-muted-foreground hover:bg-background hover:text-foreground"
-                          }`}
-                        >
-                          <span className="truncate">{child.label}</span>
-                          {showTrial && (
-                            <StatusBadge label="Trial" tone="violet" showDot={false} />
-                          )}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          }
-
-          // Case 2: Standalone top-level direct page (e.g., Dashboard, Companies & Partners)
-          const DirectIcon = domain.icon;
-          const targetHref = domain.href ?? "/";
-          const active = matchesHref(pathname, targetHref);
-          const showTrial = isTrialFeature(domain.feature);
-
-          const standaloneLink = (
-            <Link
-              key={domain.id}
-              href={targetHref}
-              onClick={onNavigate}
-              className={`flex h-10 items-center rounded-[8px] text-[13px] font-medium transition-colors lg:h-9 ${
-                collapsed ? "justify-center px-0" : "justify-between px-2.5"
-              } ${
-                active
-                  ? "bg-accent font-semibold text-accent-foreground"
-                  : "text-muted-foreground hover:bg-background hover:text-foreground"
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <DirectIcon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate">{domain.label}</span>}
-              </span>
-              {!collapsed && showTrial && (
-                <StatusBadge label="Trial" tone="violet" showDot={false} />
-              )}
-            </Link>
-          );
-
-          return collapsed ? (
-            <Tooltip key={domain.id}>
-              <TooltipTrigger asChild>{standaloneLink}</TooltipTrigger>
-              <TooltipContent side="right">{domain.label}</TooltipContent>
-            </Tooltip>
-          ) : (
-            standaloneLink
-          );
-        })}
-      </nav>
+    return collapsed ? (
+      <Tooltip key={item.href}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{item.label}</TooltipContent>
+      </Tooltip>
+    ) : (
+      link
     );
   }
 
-  function renderSettingsNav(groups: NavGroup[], collapsed: boolean, onNavigate?: () => void) {
-    return (
-      <nav
-        aria-label="Settings Navigation"
-        className={`flex-1 overflow-y-auto py-4 ${
-          collapsed ? "space-y-2 px-2" : "space-y-4 px-3"
-        }`}
-      >
-        <div className="mb-2">
-          {collapsed ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  href={lastWorkspacePath}
-                  onClick={onNavigate}
-                  aria-label="Back to Workspace"
-                  className="flex h-9 items-center justify-center rounded-[8px] border border-border bg-background text-[13px] font-medium text-foreground transition-colors hover:bg-accent"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right">Back to Workspace</TooltipContent>
-            </Tooltip>
-          ) : (
-            <Link
-              href={lastWorkspacePath}
-              onClick={onNavigate}
-              className="flex h-9 items-center gap-2 rounded-[8px] border border-border bg-background px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-accent"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>Back to Workspace</span>
-            </Link>
-          )}
-        </div>
-
-        {groups.map((group) => {
-          const visibleItems = group.items.filter((item) =>
-            isNavItemVisible(item, hasFeature, hasPermission)
-          );
-          if (visibleItems.length === 0) return null;
-
-          return (
-            <div key={group.group}>
-              {!collapsed ? (
-                <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {group.group}
-                </div>
-              ) : (
-                <div className="my-1 border-t border-muted" />
-              )}
-              <div className="space-y-0.5">
-                {visibleItems.map((item) => {
-                  const Icon = item.icon;
-                  const active =
-                    matchesHref(pathname, item.href) ||
-                    (pathname === "/settings" && item.href === "/settings/organization");
-                  const showTrial = isTrialFeature(item.feature);
-
-                  const linkEl = (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onNavigate}
-                      className={`flex h-10 items-center rounded-[8px] text-[13px] font-medium transition-colors lg:h-9 ${
-                        collapsed ? "justify-center px-0" : "justify-between px-2.5"
-                      } ${
-                        active
-                          ? "bg-accent font-semibold text-accent-foreground"
-                          : "text-muted-foreground hover:bg-background hover:text-foreground"
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
-                      </span>
-                      {!collapsed && showTrial && (
-                        <StatusBadge label="Trial" tone="violet" showDot={false} />
-                      )}
-                    </Link>
-                  );
-
-                  return collapsed ? (
-                    <Tooltip key={item.href}>
-                      <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
-                      <TooltipContent side="right">{item.label}</TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    linkEl
-                  );
-                })}
-              </div>
+  function renderNavGroups(groups: NavGroup[], collapsed: boolean, onNavigate?: () => void) {
+    return groups.map((group) => {
+      const items = group.items.filter((item) => isNavItemVisible(item, hasFeature, hasPermission));
+      if (items.length === 0) return null;
+      const links = items.map((item) =>
+        renderNavLink(item, item.href === activeHref, collapsed, onNavigate)
+      );
+      if (!group.group) return <div key="top">{links}</div>;
+      return (
+        <div
+          key={group.group}
+          role="group"
+          aria-label={group.group}
+          className={collapsed ? "mt-2 border-t border-border pt-2" : "mt-3.5"}
+        >
+          {!collapsed && (
+            <div className="px-2.5 pb-1 text-[12px] font-medium leading-4 text-muted-foreground">
+              {group.group}
             </div>
-          );
-        })}
-      </nav>
+          )}
+          {links}
+        </div>
+      );
+    });
+  }
+
+  function renderNav(collapsed: boolean, onNavigate?: () => void) {
+    return (
+      <>
+        {isSettingsMode &&
+          renderNavLink(
+            { label: "Back to Workspace", href: lastWorkspacePath, icon: ArrowLeft },
+            false,
+            collapsed,
+            onNavigate
+          )}
+        {renderNavGroups(isSettingsMode ? SETTINGS_GROUPS : SIDEBAR_GROUPS, collapsed, onNavigate)}
+      </>
     );
   }
+
+  function renderAccountMenu(trigger: React.ReactNode, side: "top" | "bottom") {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuContent
+          side={side}
+          align={side === "top" ? "start" : "end"}
+          className="w-64 rounded-[12px] p-1.5"
+        >
+          <div className="px-2.5 py-2">
+            <div className="truncate text-[13px] font-semibold text-foreground">
+              {me?.fullName ?? "User"}
+            </div>
+            <div className="truncate text-[12px] text-muted-foreground">{me?.email ?? ""}</div>
+          </div>
+
+          <DropdownMenuSeparator />
+
+          <DropdownMenuItem asChild>
+            <Link href="/settings/users">
+              <User className="text-muted-foreground" />
+              <span>Personal information</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/settings/appearance">
+              <Palette className="text-muted-foreground" />
+              <span>Appearance</span>
+            </Link>
+          </DropdownMenuItem>
+
+          {side === "bottom" && (
+            <>
+              <DropdownMenuItem onSelect={toggleColorMode}>
+                <ModeIcon className="text-muted-foreground" />
+                <span>{modeLabel}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setHelpOpen(true)}>
+                <HelpCircle className="text-muted-foreground" />
+                <span>Help for this page</span>
+              </DropdownMenuItem>
+            </>
+          )}
+
+          <DropdownMenuSeparator />
+
+          <DropdownMenuItem variant="destructive" onSelect={handleLogout}>
+            <LogOut />
+            <span>Log out</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const settingsLink = {
+    label: "Settings",
+    href:
+      SETTINGS_NAV.find((item) => isNavItemVisible(item, hasFeature, hasPermission))?.href ??
+      "/settings/appearance",
+    icon: Settings,
+  };
+  const collapseLabel = sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
+  const CollapseIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose;
+  const editLabel = editMode ? "Turn off Edit Mode" : "Turn on Edit Mode";
+  const isBottomTabActive = (href: string) =>
+    href === "/" ? pathname === "/" : matchesHref(pathname, href);
+  const onBottomTab = mobileBottomTabs.some((tab) => isBottomTabActive(tab.href));
 
   return (
     <TooltipProvider>
       <div className="flex min-h-dvh w-full max-w-full overflow-x-clip bg-background text-foreground lg:h-dvh lg:overflow-hidden">
-        {/* Desktop Left Sidebar */}
+        {/* Desktop sidebar */}
         <aside
-          className={`hidden shrink-0 flex-col border-r border-border bg-card transition-all duration-200 lg:flex ${
-            sidebarCollapsed ? "w-16" : "w-64"
+          className={`ims-sidebar hidden shrink-0 flex-col border-r border-border bg-card lg:flex ${
+            sidebarCollapsed ? "w-[60px]" : "w-60"
           }`}
         >
-          {/* Tenant Header */}
           <div
-            className={`flex h-14 items-center border-b border-border ${
-              sidebarCollapsed ? "justify-center px-2.5" : "px-4"
+            className={`flex h-14 shrink-0 items-center gap-2.5 ${
+              sidebarCollapsed ? "justify-center" : "px-3.5"
             }`}
           >
             <div
-              className={`flex w-full items-center ${
-                sidebarCollapsed ? "justify-center" : "justify-between gap-2"
-              }`}
+              title={sidebarCollapsed ? (me?.tenantName ?? undefined) : undefined}
+              className="flex size-[30px] shrink-0 items-center justify-center rounded-[7px] bg-accent text-[12px] font-semibold text-accent-foreground"
             >
-              {!sidebarCollapsed && (
-                <>
-                  <div className="flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-primary text-[11px] font-semibold text-primary-foreground">
-                    {tenantInitials}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-[14px] font-semibold text-foreground">
-                        {me?.tenantName ?? "Loading tenant…"}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                      <span className="truncate">{me?.tenantSlug ?? "—"}</span>
-                      <span>·</span>
-                      <span>{me?.baseCurrency ?? "LKR"}</span>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setSidebarCollapsed((prev) => !prev)}
-                    aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  >
-                    {sidebarCollapsed ? (
-                      <PanelLeftOpen className="h-4 w-4" />
-                    ) : (
-                      <PanelLeftClose className="h-4 w-4" />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  {sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                </TooltipContent>
-              </Tooltip>
+              {tenantInitials}
             </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[14px] font-semibold leading-[18px] text-foreground">
+                  {me?.tenantName ?? "Loading tenant…"}
+                </div>
+                <div className="text-[12px] leading-4 text-muted-foreground">
+                  {me?.baseCurrency ?? "LKR"}
+                </div>
+              </div>
+            )}
           </div>
 
-          {isSettingsMode
-            ? renderSettingsNav(SETTINGS_GROUPS, sidebarCollapsed)
-            : renderWorkspaceNav(sidebarCollapsed)}
+          <div className="px-2.5 pt-0.5 pb-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Search"
+              title={`Search (${searchShortcut})`}
+              className={`flex h-9 w-full items-center gap-2 rounded-[8px] border border-border bg-background text-[13px] text-muted-foreground outline-none transition-colors hover:border-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring ${
+                sidebarCollapsed ? "justify-center" : "pr-2 pl-2.5"
+              }`}
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              {!sidebarCollapsed && (
+                <>
+                  <span className="flex-1 text-left">Search</span>
+                  <kbd className="rounded-[4px] border border-border px-1.5 font-sans text-[11px] font-medium leading-[18px]">
+                    {searchShortcut}
+                  </kbd>
+                </>
+              )}
+            </button>
+          </div>
 
-          {/* Pinned Branding Footer */}
-          <div
-            className={`border-t border-border text-[12px] text-muted-foreground ${
-              sidebarCollapsed ? "px-2 py-3 text-center" : "px-4 py-3"
-            }`}
+          <nav
+            aria-label={isSettingsMode ? "Settings Navigation" : "Workspace Navigation"}
+            className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-3 [scrollbar-color:var(--muted)_transparent] [scrollbar-width:thin]"
           >
-            {sidebarCollapsed ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex cursor-default items-center justify-center font-semibold text-foreground">
-                    EL
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="right">Powered By Exion Labs</TooltipContent>
-              </Tooltip>
-            ) : (
-              <div className="truncate">
-                <span>Powered By </span>
-                <span className="font-medium text-foreground underline underline-offset-2">
-                  Exion Labs
-                </span>
-              </div>
+            {renderNav(sidebarCollapsed)}
+          </nav>
+
+          <div className="shrink-0 border-t border-border px-2.5 py-2">
+            {renderNavLink(settingsLink, false, sidebarCollapsed)}
+            {renderAccountMenu(
+              <button
+                type="button"
+                aria-label="Account menu"
+                className={`mt-0.5 flex w-full items-center gap-2.5 rounded-[8px] py-1.5 text-left outline-none transition-colors hover:bg-background focus-visible:ring-2 focus-visible:ring-ring ${
+                  sidebarCollapsed ? "justify-center" : "px-2"
+                }`}
+              >
+                <Avatar className="size-[30px]">
+                  <AvatarFallback className="bg-muted text-foreground">{userInitial}</AvatarFallback>
+                </Avatar>
+                {!sidebarCollapsed && (
+                  <>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold leading-[17px] text-foreground">
+                        {me?.fullName ?? "User"}
+                      </span>
+                      <span className="block truncate text-[12px] leading-4 text-muted-foreground">
+                        {me?.email ?? ""}
+                      </span>
+                    </span>
+                    <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </>
+                )}
+              </button>,
+              "top"
             )}
           </div>
         </aside>
 
-        {/* Mobile Slide-Out Navigation Drawer */}
+        {/* Mobile page list */}
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <SheetContent side="left" className="w-[86vw] max-w-xs gap-0 p-0">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Navigation Menu</SheetTitle>
+          <SheetContent side="bottom" aria-describedby={undefined} className="ims-sidebar gap-0 px-3 pt-2 sm:px-3">
+            <SheetHeader className="h-11 shrink-0 justify-center border-b-0 px-2.5 pb-0">
+              <SheetTitle className="text-[15px]">{isSettingsMode ? "Settings" : "All pages"}</SheetTitle>
             </SheetHeader>
-            <div className="border-b border-border px-4 py-3.5 pr-12">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="truncate text-[14px] font-semibold text-foreground">
-                  {me?.tenantName ?? "Loading tenant…"}
-                </span>
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                <span className="truncate">{me?.tenantSlug ?? "—"}</span>
-                <span>·</span>
-                <span>{me?.baseCurrency ?? "LKR"}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setCmdOpen(true);
-                }}
-                className="mt-3 flex h-10 w-full items-center gap-2 rounded-[8px] border border-border bg-background px-3 text-[13px] text-muted-foreground hover:border-primary/50 hover:text-foreground"
-              >
-                <Search className="h-4 w-4 shrink-0" />
-                <span>Search parts, orders, settings…</span>
-              </button>
-            </div>
-
-            {isSettingsMode
-              ? renderSettingsNav(SETTINGS_GROUPS, false, () => setMobileMenuOpen(false))
-              : renderWorkspaceNav(false, () => setMobileMenuOpen(false))}
+            <nav aria-label={isSettingsMode ? "Settings Navigation" : "Workspace Navigation"}>
+              {renderNav(false, () => setMobileMenuOpen(false))}
+              {!isSettingsMode && (
+                <div className="mt-2 border-t border-border pt-2">
+                  {renderNavLink(settingsLink, false, false, () => setMobileMenuOpen(false))}
+                </div>
+              )}
+            </nav>
           </SheetContent>
         </Sheet>
 
-        {/* Main Content Area */}
+        {/* Main content area */}
         <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
-          {/* Top Bar */}
-          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open menu"
-                className="shrink-0 lg:hidden"
-              >
-                <Menu className="h-4 w-4" />
-              </Button>
-              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
-                {currentBreadcrumb.section && (
-                  <>
-                    <span className="truncate text-muted-foreground">
-                      {currentBreadcrumb.section}
-                    </span>
-                    <span className="text-muted-foreground/60">/</span>
-                  </>
-                )}
-                <span className="truncate font-semibold text-foreground">
-                  {currentBreadcrumb.page}
-                </span>
-              </nav>
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card pr-1.5 pl-3 lg:pr-5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setSidebarCollapsed((prev) => !prev)}
+                  aria-label={collapseLabel}
+                  className="hidden text-muted-foreground lg:inline-flex"
+                >
+                  <CollapseIcon className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{collapseLabel}</TooltipContent>
+            </Tooltip>
+
+            <div className="flex min-w-0 flex-1 items-center lg:pl-1">
+              {currentPage.isRecord ? (
+                <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
+                  <Link
+                    href={currentPage.href}
+                    aria-label={currentPage.label}
+                    className="-ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground lg:hidden"
+                  >
+                    <ArrowLeft className="h-[18px] w-[18px]" />
+                  </Link>
+                  <Link
+                    href={currentPage.href}
+                    className="hidden shrink-0 rounded-[4px] text-[13px] text-muted-foreground underline-offset-[3px] hover:text-primary hover:underline lg:inline"
+                  >
+                    {currentPage.label}
+                  </Link>
+                  <ChevronRight aria-hidden="true" className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground lg:block" />
+                  <span
+                    aria-current="page"
+                    className="truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] lg:text-[18px]"
+                  >
+                    {recordTitle ?? "Details"}
+                  </span>
+                </nav>
+              ) : (
+                <h1 className="truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] lg:text-[18px]">
+                  {currentPage.label}
+                </h1>
+              )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <div className="flex shrink-0 items-center lg:gap-1">
+              {canUseEditMode && (
+                <>
+                  <label
+                    title="Unlock structural edits and deletions in this tab"
+                    className={`mr-1.5 hidden h-[34px] cursor-pointer items-center gap-2 rounded-[8px] px-2.5 text-[13px] whitespace-nowrap transition-colors lg:flex ${
+                      editMode
+                        ? "bg-[var(--status-warning-bg)] font-semibold text-[var(--status-warning-fg)]"
+                        : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <span>Edit Mode</span>
+                    <Switch
+                      checked={editMode}
+                      onCheckedChange={handleToggleEditMode}
+                      aria-label="Edit Mode"
+                      className="data-[state=checked]:bg-[var(--status-warning-fg)] data-[state=unchecked]:bg-input"
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleToggleEditMode}
+                    aria-label={editLabel}
+                    className={`size-11 lg:hidden ${
+                      editMode
+                        ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    <PencilLine className="h-4 w-4" />
+                  </Button>
+                </>
+              )}
+
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 onClick={() => setCmdOpen(true)}
                 aria-label="Quick search"
-                className="lg:hidden"
+                className="size-11 text-muted-foreground lg:hidden"
               >
                 <Search className="h-4 w-4" />
               </Button>
-
-              <button
-                type="button"
-                onClick={() => setCmdOpen(true)}
-                title="Quick jump"
-                className="hidden h-9 w-64 items-center justify-between rounded-[8px] border border-border bg-background px-3 text-[12px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground lg:flex"
-              >
-                <span className="flex items-center gap-2">
-                  <Search className="h-3.5 w-3.5 shrink-0" />
-                  <span>Quick jump…</span>
-                </span>
-              </button>
-
-              <NotificationBell />
 
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
+                    onClick={toggleColorMode}
+                    aria-label={modeLabel}
+                    className="hidden text-muted-foreground lg:inline-flex"
+                  >
+                    <ModeIcon className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{modeLabel}</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => setHelpOpen(true)}
                     aria-label="Page Help"
+                    className="hidden text-muted-foreground lg:inline-flex"
                   >
                     <HelpCircle className="h-4 w-4" />
                   </Button>
@@ -763,135 +575,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <TooltipContent side="bottom">Help for this page</TooltipContent>
               </Tooltip>
 
-              {canUseEditMode && (
-                <span
-                  title={
-                    editMode
-                      ? "Edit Mode is enabled — toggle in your profile menu"
-                      : "View Only — toggle Edit Mode in your profile menu"
-                  }
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium sm:px-3 ${
-                    editMode
-                      ? "border-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-                      : "border-border bg-background text-muted-foreground"
-                  }`}
+              <NotificationBell />
+
+              {renderAccountMenu(
+                <button
+                  type="button"
+                  aria-label="Account menu"
+                  className="inline-flex size-11 items-center justify-center rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
-                  {editMode ? (
-                    <>
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Edit Mode ON</span>
-                      <span className="sm:hidden">Edit</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">View Only</span>
-                      <span className="sm:hidden">View</span>
-                    </>
-                  )}
-                </span>
+                  <Avatar className="size-[30px]">
+                    <AvatarFallback>{userInitial}</AvatarFallback>
+                  </Avatar>
+                </button>,
+                "bottom"
               )}
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 rounded-[10px] px-1.5 py-1.5 transition-colors hover:bg-background sm:gap-2.5 sm:px-2.5"
-                  >
-                    <div className="hidden min-w-0 text-right sm:block">
-                      <div className="truncate text-[13px] font-semibold text-foreground">
-                        {me?.fullName ?? "User"}
-                      </div>
-                      <div className="truncate text-[11px] text-muted-foreground">
-                        {me?.tenantName ?? me?.email ?? ""}
-                      </div>
-                    </div>
-                    <Avatar>
-                      <AvatarFallback>{userInitial}</AvatarFallback>
-                    </Avatar>
-                    <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
-                  </button>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent align="end" className="w-72 rounded-[14px] p-2">
-                  {/* Profile Header */}
-                  <div className="flex items-center gap-3 px-2.5 py-2">
-                    <Avatar className="size-10">
-                      <AvatarFallback className="text-[14px]">{userInitial}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[14px] font-semibold text-foreground">
-                        {me?.fullName ?? "User"}
-                      </div>
-                      <div className="truncate text-[12px] text-muted-foreground">
-                        {me?.email ?? ""}
-                      </div>
-                    </div>
-                    {canUseEditMode && (
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          Edit
-                        </span>
-                        <Switch
-                          checked={editMode}
-                          onCheckedChange={handleToggleEditMode}
-                          aria-label="Toggle Edit Mode"
-                          className="data-[state=checked]:bg-[var(--status-warning-fg)]"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  <DropdownMenuSeparator />
-
-                  <DropdownMenuItem asChild>
-                    <Link href="/settings/users">
-                      <User className="text-muted-foreground" />
-                      <span>Personal information</span>
-                    </Link>
-                  </DropdownMenuItem>
-
-                  {hasPermission("ADMIN:VIEW") && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/settings/organization">
-                        <Settings className="text-muted-foreground" />
-                        <span>Tenant Settings</span>
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-
-                  <DropdownMenuSeparator />
-
-                  <DropdownMenuItem variant="destructive" onSelect={handleLogout}>
-                    <LogOut />
-                    <span>Log out</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
+
+            {/* Safety stripe: structural edits and deletions are unlocked */}
+            {editMode && (
+              <div
+                aria-hidden="true"
+                data-testid="edit-mode-stripe"
+                className="pointer-events-none absolute inset-x-0 -bottom-px h-[5px] bg-[repeating-linear-gradient(-45deg,#FFCB05_0_9px,#15181B_9px_18px)]"
+              />
+            )}
           </header>
 
-          <main className="min-w-0 flex-1 p-3 pb-24 sm:p-6 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pb-6">{children}</main>
+          <main className="min-w-0 flex-1 p-3 pb-24 sm:p-5 sm:pb-24 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pb-5">
+            {children}
+          </main>
         </div>
 
-        {/* Mobile Bottom Navigation Bar */}
+        {/* Mobile bottom navigation */}
         <nav
           aria-label="Mobile Navigation"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-flow-col auto-cols-fr border-t border-border bg-card/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-flow-col auto-cols-fr border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {mobileBottomTabs.map((tab) => {
             const Icon = tab.icon;
-            const active =
-              tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+            const active = isBottomTabActive(tab.href);
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                aria-current={active ? "page" : undefined}
+                className={`flex h-[60px] flex-col items-center justify-center gap-[3px] text-[12px] leading-[14px] transition-colors ${
+                  active
+                    ? "font-semibold text-primary"
+                    : "font-medium text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-5 w-5" />
                 <span>{tab.label}</span>
               </Link>
             );
@@ -899,11 +633,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-              mobileMenuOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
+            className={`flex h-[60px] flex-col items-center justify-center gap-[3px] text-[12px] leading-[14px] transition-colors ${
+              !onBottomTab
+                ? "font-semibold text-primary"
+                : "font-medium text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-5 w-5" />
             <span>More</span>
           </button>
         </nav>

@@ -279,7 +279,7 @@ function SalesOrdersPageContent() {
         header: "Due Date",
         cell: ({ row }) => (
           <div className="text-xs">
-            <div className={row.original.overdue ? "text-red-600 font-medium" : "text-muted-foreground"}>
+            <div className={row.original.overdue ? "text-[var(--status-danger-fg)] font-medium" : "text-muted-foreground"}>
               {row.original.dueDate ?? "—"}
             </div>
             <div className="text-[10px] text-muted-foreground">{row.original.paymentTerms}</div>

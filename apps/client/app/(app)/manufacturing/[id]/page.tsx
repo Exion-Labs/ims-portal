@@ -31,6 +31,7 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { useOrderAction } from "@/lib/use-order-action";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
@@ -51,6 +52,7 @@ export default function BuildOrderDetailPage() {
   const { hasPermission } = useEntitlements();
 
   const [build, setBuild] = useState<BuildOrderView | null>(null);
+  useRecordTitle(build?.reference);
   const [locations, setLocations] = useState<LocationView[]>([]);
   const [inProductionOutputs, setInProductionOutputs] = useState<StockItemView[]>([]);
   const [loading, setLoading] = useState(true);

@@ -36,7 +36,7 @@ export function OrderAmountCell({
         {formatMoney(totalAmount ?? 0)} {currency}
       </div>
       {due > 0 && status !== "CANCELLED" && (
-        <div className="text-[11px] text-amber-600">
+        <div className="text-[11px] text-[var(--status-warning-fg)]">
           Due: {formatMoney(due)} {currency}
         </div>
       )}

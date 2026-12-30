@@ -46,6 +46,7 @@ import {
   z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
@@ -57,6 +58,7 @@ export default function CompanyDetailPage() {
   const { me, hasPermission, hasFeature } = useEntitlements();
 
   const [company, setCompany] = useState<CompanyView | null>(null);
+  useRecordTitle(company?.name);
   const [customerSummary, setCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
   const [supplierSummary, setSupplierSummary] = useState<SupplierFinancialSummaryView | null>(null);
   const [customerReceipts, setCustomerReceipts] = useState<CustomerPaymentReceiptView[]>([]);
@@ -647,13 +649,13 @@ export default function CompanyDetailPage() {
                 </div>
                 <div className="rounded-md border p-3">
                   <div className="text-muted-foreground">Overdue AR</div>
-                  <div className="font-mono text-sm font-bold text-red-600">
+                  <div className="font-mono text-sm font-bold text-[var(--status-danger-fg)]">
                     {customerSummary.defaultCurrency} {Number(customerSummary.overdueReceivableInCustomerCurrency).toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-md border p-3">
                   <div className="text-muted-foreground">Available Customer Credit</div>
-                  <div className="font-mono text-sm font-bold text-emerald-600">
+                  <div className="font-mono text-sm font-bold text-[var(--status-success-fg)]">
                     {customerSummary.defaultCurrency} {Number(customerSummary.totalAvailableCreditInCustomerCurrency).toFixed(2)}
                   </div>
                 </div>
@@ -669,7 +671,7 @@ export default function CompanyDetailPage() {
                 </div>
                 <div className="rounded-md border p-3">
                   <div className="text-muted-foreground">Available Supplier Credit Notes</div>
-                  <div className="font-mono text-sm font-bold text-emerald-600">
+                  <div className="font-mono text-sm font-bold text-[var(--status-success-fg)]">
                     {supplierSummary.defaultCurrency} {Number(supplierSummary.availableCreditNoteInSupplierCurrency).toFixed(2)}
                   </div>
                 </div>
@@ -697,7 +699,7 @@ export default function CompanyDetailPage() {
                       <span className="font-mono font-semibold">
                         {r.currency} {Number(r.amount).toFixed(2)}
                         {Number(r.unappliedAmount) > 0 && !r.voided && (
-                          <span className="ml-1.5 text-emerald-600 font-normal">
+                          <span className="ml-1.5 text-[var(--status-success-fg)] font-normal">
                             ({Number(r.unappliedAmount).toFixed(2)} unapplied)
                           </span>
                         )}

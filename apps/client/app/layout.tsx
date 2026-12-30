@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppQueryProvider } from "@/lib/entitlements";
-import { Toaster } from "@ims/ui";
+import { ThemedToaster } from "@/components/themed-toaster";
+import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/constants/themes";
+import { themeFontVariables } from "@/lib/theme-fonts";
 
 export const metadata: Metadata = {
   title: "IMS — Multi-Tenant Inventory Management",
@@ -23,11 +25,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    // The script in <head> may change data-theme and class before React hydrates.
+    <html
+      lang="en"
+      data-theme={DEFAULT_THEME}
+      className={themeFontVariables}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <AppQueryProvider>
           {children}
-          <Toaster theme="light" />
+          <ThemedToaster />
         </AppQueryProvider>
       </body>
     </html>

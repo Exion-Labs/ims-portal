@@ -100,7 +100,7 @@ export default function AuditLogPage() {
       accessorKey: "occurredAt",
       header: "Timestamp",
       cell: ({ row }) => (
-        <span className="whitespace-nowrap text-xs text-slate-600">
+        <span className="whitespace-nowrap text-xs text-muted-foreground">
           {new Date(row.original.occurredAt).toLocaleString()}
         </span>
       ),
@@ -109,7 +109,7 @@ export default function AuditLogPage() {
       accessorKey: "category",
       header: "Category",
       cell: ({ row }) => (
-        <span className="text-xs font-medium text-slate-700">
+        <span className="text-xs font-medium text-foreground">
           {formatAuditLabel(AUDIT_CATEGORY_LABELS, row.original.category)}
         </span>
       ),
@@ -118,7 +118,7 @@ export default function AuditLogPage() {
       accessorKey: "action",
       header: "Action",
       cell: ({ row }) => (
-        <span className="text-xs font-semibold text-slate-900">
+        <span className="text-xs font-semibold text-foreground">
           {formatAuditLabel(AUDIT_ACTION_LABELS, row.original.action)}
         </span>
       ),
@@ -137,10 +137,10 @@ export default function AuditLogPage() {
       header: "Entity",
       cell: ({ row }) => (
         <div>
-          <span className="text-xs font-medium text-slate-900 block">
+          <span className="text-xs font-medium text-foreground block">
             {row.original.instanceId || formatAuditLabel(AUDIT_ENTITY_LABELS, row.original.entityType)}
           </span>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-muted-foreground">
             {formatAuditLabel(AUDIT_ENTITY_LABELS, row.original.entityType)}
           </span>
         </div>
@@ -151,11 +151,11 @@ export default function AuditLogPage() {
       header: "Actor",
       cell: ({ row }) => (
         <div>
-          <span className="text-xs font-medium text-slate-900 block">
+          <span className="text-xs font-medium text-foreground block">
             {row.original.actorName || formatAuditLabel(AUDIT_ACTOR_TYPE_LABELS, row.original.actorType)}
           </span>
           {row.original.supportSessionId && (
-            <span className="text-[11px] text-amber-700 font-medium">Support Session</span>
+            <span className="text-[11px] text-[var(--status-warning-fg)] font-medium">Support Session</span>
           )}
         </div>
       ),
@@ -167,7 +167,7 @@ export default function AuditLogPage() {
         const fields = row.original.changedFields ?? [];
         if (fields.length === 0) {
           return (
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-muted-foreground">
               {row.original.reason || "—"}
             </span>
           );
@@ -177,13 +177,13 @@ export default function AuditLogPage() {
             {fields.slice(0, 3).map((f) => (
               <span
                 key={f}
-                className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono text-slate-700"
+                className="inline-block rounded bg-muted px-1.5 py-0.5 text-[11px] font-mono text-foreground"
               >
                 {f}
               </span>
             ))}
             {fields.length > 3 && (
-              <span className="text-[11px] text-slate-500">+{fields.length - 3} more</span>
+              <span className="text-[11px] text-muted-foreground">+{fields.length - 3} more</span>
             )}
           </div>
         );
@@ -210,21 +210,18 @@ export default function AuditLogPage() {
   return (
     <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Audit Trail</h1>
-          <p className="text-sm text-slate-600">
-            Immutable compliance log of user actions, security events, and system operations.
-          </p>
-        </div>
+        <p className="text-[13px] text-muted-foreground">
+          Immutable compliance log of user actions, security events, and system operations.
+        </p>
         <Button variant="secondary" onClick={handleExportCsv}>
           Export CSV
         </Button>
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-slate-200 bg-white p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-border bg-card p-4">
         <div>
-          <label htmlFor="audit-search" className="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label htmlFor="audit-search" className="block text-xs font-medium text-muted-foreground mb-1">Search</label>
           <input
             id="audit-search"
             type="text"
@@ -234,12 +231,12 @@ export default function AuditLogPage() {
               resetPagination();
             }}
             placeholder="Search actor or entity..."
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="audit-category" className="block text-xs font-medium text-slate-600 mb-1">Category</label>
+          <label htmlFor="audit-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
           <select
             id="audit-category"
             value={category}
@@ -247,7 +244,7 @@ export default function AuditLogPage() {
               setCategory(e.target.value);
               resetPagination();
             }}
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm bg-card"
           >
             <option value="">All Categories</option>
             {Object.entries(AUDIT_CATEGORY_LABELS)
@@ -261,7 +258,7 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-entity-type" className="block text-xs font-medium text-slate-600 mb-1">Entity Type</label>
+          <label htmlFor="audit-entity-type" className="block text-xs font-medium text-muted-foreground mb-1">Entity Type</label>
           <select
             id="audit-entity-type"
             value={entityType}
@@ -269,7 +266,7 @@ export default function AuditLogPage() {
               setEntityType(e.target.value);
               resetPagination();
             }}
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm bg-card"
           >
             <option value="">All Entities</option>
             {Object.entries(AUDIT_ENTITY_LABELS)
@@ -283,7 +280,7 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-action" className="block text-xs font-medium text-slate-600 mb-1">Action</label>
+          <label htmlFor="audit-action" className="block text-xs font-medium text-muted-foreground mb-1">Action</label>
           <select
             id="audit-action"
             value={action}
@@ -291,7 +288,7 @@ export default function AuditLogPage() {
               setAction(e.target.value);
               resetPagination();
             }}
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm bg-card"
           >
             <option value="">All Actions</option>
             {Object.entries(AUDIT_ACTION_LABELS).map(([k, label]) => (
@@ -303,7 +300,7 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-outcome" className="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
+          <label htmlFor="audit-outcome" className="block text-xs font-medium text-muted-foreground mb-1">Outcome</label>
           <select
             id="audit-outcome"
             value={outcome}
@@ -311,7 +308,7 @@ export default function AuditLogPage() {
               setOutcome(e.target.value);
               resetPagination();
             }}
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm bg-card"
           >
             <option value="">All Outcomes</option>
             {Object.entries(AUDIT_OUTCOME_LABELS).map(([k, label]) => (
@@ -323,7 +320,7 @@ export default function AuditLogPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-from-date" className="block text-xs font-medium text-slate-600 mb-1">From Date</label>
+          <label htmlFor="audit-from-date" className="block text-xs font-medium text-muted-foreground mb-1">From Date</label>
           <input
             id="audit-from-date"
             type="date"
@@ -332,12 +329,12 @@ export default function AuditLogPage() {
               setFrom(e.target.value);
               resetPagination();
             }}
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="audit-to-date" className="block text-xs font-medium text-slate-600 mb-1">To Date</label>
+          <label htmlFor="audit-to-date" className="block text-xs font-medium text-muted-foreground mb-1">To Date</label>
           <input
             id="audit-to-date"
             type="date"
@@ -346,12 +343,12 @@ export default function AuditLogPage() {
               setTo(e.target.value);
               resetPagination();
             }}
-            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+            className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="audit-correlation-id" className="block text-xs font-medium text-slate-600 mb-1">Correlation ID</label>
+          <label htmlFor="audit-correlation-id" className="block text-xs font-medium text-muted-foreground mb-1">Correlation ID</label>
           <div className="flex gap-1.5">
             <input
               id="audit-correlation-id"
@@ -362,7 +359,7 @@ export default function AuditLogPage() {
                 resetPagination();
               }}
               placeholder="e.g. req-..."
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm font-mono"
+              className="w-full rounded-md border border-input px-2.5 py-1.5 text-sm font-mono"
             />
             {(category || entityType || action || outcome || correlationId || search || from || to) && (
               <Button
@@ -396,7 +393,7 @@ export default function AuditLogPage() {
       />
 
       {/* Cursor Pagination Controls */}
-      <div className="flex items-center justify-between text-xs text-slate-600">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>Page {cursorStack.length}</span>
         <div className="flex gap-2">
           <Button

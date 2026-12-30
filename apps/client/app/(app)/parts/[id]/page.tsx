@@ -56,6 +56,7 @@ import {
   z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
 import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { EditModeHint } from "@/components/edit-mode-hint";
@@ -142,6 +143,7 @@ export default function PartDetailPage() {
   const { editMode } = useEditMode();
 
   const [part, setPart] = useState<PartView | null>(null);
+  useRecordTitle(part?.ipn);
   const [parentPart, setParentPart] = useState<PartView | null>(null);
   const [categories, setCategories] = useState<CategoryView[]>([]);
   const [locations, setLocations] = useState<LocationView[]>([]);
@@ -886,7 +888,7 @@ export default function PartDetailPage() {
               {part.unit}).
             </span>
           </div>
-          <Button asChild size="sm" className="bg-[var(--status-warning-fg)] text-white hover:opacity-90">
+          <Button asChild size="sm" className="bg-[var(--status-warning-fg)] text-card hover:opacity-90">
             <Link href="/purchasing">
               <ShoppingCart className="h-3.5 w-3.5" />
               <span>Reorder Stock</span>
@@ -1040,7 +1042,7 @@ export default function PartDetailPage() {
                   className="h-[70px] rounded border border-[var(--border-subtle)] bg-white p-1"
                 />
               ) : (
-                <div className="flex h-[70px] w-[180px] items-center justify-center rounded border border-dashed border-[var(--border-strong)] bg-white text-[12px] text-[var(--text-muted)]">
+                <div className="flex h-[70px] w-[180px] items-center justify-center rounded border border-dashed border-[var(--border-strong)] bg-card text-[12px] text-[var(--text-muted)]">
                   Barcode preview
                 </div>
               )}
