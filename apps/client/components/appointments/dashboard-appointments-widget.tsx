@@ -560,7 +560,7 @@ export function DashboardAppointmentsWidget() {
           )}
           <Link
             href="/sales/appointments"
-            className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+            className="text-[12px] font-medium text-link hover:underline"
           >
             View all
           </Link>
@@ -574,7 +574,7 @@ export function DashboardAppointmentsWidget() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              className="mt-2 text-[12px] font-medium text-link hover:underline"
             >
               Retry
             </button>
@@ -601,7 +601,7 @@ export function DashboardAppointmentsWidget() {
             </div>
             <Link
               href="/sales/appointments"
-              className="mt-2 inline-block text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              className="mt-2 inline-block text-[12px] font-medium text-link hover:underline"
             >
               Schedule an appointment →
             </Link>

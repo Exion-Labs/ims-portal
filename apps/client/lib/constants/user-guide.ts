@@ -31,14 +31,14 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
           "Use the top KPI cards to check Total Inventory Value (in LKR), Open Sales Orders, Open Purchase Orders, and Low Stock Alerts.",
       },
       {
-        title: "Use Quick Jump",
+        title: "Search",
         description:
-          "Click the Quick jump search bar in the top header to jump directly to any page or search records.",
+          "Click Search at the top of the sidebar, or press Ctrl K (⌘ K on a Mac), to jump directly to any page or search records.",
       },
       {
         title: "View Only vs. Edit Mode",
         description:
-          "Administrators can toggle Edit Mode from the user profile menu (top-right) to unlock structural edits such as renaming, moving, or deleting categories and warehouse locations.",
+          "Administrators can turn on Edit Mode with the switch in the top header to unlock structural edits such as renaming, moving, or deleting categories and warehouse locations. A yellow and black stripe appears under the header while Edit Mode is on.",
       },
     ],
     tips: [
@@ -68,7 +68,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Manage Categories (Edit Mode)",
         description:
-          "Enable Edit Mode from your profile menu to see the '+ New' category button and the edit menu next to each category for renaming, moving, or deleting.",
+          "Turn on Edit Mode in the top header to see the '+ New' category button and the edit menu next to each category for renaming, moving, or deleting.",
       },
       {
         title: "Import or Export CSV / XLSX",
@@ -353,6 +353,11 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         title: "Reference Formats & Audit Log",
         description:
           "Customize PO/SO/RMA numbering prefixes under Reference Formats, and review every field-level change in the immutable Audit Log.",
+      },
+      {
+        title: "Theme & Dark Mode",
+        description:
+          "Choose a color theme under Appearance. Use the sun or moon button in the top header, or your profile menu on a phone, to switch between light and dark mode.",
       },
     ],
   },

@@ -1,99 +1,24 @@
 @import "tw-animate-css";
+@import "./themes.css";
 
-:root {
-  --radius: 0.625rem;
-  --background: #F7F7F8;
-  --foreground: #18181B;
-  --card: #FFFFFF;
-  --card-foreground: #18181B;
-  --popover: #FFFFFF;
-  --popover-foreground: #18181B;
-  --primary: #1D4ED8;
-  --primary-foreground: #FFFFFF;
-  --secondary: #F4F4F5;
-  --secondary-foreground: #18181B;
-  --muted: #F4F4F5;
-  --muted-foreground: #52525B;
-  --accent: #EEF2FF;
-  --accent-foreground: #1D4ED8;
-  --destructive: #DC2626;
-  --destructive-foreground: #FFFFFF;
-  --border: #E4E4E7;
-  --input: #E4E4E7;
-  --ring: #1D4ED8;
+/* Dark utilities follow the in-app mode, not the operating system setting. */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  /* IMS legacy & status aliases */
-  --bg-canvas: var(--background);
-  --bg-surface: var(--card);
-  --bg-muted: var(--muted);
-  --border-subtle: var(--border);
-  --border-strong: #D4D4D8;
-  --text-primary: var(--foreground);
-  --text-secondary: var(--muted-foreground);
-  --text-muted: #63636B;
-  --brand-primary: var(--primary);
-  --brand-primary-hover: #1E40AF;
-  --brand-tint: var(--accent);
-  --border-brand: #C7D2FE;
-  --status-success-bg: #DCFCE7;
-  --status-success-fg: #166534;
-  --border-success: #BBF7D0;
-  --status-warning-bg: #FEF3C7;
-  --status-warning-fg: #92400E;
-  --border-warning: #FDE68A;
-  --status-danger-bg: #FEE2E2;
-  --status-danger-fg: #991B1B;
-  --border-danger: #FECACA;
-  --status-violet-bg: #EDE9FE;
-  --status-violet-fg: #6D28D9;
-  --border-violet: #DDD6FE;
-}
-
-.dark {
-  --background: #020617;
-  --foreground: #F8FAFC;
-  --card: #0F172A;
-  --card-foreground: #F8FAFC;
-  --popover: #0F172A;
-  --popover-foreground: #F8FAFC;
-  --primary: #2563EB;
-  --primary-foreground: #FFFFFF;
-  --secondary: #1E293B;
-  --secondary-foreground: #F8FAFC;
-  --muted: #1E293B;
-  --muted-foreground: #94A3B8;
-  --accent: #1E293B;
-  --accent-foreground: #F8FAFC;
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
-  --border: #1E293B;
-  --input: #1E293B;
-  --ring: #3B82F6;
-
-  --bg-canvas: var(--background);
-  --bg-surface: var(--card);
-  --bg-muted: var(--muted);
-  --border-subtle: var(--border);
-  --border-strong: #334155;
-  --text-primary: var(--foreground);
-  --text-secondary: var(--muted-foreground);
-  --text-muted: #94A3B8;
-  --brand-primary: var(--primary);
-  --brand-primary-hover: #1D4ED8;
-  --brand-tint: #1E293B;
-  --border-brand: #1E40AF;
-  --status-success-bg: #052E16;
-  --status-success-fg: #4ADE80;
-  --border-success: #166534;
-  --status-warning-bg: #451A03;
-  --status-warning-fg: #FBBF24;
-  --border-warning: #92400E;
-  --status-danger-bg: #450A0A;
-  --status-danger-fg: #F87171;
-  --border-danger: #991B1B;
-  --status-violet-bg: #2E1065;
-  --status-violet-fg: #C4B5FD;
-  --border-violet: #5B21B6;
+/* The navigation sidebar has its own palette. It re-scopes the shared tokens, so
+   existing utilities inside it (bg-accent, text-foreground) adapt. */
+.ims-sidebar {
+  --card: var(--sidebar);
+  --card-foreground: var(--sidebar-foreground);
+  --background: var(--sidebar-hover);
+  --foreground: var(--sidebar-foreground);
+  --muted: var(--sidebar-pressed);
+  --muted-foreground: var(--sidebar-muted-foreground);
+  --accent: var(--sidebar-accent);
+  --accent-foreground: var(--sidebar-accent-foreground);
+  --border: var(--sidebar-border);
+  --ring: var(--sidebar-ring);
+  background-color: var(--card);
+  color: var(--foreground);
 }
 
 @theme inline {
@@ -116,17 +41,43 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+
+  /* Text and borders that ask for "primary" get the readable link blue.
+     Only bg-primary stays yellow. */
+  --text-color-primary: var(--link);
+  --border-color-primary: var(--link);
+  --ring-color-primary: var(--link);
+
+  /* Themes choose the family; next/font in each root layout provides the files. */
+  --font-sans: var(--theme-font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--theme-font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--theme-font-heading), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* Coding fonts merge characters such as "10x20". SKUs must show as typed. */
+  .font-mono {
+    font-variant-ligatures: none;
+  }
+}
+
 /* ==========================================================================
    IMS 3-Box Cube Relay Loader (Clockwise Spinning-Wheel Replacement)
    ========================================================================== */
 .ims-boxes-loader {
-  --ims-box-fill-active: color-mix(in srgb, var(--primary) 20%, transparent);
+  --ims-box-fill-active: color-mix(in srgb, var(--link) 20%, transparent);
 }
 
 .ims-boxes-loader--tile {

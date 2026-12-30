@@ -38,7 +38,7 @@ export function BoxesLoader({
       height={px}
       viewBox="-3 -4 30 30"
       fill="none"
-      stroke={isTile ? "currentColor" : "var(--primary)"}
+      stroke={isTile ? "currentColor" : "var(--link)"}
       strokeWidth={1.9}
       strokeLinecap="round"
       strokeLinejoin="round"

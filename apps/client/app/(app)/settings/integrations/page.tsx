@@ -144,12 +144,9 @@ export default function IntegrationsSettingsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Reports, Webhooks &amp; Real-Time Events</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage custom PDF report templates, HMAC-signed webhooks, and live SSE event streams.
-        </p>
-      </div>
+      <p className="text-[13px] text-muted-foreground">
+        Manage custom PDF report templates, HMAC-signed webhooks, and live SSE event streams.
+      </p>
 
       {error && (
         <Alert variant="destructive">

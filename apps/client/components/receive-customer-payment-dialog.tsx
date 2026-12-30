@@ -375,7 +375,7 @@ export function ReceiveCustomerPaymentDialog({
                           <td className="p-2 font-mono font-medium">
                             {so.reference}
                             {so.overdue && (
-                              <span className="ml-1.5 text-[10px] text-red-600 font-sans font-semibold">
+                              <span className="ml-1.5 text-[10px] text-[var(--status-danger-fg)] font-sans font-semibold">
                                 OVERDUE {so.daysOverdue}d
                               </span>
                             )}
@@ -423,7 +423,7 @@ export function ReceiveCustomerPaymentDialog({
                   {effectiveCurrency} {totalAllocated.toFixed(2)}
                 </strong>
               </span>
-              <span className={unappliedExcess > 0 ? "text-amber-600 font-medium" : "text-muted-foreground"}>
+              <span className={unappliedExcess > 0 ? "text-[var(--status-warning-fg)] font-medium" : "text-muted-foreground"}>
                 Unapplied Excess → Customer Credit:{" "}
                 <strong className="font-mono">
                   {effectiveCurrency} {unappliedExcess.toFixed(2)}

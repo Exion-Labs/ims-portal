@@ -51,11 +51,11 @@ export function OrderVolume30dChart({ title }: { title?: string }) {
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart-1" />
               Sales Orders
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#047857]" />
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart-2" />
               Purchase Orders
             </span>
           </div>
@@ -77,7 +77,7 @@ export function OrderVolume30dChart({ title }: { title?: string }) {
                 if (d.salesError) d.refetchSales();
                 if (d.purchaseError) d.refetchPurchase();
               }}
-              className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+              className="mt-2 text-[12px] font-medium text-link hover:underline"
             >
               Retry
             </button>
@@ -91,12 +91,12 @@ export function OrderVolume30dChart({ title }: { title?: string }) {
             <svg viewBox="0 0 800 185" className="h-[185px] w-full min-w-[540px]" role="img" aria-label="30-Day Order Volume">
               <defs>
                 <linearGradient id="dash-so-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0" />
+                  <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="dash-po-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#047857" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#047857" stopOpacity="0" />
+                  <stop offset="0%" stopColor="var(--chart-2)" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="var(--chart-2)" stopOpacity="0" />
                 </linearGradient>
               </defs>
               {[0, 1, 2, 3].map((step) => {
@@ -113,10 +113,10 @@ export function OrderVolume30dChart({ title }: { title?: string }) {
               })}
               <path d={poArea} fill="url(#dash-po-area)" />
               <path d={soArea} fill="url(#dash-so-area)" />
-              <path d={poLine} fill="none" stroke="#047857" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              <path d={soLine} fill="none" stroke="#1D4ED8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              {lastPo && <circle cx={lastPo.x} cy={lastPo.y} r="3.5" fill="#047857" />}
-              {lastSo && <circle cx={lastSo.x} cy={lastSo.y} r="3.5" fill="#1D4ED8" />}
+              <path d={poLine} fill="none" stroke="var(--chart-2)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d={soLine} fill="none" stroke="var(--chart-1)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              {lastPo && <circle cx={lastPo.x} cy={lastPo.y} r="3.5" fill="var(--chart-2)" />}
+              {lastSo && <circle cx={lastSo.x} cy={lastSo.y} r="3.5" fill="var(--chart-1)" />}
               {d.orderVolume30Days.days.map((day, idx) => {
                 if (idx !== 0 && idx !== 7 && idx !== 14 && idx !== 21 && idx !== count - 1) return null;
                 const x = chartLeft + idx * stepX;

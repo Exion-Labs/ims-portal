@@ -2,79 +2,79 @@
 name: IMS Enterprise Console
 colors:
   surface: '#FFFFFF'
-  surface-dim: '#F4F4F5'
+  surface-dim: '#ECEEF0'
   surface-bright: '#FFFFFF'
   surface-container-lowest: '#FFFFFF'
-  surface-container-low: '#F7F7F8'
-  surface-container: '#F4F4F5'
-  surface-container-high: '#E4E4E7'
-  surface-container-highest: '#D4D4D8'
-  on-surface: '#18181B'
-  on-surface-variant: '#52525B'
-  inverse-surface: '#0F172A'
-  inverse-on-surface: '#F8FAFC'
-  outline: '#D4D4D8'
-  outline-variant: '#E4E4E7'
-  surface-tint: '#1D4ED8'
-  primary: '#1D4ED8'
-  on-primary: '#FFFFFF'
-  primary-container: '#EEF2FF'
-  on-primary-container: '#1E40AF'
-  inverse-primary: '#3B82F6'
-  secondary: '#F4F4F5'
-  on-secondary: '#18181B'
-  secondary-container: '#F4F4F5'
-  on-secondary-container: '#52525B'
-  tertiary: '#6D28D9'
+  surface-container-low: '#F4F5F6'
+  surface-container: '#ECEEF0'
+  surface-container-high: '#DDE0E3'
+  surface-container-highest: '#C3C8CD'
+  on-surface: '#15181B'
+  on-surface-variant: '#464D54'
+  inverse-surface: '#1E2226'
+  inverse-on-surface: '#F3F4F5'
+  outline: '#7C848C'
+  outline-variant: '#DDE0E3'
+  surface-tint: '#FFCB05'
+  primary: '#FFCB05'
+  on-primary: '#15181B'
+  primary-container: '#FFF1B8'
+  on-primary-container: '#15181B'
+  inverse-primary: '#FFCB05'
+  secondary: '#ECEEF0'
+  on-secondary: '#15181B'
+  secondary-container: '#ECEEF0'
+  on-secondary-container: '#464D54'
+  tertiary: '#0B5C94'
   on-tertiary: '#FFFFFF'
-  tertiary-container: '#EDE9FE'
-  on-tertiary-container: '#6D28D9'
-  error: '#DC2626'
+  tertiary-container: '#E1F0FA'
+  on-tertiary-container: '#0B5C94'
+  error: '#C81E1E'
   on-error: '#FFFFFF'
   error-container: '#FEE2E2'
   on-error-container: '#991B1B'
-  background: '#F7F7F8'
-  on-background: '#18181B'
-  surface-variant: '#E4E4E7'
+  background: '#F4F5F6'
+  on-background: '#15181B'
+  surface-variant: '#ECEEF0'
 typography:
   display-lg:
-    fontFamily: Inter
+    fontFamily: Overpass
     fontSize: 24px
     fontWeight: '600'
     lineHeight: 32px
     letterSpacing: -0.02em
   headline-md:
-    fontFamily: Inter
+    fontFamily: Overpass
     fontSize: 20px
     fontWeight: '600'
     lineHeight: 28px
     letterSpacing: -0.015em
   title-sm:
-    fontFamily: Inter
+    fontFamily: Overpass
     fontSize: 15px
     fontWeight: '600'
     lineHeight: 20px
     letterSpacing: '0'
   body-base:
-    fontFamily: Inter
+    fontFamily: Overpass
     fontSize: 13px
     fontWeight: '400'
     lineHeight: 20px
     letterSpacing: '0'
   body-bold:
-    fontFamily: Inter
+    fontFamily: Overpass
     fontSize: 13px
     fontWeight: '500'
     lineHeight: 20px
     letterSpacing: '0'
   label-caps:
-    fontFamily: Inter
+    fontFamily: Overpass
     fontSize: 11px
     fontWeight: '600'
     lineHeight: 16px
     letterSpacing: 0.04em
   stat-lg:
-    fontFamily: ui-monospace
+    fontFamily: Overpass Mono
     fontSize: 20px
     fontWeight: '600'
     lineHeight: 28px
@@ -99,42 +99,123 @@ spacing:
 
 ## 1. Visual Theme & Atmosphere
 
-IMS Enterprise Console is a high-clarity, precision-oriented B2B SaaS interface built for multi-tenant inventory, warehouse, purchasing, sales, and manufacturing operations. The tenant portal (`@ims/client`) uses a crisp neutral-cool light canvas (`#F7F7F8`) paired with pure white elevated cards (`#FFFFFF`) and hairline zinc borders (`#E4E4E7`), creating an airy, scannable workspace where dense operational tables, SKU codes, and KPI tiles remain effortless to read.
+The default theme is named **Forklift Yellow**. Users of the tenant portal can select one of six other themes (see Section 2, Themes and Modes). Unless stated otherwise, the values in this document describe the default theme.
 
-In contrast, the Platform Operator Console (`@ims/platform`) adopts a dark slate mode (`#020617` canvas, `#0F172A` surfaces) crowned by a royal violet warning banner (`#6D28D9`) to visually signal privileged cross-tenant administrative actions. Across both modes, interactive focus is anchored by a confident cobalt blue (`#1D4ED8` light / `#2563EB` dark) and restrained `8px`–`12px` corner radii.
+Forklift Yellow draws on warehouse equipment and safety signage: a charcoal navigation sidebar, safety-yellow primary actions, and blue links on a neutral gray canvas. The tenant portal (`@ims/client`) places white cards with hairline borders on a light canvas (`#F4F5F6`) so that dense tables, SKU codes, and KPI tiles remain readable.
+
+The Platform Operator Console (`@ims/platform`) uses the dark mode of the same theme (`#121416` canvas, `#1B1E21` cards). A violet banner (`#6D28D9`) identifies privileged actions that affect customer tenants.
+
+Color carries meaning. Yellow marks the primary action and the current location. Blue marks links, icons, and focus. Green, amber, red, and violet are reserved for status.
 
 ## 2. Color Palette & Roles
 
-### Primary Foundation
-- **Neutral Canvas Gray** (`#F7F7F8`) — Primary light-mode application background (`--background`, `--bg-canvas`).
-- **Pure Surface White** (`#FFFFFF`) — Elevated cards, modals, popovers, and form inputs (`--card`, `--popover`).
-- **Soft Zinc Wash** (`#F4F4F5`) — Secondary button fills, muted table headers, and subtle hover surfaces (`--secondary`, `--muted`).
-- **Hairline Zinc Border** (`#E4E4E7`) — Standard 1px container, card, and input borders (`--border`, `--input`).
-- **Midnight Slate** (`#020617`) & **Deep Navy Surface** (`#0F172A`) — Dark-mode canvas and card surfaces for `@ims/platform`.
+The source of truth for all theme values is `packages/ui/src/themes.css`. The file `packages/ui/src/styles.css` maps those values to Tailwind utilities. Components use semantic tokens and do not contain literal color values.
 
-### Accent & Interactive
-- **Precision Cobalt Blue** (`#1D4ED8`) — Primary CTA buttons, active navigation states, focus rings, and links (`--primary`, `--ring`).
-- **Deep Cobalt Hover** (`#1E40AF`) — Hover state for primary brand actions (`--brand-primary-hover`).
-- **Ice Indigo Tint** (`#EEF2FF`) — Active navigation pill background and brand highlight tint (`--accent`, `--brand-tint`).
-- **Platform Operator Violet** (`#6D28D9`) — Top operator warning banner (`--platform-banner-bg`) and violet status accents.
+### Themes and Modes
 
-### Typography & Text Hierarchy
-- **Charcoal Ink** (`#18181B`) — Primary headings, table values, and body copy (`--foreground`, `--text-primary`).
-- **Muted Slate Gray** (`#52525B`) — Secondary labels, descriptions, and form hints (`--muted-foreground`, `--text-secondary`).
-- **Subtle Zinc Gray** (`#63636B`) — Tertiary captions and metadata (`--text-muted`).
+| Theme | Identifier | Primary (light / dark) | Link (light / dark) | Sidebar (light / dark) | Interface font | Monospace font |
+|---|---|---|---|---|---|---|
+| Forklift Yellow (default) | `forklift` | `#FFCB05` / `#FFCB05` | `#0B5C94` / `#7CC0F0` | `#1E2226` / `#0C0E0F` | Overpass | Overpass Mono |
+| Cobalt Ledger | `cobalt` | `#1D4ED8` / `#7AA7FF` | `#1D4ED8` / `#7AA7FF` | `#FFFFFF` / `#131C2E` | Inter | JetBrains Mono |
+| Slate and Stock Green | `slate` | `#334155` / `#CBD5E1` | `#334155` / `#CBD5E1` | `#FFFFFF` / `#151C22` | Fira Sans | Fira Code |
+| Navy and Signal Blue | `navy` | `#0F172A` / `#E2E8F0` | `#0369A1` / `#38BDF8` | `#FFFFFF` / `#101827` | Source Sans 3 (headings: Lexend) | Source Code Pro |
+| Harbor Teal | `harbor` | `#0F6B70` / `#5CC8CC` | `#0F6B70` / `#5CC8CC` | `#0B3A40` / `#07282C` | IBM Plex Sans | IBM Plex Mono |
+| Clear Sight | `clear-sight` | `#0A3FA8` / `#A8C7FF` | `#0A3FA8` / `#A8C7FF` | `#FFFFFF` / `#000000` | Atkinson Hyperlegible Next | Atkinson Hyperlegible Mono |
+| Night Shift | `night-shift` | `#4A47B8` / `#A9A8F0` | `#4A47B8` / `#A9A8F0` | `#E9E9ED` / `#131315` | Public Sans | Roboto Mono |
+
+- **Selection.** The `data-theme` attribute selects the theme and the `dark` class selects dark mode. Both are set on the `<html>` element. A nested element may set `data-theme` to display a different theme.
+- **User controls.** Users select a theme and a mode (Light, Dark, or Match device) in Settings, Appearance. A button in the top bar switches between light and dark mode. On small screens, this control is in the account menu.
+- **Storage.** Both choices are stored in the browser, not in the user account. The initial mode is light.
+- **Printed documents.** Print previews always use the default theme in light mode.
+- **Operator console.** `@ims/platform` always uses Forklift Yellow in dark mode and has no theme selector.
+- **Adding a theme.** Define the complete token set for light and dark modes in `themes.css`, add the theme to `apps/client/lib/constants/themes.ts`, and load its fonts in `apps/client/lib/theme-fonts.ts`. The test in `apps/client/lib/__tests__/theme.test.tsx` verifies that every listed theme defines all tokens.
+
+### Surface Hierarchy
+
+| Level | Token | Light | Dark | Use |
+|---|---|---|---|---|
+| Canvas | `--background` | `#F4F5F6` | `#121416` | Page background |
+| Surface | `--card` | `#FFFFFF` | `#1B1E21` | Cards, tables, inputs, top bar |
+| Raised | `--popover` | `#FFFFFF` | `#24282C` | Menus, popovers |
+| Muted | `--muted`, `--secondary` | `#ECEEF0` | `#2C3136` | Table headers, secondary buttons, hover fills |
+| Border | `--border` | `#DDE0E3` | `#353B41` | Card borders and row separators |
+| Strong border | `--border-strong` | `#C3C8CD` | `#4A525A` | Emphasized separators |
+| Input border | `--input` | `#7C848C` | `#727C86` | Form control outlines |
+
+In light mode, raised surfaces are separated from cards by a border and shadow. In dark mode, each raised level is lighter than the level below it.
+
+### Sidebar
+
+The `.ims-sidebar` class redefines the shared tokens for its contents, so standard utilities such as `bg-accent` and `text-foreground` adapt inside it. In the default theme, the sidebar is charcoal in both modes.
+
+| Role | Light mode | Dark mode |
+|---|---|---|
+| Background | `#1E2226` | `#0C0E0F` |
+| Text | `#C2C8CE` | `#B4BBC2` |
+| Active item | `#15181B` on `#FFCB05` | `#15181B` on `#FFCB05` |
+
+### Action, Link, and Accent
+
+| Role | Token | Light | Dark |
+|---|---|---|---|
+| Primary action fill | `--primary` | `#FFCB05` | `#FFCB05` |
+| Label on primary | `--primary-foreground` | `#15181B` | `#15181B` |
+| Links, icons, active tabs | `--link` | `#0B5C94` | `#7CC0F0` |
+| Focus ring | `--ring` | `#0B5C94` | `#FFCB05` |
+| Selected row or menu item | `--accent` | `#FFF1B8` | `#3D3410` |
+| Informational tint | `--brand-tint` | `#E1F0FA` | `#0C2F45` |
+| Destructive action | `--destructive` | `#C81E1E` | `#F87171` |
+| Chart series 1 | `--chart-1` | `#0B5C94` | `#7CC0F0` |
+| Chart series 2 | `--chart-2` | `#946300` | `#FFCB05` |
+
+**Yellow is a fill, never a text color on a light surface.** Yellow text on white has a contrast ratio of 1.52:1. For this reason, the Tailwind theme maps `text-primary`, `border-primary`, and `ring-primary` to the link blue. Only `bg-primary` produces yellow.
+
+### Contrast Ratios
+
+The minimum is 4.5:1 for text and 3:1 for control outlines, focus rings, and chart marks (WCAG 2.1 level AA). All themes meet these minimums in both modes. Clear Sight uses a higher minimum of 7:1 for text. The following table lists the values for the default theme.
+
+| Pair | Minimum | Light | Dark |
+|---|---|---|---|
+| Body text on card | 4.5 | 17.82 | 15.20 |
+| Secondary text on card | 4.5 | 8.57 | 8.63 |
+| Secondary text on muted | 4.5 | 7.37 | 6.77 |
+| Tertiary text on canvas | 4.5 | 5.76 | 7.31 |
+| Label on primary button | 4.5 | 11.71 | 11.71 |
+| Label on destructive button | 4.5 | 5.74 | 6.98 |
+| Link on card | 4.5 | 7.06 | 8.50 |
+| Link on canvas | 4.5 | 6.47 | 9.37 |
+| Link on informational tint | 4.5 | 6.07 | 7.06 |
+| Text on selected item | 4.5 | 15.72 | 9.85 |
+| Input border on card | 3 | 3.79 | 3.94 |
+| Focus ring on canvas | 3 | 6.47 | 12.13 |
+| Chart series 1 on card | 3 | 7.06 | 8.50 |
+| Chart series 2 on card | 3 | 5.19 | 11.00 |
+| Sidebar text | 4.5 | 9.49 | 9.98 |
+| Sidebar active item | 4.5 | 11.71 | 11.71 |
 
 ### Functional States
-- **Success Emerald** (`#DCFCE7` bg / `#166534` fg / `#BBF7D0` border) — Active subscriptions, completed receipts, healthy stock.
-- **Warning Amber** (`#FEF3C7` bg / `#92400E` fg / `#FDE68A` border) — Low stock alerts, pending approvals.
-- **Danger Crimson** (`#FEE2E2` bg / `#991B1B` fg / `#FECACA` border) — Destructive actions (`#DC2626`), validation errors, overdue orders.
-- **Violet Info** (`#EDE9FE` bg / `#6D28D9` fg / `#DDD6FE` border) — Manufacturing/BOM states and platform notices.
+
+| State | Light (text on fill) | Dark (text on fill) | Use |
+|---|---|---|---|
+| Success | `#166534` on `#DCFCE7` | `#4ADE80` on `#052E16` | Completed receipts, healthy stock |
+| Warning | `#92400E` on `#FEF3C7` | `#FBBF24` on `#451A03` | Low stock, pending approvals |
+| Danger | `#991B1B` on `#FEE2E2` | `#F87171` on `#450A0A` | Validation errors, overdue orders |
+| Violet | `#6D28D9` on `#EDE9FE` | `#C4B5FD` on `#2E1065` | Manufacturing and BOM states |
+
+The warning color is close to the primary yellow. Status must therefore always include a text label, and primary yellow must not be used as a status color.
 
 ## 3. Typography Rules
 
+### Font Pairing
+- **Overpass** is used for headings, labels, and body text. Its letterforms derive from highway signage.
+- **Overpass Mono** is used for SKUs, order references, quantities, and currency values.
+- This pairing belongs to the default theme. The pairings for the other themes are listed in Section 2.
+- Fonts are loaded through `next/font`. The tenant portal preloads only the default pairing. The browser downloads the other fonts when they are displayed.
+
 ### Hierarchy & Weights
-- **Page Title (H1)**: `20px` on mobile scaling to `24px` (`sm:text-[24px]`), `font-semibold` (`600`), `tracking-tight`, Charcoal Ink.
+- **Page Title (H1)**: `20px` on mobile scaling to `24px` (`sm:text-[24px]`), `font-semibold` (`600`), `tracking-tight`.
 - **Card / Section Title**: `15px`, `font-semibold` (`600`), `leading-none`.
-- **Body & Table Text**: `13px`, `font-normal` (`400`) or `font-medium` (`500`), antialiased with OpenType contextual alternates (`cv02`, `cv03`, `cv04`, `cv11`).
+- **Body & Table Text**: `13px`, `font-normal` (`400`) or `font-medium` (`500`), antialiased.
 - **Micro Labels & Validation**: `11px`–`12px`, `font-medium` or `font-semibold`.
 - **Monospace Identifiers**: Used for SKUs, tenant slugs, sequences, currency/timezone pairs, and tabular KPI values.
 
@@ -145,7 +226,7 @@ In contrast, the Platform Operator Console (`@ims/platform`) adopts a dark slate
 
 ### Buttons
 - Rounded `8px` (`rounded-[8px]`), `13px` medium text, `h-9 px-4 py-2` default sizing (`h-8` small, `h-7` xs, `h-10` large).
-- Variants: `default` (Cobalt Blue with white text), `outline` (white card bg with `#E4E4E7` border), `secondary` (Soft Zinc Wash), `destructive` (`#DC2626`), `destructive-outline`, `success`, `ghost`, and `link`.
+- Variants: `default` (yellow with near-black text), `outline` (card background with a `--border` outline), `secondary` (muted gray), `destructive` (`#C81E1E`), `destructive-outline`, `success`, `ghost`, and `link`.
 - Focus ring: `focus-visible:ring-2 focus-visible:ring-ring/40`.
 
 ### Cards & Containers
@@ -153,11 +234,15 @@ In contrast, the Platform Operator Console (`@ims/platform`) adopts a dark slate
 - KPI `StatTile` cards sit in responsive 2-column (mobile) to 4-column (desktop) grids.
 
 ### Navigation
-- Collapsible left sidebar (`AppShell`) with grouped domain navigation (Catalog, Inventory, Commercial, Manufacturing, Settings), command palette trigger (`⌘K`), and responsive mobile slide-over `Sheet` drawer.
+- **Sidebar** (`AppShell`, `.ims-sidebar`): 240px wide, or 60px when collapsed. Every page that the user may open is listed under its group, and no group requires expansion. The groups are defined by `SIDEBAR_GROUPS` in `apps/client/lib/constants/navigation.ts`. The active item uses the sidebar accent fill. Search (`Ctrl K`, or `⌘ K` on a Mac) is at the top. Settings and the account menu are at the bottom.
+- **Header**: 56px high. It contains the page title (the `h1` on list and settings pages), the Edit Mode switch, and the color mode, help, and notification controls. Pages must not repeat the title in their content.
+- **Detail pages**: The header shows a link to the parent list followed by the record name. The page supplies the name through `useRecordTitle` in `apps/client/lib/record-title.ts`. The `h1` remains in the page content.
+- **Edit Mode**: While Edit Mode is on, a 5px yellow and black safety stripe appears at the bottom edge of the header. The stripe is reserved for this state and has the same colors in every theme.
+- **Small screens (below 1024px)**: The sidebar is replaced by a bottom navigation bar. The More button opens a sheet that lists all pages. The account menu moves to the header.
 - `@ims/platform` uses a full-width top violet audit banner above a dark-themed operator console.
 
 ### Inputs & Forms
-- `rounded-[8px]`, `h-10` on mobile / `h-9` on `sm:` (`13px` text), `1px` `--input` border on `--card` white background, `shadow-2xs`, cobalt focus ring (`ring-ring/20`), and crimson `aria-invalid` error state.
+- `rounded-[8px]`, `h-10` on mobile / `h-9` on `sm:` (`13px` text), `1px` `--input` border on `--card` white background, `shadow-2xs`, blue focus ring (`ring-ring/20`), and crimson `aria-invalid` error state.
 
 ### Domain-Specific Components
 - **AuthCardLayout**: Centered clean authentication card with icon badge, title, subtitle, inline error alert, and dev-mode quick-fill credentials panel.
@@ -176,24 +261,25 @@ In contrast, the Platform Operator Console (`@ims/platform`) adopts a dark slate
 - Left-aligned headers and data tables with right-aligned action buttons and status badges (`StatusBadge`).
 
 ### Responsive Behavior & Touch
-- Mobile-first: inputs and buttons enlarge slightly on touch viewports (`h-10` vs `h-9`), quick-action cards appear on `<md`, and sidebar collapses into a slide-over sheet.
+- Mobile-first: inputs and buttons enlarge slightly on touch viewports (`h-10` vs `h-9`), quick-action cards appear on `<md`, and the sidebar is replaced by a bottom navigation bar and a sheet that lists all pages.
 
 ## 6. Design System Notes for Stitch Generation
 
 ### Language to Use
-- "Clean, high-clarity enterprise SaaS inventory console, neutral cool-gray canvas (`#F7F7F8`), crisp white bordered cards (`#FFFFFF` with `1px` `#E4E4E7` hairline borders), precision cobalt blue (`#1D4ED8`) primary actions, monospace SKU/metric accents, `8px`–`12px` rounded corners, flat border-defined hierarchy."
-- For platform admin screens: "Dark slate operator console (`#020617` background, `#0F172A` cards) with a top royal violet (`#6D28D9`) audit warning banner."
+- "Inventory console with a charcoal sidebar (`#1E2226`), neutral gray canvas (`#F4F5F6`), white bordered cards (`#FFFFFF` with `1px` `#DDE0E3` borders), safety-yellow (`#FFCB05`) primary buttons with near-black labels, blue (`#0B5C94`) links, monospace SKU/metric accents, `8px`–`12px` rounded corners, flat border-defined hierarchy."
+- For platform admin screens: "Dark neutral operator console (`#121416` background, `#1B1E21` cards) with a top violet (`#6D28D9`) audit warning banner."
 
 ### Color References
-- Canvas: `#F7F7F8` (light) / `#020617` (dark)
-- Surface: `#FFFFFF` (light) / `#0F172A` (dark)
-- Primary Cobalt: `#1D4ED8` (light) / `#2563EB` (dark)
-- Border: `#E4E4E7` (light) / `#1E293B` (dark)
+- Canvas: `#F4F5F6` (light) / `#121416` (dark)
+- Surface: `#FFFFFF` (light) / `#1B1E21` (dark)
+- Primary yellow: `#FFCB05` (both modes), with `#15181B` labels
+- Link blue: `#0B5C94` (light) / `#7CC0F0` (dark)
+- Border: `#DDE0E3` (light) / `#353B41` (dark)
 - Statuses: Success `#166534`/`#DCFCE7`, Warning `#92400E`/`#FEF3C7`, Danger `#991B1B`/`#FEE2E2`, Violet `#6D28D9`/`#EDE9FE`
 
 ### Component Prompts
-- "Enterprise inventory dashboard with collapsible left sidebar, top search bar, 4-column KPI stat tiles with monospace values, and a bordered white data table with status pills."
-- "Clean centered B2B login card on `#F7F7F8` background with cobalt blue primary 'Sign in' button, `8px` rounded inputs, and subtle zinc borders."
+- "Enterprise inventory dashboard with a collapsible charcoal left sidebar that lists every page and contains the search field, a header with the page title, 4-column KPI stat tiles with monospace values, and a bordered white data table with status pills."
+- "Clean centered B2B login card on a `#F4F5F6` background with a safety-yellow 'Sign in' button, `8px` rounded inputs, and visible gray input borders."
 
 ### Incremental Iteration
 - Keep elevations flat (hairline `1px` borders instead of heavy shadows), preserve `8px` radius on controls and `12px` radius on cards, and use semantic status pills sparingly for high signal-to-noise ratio.

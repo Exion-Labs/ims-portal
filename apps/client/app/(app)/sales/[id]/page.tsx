@@ -47,6 +47,7 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { useOrderAction } from "@/lib/use-order-action";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -64,6 +65,7 @@ export default function SalesOrderDetailPage() {
   const { me, hasPermission } = useEntitlements();
 
   const [so, setSo] = useState<SalesOrderView | null>(null);
+  useRecordTitle(so?.reference);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

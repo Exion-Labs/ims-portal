@@ -15,7 +15,7 @@ const buttonVariants = cva(
         "destructive-outline":
           "border border-[var(--border-danger)] bg-[var(--status-danger-bg)]/40 text-[var(--status-danger-fg)] shadow-xs hover:bg-[var(--status-danger-bg)]",
         success:
-          "bg-[var(--status-success-fg)] text-white shadow-xs hover:opacity-90",
+          "bg-[var(--status-success-fg)] text-card shadow-xs hover:opacity-90",
         outline:
           "border border-border bg-card text-foreground shadow-xs hover:bg-muted",
         secondary:

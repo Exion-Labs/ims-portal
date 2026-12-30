@@ -53,7 +53,7 @@ export function RecentOrdersPanel({ title }: { title?: string }) {
         </h2>
         <Link
           href={d.salesEnabled ? "/sales" : "/purchasing"}
-          className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+          className="text-[12px] font-medium text-link hover:underline"
         >
           View all
         </Link>
@@ -119,7 +119,7 @@ export function LowStockListPanel({ title }: { title?: string }) {
         </h2>
         <Link
           href="/stock"
-          className="text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+          className="text-[12px] font-medium text-link hover:underline"
         >
           View stock
         </Link>
@@ -130,7 +130,7 @@ export function LowStockListPanel({ title }: { title?: string }) {
           <button
             type="button"
             onClick={d.refetchStockAlerts}
-            className="mt-2 text-[12px] font-medium text-[#1D4ED8] hover:underline dark:text-blue-400"
+            className="mt-2 text-[12px] font-medium text-link hover:underline"
           >
             Retry
           </button>

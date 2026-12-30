@@ -1,16 +1,19 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithQueryClient } from "@/test-utils/render";
 import { SalesInvoiceDialog } from "../sales-invoice-dialog";
 import { PurchaseOrderDocumentDialog } from "../purchase-order-document-dialog";
 import { ReturnCreditNoteDialog } from "../return-credit-note-dialog";
 import { AppShell } from "../app-shell";
+import { useRecordTitle } from "@/lib/record-title";
 
 const mockPrint = vi.fn();
+const mockPath = vi.hoisted(() => ({ value: "/" }));
+const mockEditMode = vi.hoisted(() => ({ on: false, toggle: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => mockPath.value,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -58,10 +61,10 @@ vi.mock("@/lib/entitlements", () => ({
 
 vi.mock("@/lib/edit-mode", () => ({
   useEditMode: () => ({
-    editMode: false,
+    editMode: mockEditMode.on,
     canUseEditMode: true,
     setEditMode: vi.fn(),
-    toggleEditMode: vi.fn(),
+    toggleEditMode: mockEditMode.toggle,
   }),
 }));
 
@@ -214,8 +217,7 @@ describe("client dialogs and AppShell", () => {
     }
   });
 
-  it("renders AppShell Pattern B domain accordions, peer items, and persists open folders", () => {
-    window.localStorage.removeItem("ims.sidebar.openDomains.v1");
+  it("renders the AppShell open sidebar with every page visible", () => {
     renderWithQueryClient(
       <AppShell>
         <div>Inner Workspace Content</div>
@@ -223,57 +225,86 @@ describe("client dialogs and AppShell", () => {
     );
     expect(screen.getByText("Inner Workspace Content")).toBeInTheDocument();
     expect(screen.getAllByText(/Acme Corp/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
 
-    // Direct 1-click links: Dashboard, Manufacturing (1-child domain), Companies & Partners
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Manufacturing" })).toHaveAttribute(
+    const nav = within(screen.getByRole("navigation", { name: "Workspace Navigation" }));
+    const hrefs = nav.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/",
+      "/parts",
+      "/stock",
+      "/transfers",
+      "/purchasing",
+      "/purchasing/returns",
+      "/sales",
+      "/sales/appointments",
+      "/sales/receivables",
+      "/sales/returns",
+      "/manufacturing",
+      "/companies",
+    ]);
+    expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+    expect(nav.getByRole("link", { name: "Sales Orders" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
-      "/manufacturing"
-    );
-    expect(screen.getByRole("link", { name: "Companies & Partners" })).toHaveAttribute(
-      "href",
-      "/companies"
+      "/settings/organization"
     );
 
-    // Purchasing starts collapsed; expanding reveals Purchase Orders and Supplier Returns (RTV) at the same peer level
-    const purchasingBtn = screen.getByRole("button", { name: "Purchasing" });
-    expect(purchasingBtn).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(purchasingBtn);
-    expect(purchasingBtn).toHaveAttribute("aria-expanded", "true");
-
-    expect(screen.getByRole("link", { name: "Purchase Orders" })).toHaveAttribute(
+    // Collapsed links keep their accessible names
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(nav.getByRole("link", { name: "Purchase Orders" })).toHaveAttribute(
       "href",
       "/purchasing"
     );
-    expect(screen.getByRole("link", { name: "Supplier Returns (RTV)" })).toHaveAttribute(
-      "href",
-      "/purchasing/returns"
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
 
-    // Sales expands alongside Purchasing (multi-open) and persists in localStorage
-    const salesBtn = screen.getByRole("button", { name: "Sales" });
-    fireEvent.click(salesBtn);
-    expect(salesBtn).toHaveAttribute("aria-expanded", "true");
-    expect(purchasingBtn).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("link", { name: "Sales Orders" })).toHaveAttribute("href", "/sales");
-    expect(screen.getByRole("link", { name: "Receivables (AR)" })).toHaveAttribute(
-      "href",
-      "/sales/receivables"
-    );
-    expect(screen.getByRole("link", { name: "Customer Returns (RMA)" })).toHaveAttribute(
-      "href",
-      "/sales/returns"
-    );
-
-    const saved = JSON.parse(window.localStorage.getItem("ims.sidebar.openDomains.v1") ?? "{}");
-    expect(saved.purchasing).toBe(true);
-    expect(saved.sales).toBe(true);
-    expect(screen.getByText(/Powered By/i)).toBeInTheDocument();
-    expect(screen.getByText("Exion Labs")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+    expect(document.documentElement).toHaveClass("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
+    expect(document.documentElement).not.toHaveClass("dark");
 
     fireEvent.click(screen.getByRole("button", { name: "Page Help" }));
     expect(screen.getByText("Dashboard & Navigation")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Full User Guide/i })).toHaveAttribute("href", "/help");
+  });
+
+  it("toggles Edit Mode from the header and shows the stripe only while it is on", () => {
+    const { unmount } = renderWithQueryClient(<AppShell>Content</AppShell>);
+    expect(screen.queryByTestId("edit-mode-stripe")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Edit Mode" }));
+    expect(mockEditMode.toggle).toHaveBeenCalledTimes(1);
+    unmount();
+
+    mockEditMode.on = true;
+    try {
+      renderWithQueryClient(<AppShell>Content</AppShell>);
+      expect(screen.getByTestId("edit-mode-stripe")).toBeInTheDocument();
+      expect(screen.getByRole("switch", { name: "Edit Mode" })).toBeChecked();
+    } finally {
+      mockEditMode.on = false;
+    }
+  });
+
+  it("shows a trail with the record name on detail pages", () => {
+    mockPath.value = "/purchasing/po-1";
+    function Detail() {
+      useRecordTitle("PO-0142");
+      return null;
+    }
+    try {
+      renderWithQueryClient(
+        <AppShell>
+          <Detail />
+        </AppShell>
+      );
+      const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+      expect(trail.getByText("PO-0142")).toHaveAttribute("aria-current", "page");
+      expect(trail.getAllByRole("link", { name: "Purchase Orders" })[0]).toHaveAttribute(
+        "href",
+        "/purchasing"
+      );
+    } finally {
+      mockPath.value = "/";
+    }
   });
 });

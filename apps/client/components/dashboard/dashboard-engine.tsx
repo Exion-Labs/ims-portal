@@ -44,9 +44,9 @@ export function DashboardEngine() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
+            <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
               {dashboard.title}
-            </h1>
+            </h2>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
               {labels.dashboardSubtitle}
             </p>

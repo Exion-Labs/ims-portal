@@ -126,7 +126,7 @@ export function OpenSalesOrdersKpi({ title }: { title?: string }) {
   return (
     <div className="flex h-full flex-col justify-between gap-3 rounded-[12px] border border-border bg-card p-4 shadow-xs">
       <div className="flex items-center gap-2.5">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-blue-500/12 text-blue-700 dark:text-blue-400">
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-link/12 text-link">
           <Package className="h-4 w-4" />
         </span>
         <span className="truncate text-[12px] font-medium text-muted-foreground">
@@ -156,7 +156,7 @@ export function OpenSalesOrdersKpi({ title }: { title?: string }) {
               {formatCurrency(d.openSalesMetrics.pendingValue, d.baseCurrency)} pending shipment
             </div>
           </div>
-          <KpiSparkline values={d.recentSoSpark} color="#1D4ED8" gradientId="kpi-spark-so" />
+          <KpiSparkline values={d.recentSoSpark} color="var(--chart-1)" gradientId="kpi-spark-so" />
         </div>
       )}
     </div>
@@ -199,7 +199,7 @@ export function OpenPurchaseOrdersKpi({ title }: { title?: string }) {
               awaiting receipt
             </div>
           </div>
-          <KpiSparkline values={d.recentPoSpark} color="#D97706" gradientId="kpi-spark-po" />
+          <KpiSparkline values={d.recentPoSpark} color="var(--chart-2)" gradientId="kpi-spark-po" />
         </div>
       )}
     </div>

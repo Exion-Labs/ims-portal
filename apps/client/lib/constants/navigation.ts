@@ -12,8 +12,10 @@ import {
   KeyRound,
   LayoutDashboard,
   Package,
+  PackageMinus,
+  PackagePlus,
+  Palette,
   Plug,
-  RotateCcw,
   Shield,
   ShoppingCart,
   Truck,
@@ -105,7 +107,7 @@ export const WORKSPACE_DOMAINS: WorkspaceDomain[] = [
       {
         label: "Supplier Returns (RTV)",
         href: "/purchasing/returns",
-        icon: RotateCcw,
+        icon: PackageMinus,
         feature: "PURCHASING",
       },
     ],
@@ -121,7 +123,7 @@ export const WORKSPACE_DOMAINS: WorkspaceDomain[] = [
       {
         label: "Customer Returns (RMA)",
         href: "/sales/returns",
-        icon: RotateCcw,
+        icon: PackagePlus,
         feature: "RETURNS",
       },
     ],
@@ -167,6 +169,18 @@ export const NAV_GROUPS: NavGroup[] = WORKSPACE_DOMAINS.map((domain) => ({
         },
       ],
 }));
+
+/** Sidebar layout: every page is listed under its group. An empty group name shows no heading. */
+export const SIDEBAR_GROUPS: NavGroup[] = [
+  { group: "", items: NAV_GROUPS.filter((g) => g.group === "Overview").flatMap((g) => g.items) },
+  ...NAV_GROUPS.filter((g) => ["Inventory", "Purchasing", "Sales"].includes(g.group)),
+  {
+    group: "Production & Partners",
+    items: NAV_GROUPS.filter((g) => ["Manufacturing", "Partners"].includes(g.group)).flatMap(
+      (g) => g.items
+    ),
+  },
+];
 
 export const SETTINGS_GROUPS: NavGroup[] = [
   {
@@ -228,6 +242,10 @@ export const SETTINGS_GROUPS: NavGroup[] = [
         permission: "ADMIN:VIEW",
       },
     ],
+  },
+  {
+    group: "Personal",
+    items: [{ label: "Appearance", href: "/settings/appearance", icon: Palette }],
   },
 ];
 
@@ -393,6 +411,13 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     title: "Plan & Features",
     subtitle: "Active subscription plan, feature entitlements, and usage quotas",
     href: "/settings/plan",
+  },
+  {
+    category: "Settings",
+    id: "nav-appearance",
+    title: "Appearance",
+    subtitle: "Color theme and dark mode",
+    href: "/settings/appearance",
   },
   {
     category: "Help",

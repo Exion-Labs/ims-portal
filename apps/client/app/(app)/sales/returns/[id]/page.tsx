@@ -34,6 +34,7 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { ReturnCreditNoteDialog } from "@/components/return-credit-note-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
@@ -66,6 +67,7 @@ export default function ReturnOrderDetailPage() {
   const { me, hasPermission, hasFeature } = useEntitlements();
 
   const [rma, setRma] = useState<ReturnOrderView | null>(null);
+  useRecordTitle(rma?.reference);
   const [locations, setLocations] = useState<LocationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Lightbulb, Search } from "lucide-react";
+import { ArrowRight, Lightbulb, Search } from "lucide-react";
 import { Button, Card, EmptyState, Input, StatusBadge } from "@ims/ui";
 import { isNavItemVisible, USER_GUIDE_SECTIONS } from "@/lib/constants";
 import { useEntitlements } from "@/lib/entitlements";
@@ -45,15 +45,9 @@ export default function HelpPage() {
   return (
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-[18px] font-semibold text-foreground">
-            <BookOpen className="h-5 w-5 text-primary" />
-            <span>User Guide</span>
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Step-by-step instructions for every module in the system.
-          </p>
-        </div>
+        <p className="text-[13px] text-muted-foreground">
+          Step-by-step instructions for every module in the system.
+        </p>
 
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
