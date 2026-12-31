@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Input,
@@ -41,29 +41,41 @@ export function TenantFeaturesSheet({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const activeTenantId = useRef<string | null>(null);
+  const latestRequest = useRef(0);
+
   const loadFeatures = useCallback(async () => {
-    if (!tenant) return;
+    // An override saved for a previous tenant must not reload that tenant into the sheet.
+    if (!tenant || activeTenantId.current !== tenant.id) return;
+    const request = ++latestRequest.current;
+    const isCurrent = () => latestRequest.current === request;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`${apiBase}/tenants/${tenant.id}/features`);
       const data = await res.json().catch(() => null);
+      if (!isCurrent()) return;
       if (!res.ok) {
         setError(data?.message ?? "Failed to load tenant features");
         return;
       }
       setFeatures(Array.isArray(data) ? data : []);
     } catch {
-      setError("Network error while loading tenant features");
+      if (isCurrent()) setError("Network error while loading tenant features");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [apiBase, tenant]);
 
   useEffect(() => {
-    if (open && tenant) {
-      void loadFeatures();
-    }
+    if (!open || !tenant) return;
+    activeTenantId.current = tenant.id;
+    setFeatures([]);
+    void loadFeatures();
+    return () => {
+      activeTenantId.current = null;
+      latestRequest.current++;
+    };
   }, [open, tenant, loadFeatures]);
 
   async function updateOverride(

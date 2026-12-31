@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, AppointmentView, CompanyView } from "@ims/api-client";
 import {
   AsyncCombobox,
@@ -83,9 +83,12 @@ export function AppointmentFormModal({
   const [services, setServices] = useState<BookedService[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Customer saved by an earlier submit whose appointment request failed, reused on retry.
+  const savedCustomer = useRef<{ id: string; name: string; phone: string | null } | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    savedCustomer.current = null;
     setError(null);
     setServices(appointment?.services ?? []);
     if (appointment) {
@@ -206,17 +209,23 @@ export function AppointmentFormModal({
       let resolvedGuestPhone: string | null = isGuestMode ? parsed.data.guestPhone : null;
 
       if (isGuestMode && form.saveToCustomers && parsed.data.guestName) {
-        const createdCustomer = await apiFetch<CompanyView>("/api/v1/companies", {
-          method: "POST",
-          body: JSON.stringify({
-            name: parsed.data.guestName,
-            phone: parsed.data.guestPhone,
-            customer: true,
-            defaultCurrency: me?.baseCurrency ?? "LKR",
-            active: true,
-          }),
-        });
-        resolvedCustomerId = createdCustomer.id;
+        const name = parsed.data.guestName;
+        const phone = parsed.data.guestPhone;
+        // Changed details mean a different person, so only an exact match is reused.
+        if (savedCustomer.current?.name !== name || savedCustomer.current.phone !== phone) {
+          const createdCustomer = await apiFetch<CompanyView>("/api/v1/companies", {
+            method: "POST",
+            body: JSON.stringify({
+              name,
+              phone,
+              customer: true,
+              defaultCurrency: me?.baseCurrency ?? "LKR",
+              active: true,
+            }),
+          });
+          savedCustomer.current = { id: createdCustomer.id, name, phone };
+        }
+        resolvedCustomerId = savedCustomer.current.id;
         resolvedGuestName = null;
         resolvedGuestPhone = null;
       }

@@ -14,6 +14,11 @@ import {
   StockSummaryView,
 } from "@ims/api-client";
 import { useEntitlements } from "@/lib/entitlements";
+import {
+  getLocalDayBoundsISO,
+  getTodayLocalISO,
+  toLocalDateISO,
+} from "@/components/appointments/appointment-helpers";
 
 const OPEN_SO_STATUSES = new Set(["PENDING", "IN_PROGRESS"]);
 const OPEN_PO_STATUSES = new Set(["PENDING", "PLACED", "IN_PROGRESS"]);
@@ -226,13 +231,28 @@ export function DashboardDataProvider({
     enabled: stockEnabled && needStockSummaries && partIds.length > 0,
   });
 
+  const todayISO = getTodayLocalISO();
   const appointmentsQ = useQuery({
-    queryKey: ["dashboard", "appointments-today"],
+    queryKey: ["dashboard", "appointments-today", todayISO],
     queryFn: async () => {
-      const res = await apiFetch<PageResponse<AppointmentView>>(
-        "/api/v1/appointments?page=0&size=100&includeDone=true&sort=scheduledAt,asc"
-      );
-      return res?.content ?? [];
+      const { from, to } = getLocalDayBoundsISO(todayISO);
+      const items: AppointmentView[] = [];
+      let totalPages = 1;
+      for (let page = 0; page < totalPages; page++) {
+        const params = new URLSearchParams({
+          from,
+          to,
+          page: String(page),
+          size: "200",
+          sort: "scheduledAt,asc",
+        });
+        const res = await apiFetch<PageResponse<AppointmentView>>(
+          `/api/v1/appointments?${params.toString()}`
+        );
+        items.push(...(res?.content ?? []));
+        totalPages = res?.totalPages ?? 1;
+      }
+      return items;
     },
     enabled: appointmentsEnabled && needAppointmentsKpi,
   });
@@ -244,9 +264,8 @@ export function DashboardDataProvider({
 
   const todaysAppointments = useMemo(() => {
     const all = appointmentsQ.data ?? [];
-    const todayKey = new Date().toISOString().slice(0, 10);
-    return all.filter((a) => toDayKey(a.scheduledAt) === todayKey);
-  }, [appointmentsQ.data]);
+    return all.filter((a) => toLocalDateISO(new Date(a.scheduledAt)) === todayISO);
+  }, [appointmentsQ.data, todayISO]);
 
   const inventoryMetrics = useMemo(() => {
     let totalValue = 0;
