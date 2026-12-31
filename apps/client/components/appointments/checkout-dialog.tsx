@@ -5,6 +5,7 @@ import {
   apiFetch,
   type AppointmentCheckoutResult,
   type AppointmentView,
+  type CreditLimitDetails,
   type OrderDiscountType,
   type SalesOrderView,
 } from "@ims/api-client";
@@ -26,6 +27,7 @@ import {
 } from "@ims/ui";
 import { Plus, X } from "lucide-react";
 import { MoneyAccountSelect, usePaymentAccounts } from "@/components/finance/money-account-field";
+import { CreditLimitDialog, creditLimitDetails } from "@/components/credit-limit-dialog";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { fetchCompanyOptions, fetchPartOptions, type PartOptionMeta, resolveCompanyOption } from "@/lib/async-pickers";
@@ -81,6 +83,7 @@ export function AppointmentCheckoutDialog({
   const [customerId, setCustomerId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [creditBlock, setCreditBlock] = useState<CreditLimitDetails | null>(null);
   const [invoice, setInvoice] = useState<SalesOrderView | null>(null);
 
   const { getKey, reset: resetKey } = useIdempotencyKey();
@@ -97,6 +100,7 @@ export function AppointmentCheckoutDialog({
     setBillTo("walkin");
     setCustomerId("");
     setError(null);
+    setCreditBlock(null);
   }, [appointment]);
 
   const fetchServices = useMemo(
@@ -186,8 +190,7 @@ export function AppointmentCheckoutDialog({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(creditApprovalReason: string | null) {
     if (!appointment || problem) return;
     const toLines = (kind: CheckoutRow["kind"]) =>
       rows
@@ -208,6 +211,7 @@ export function AppointmentCheckoutDialog({
           ...(needsAccount(p) ? { moneyAccountId: accountOf(p) } : {}),
         }))
         .filter((p) => p.amount > 0),
+      ...(creditApprovalReason ? { creditApprovalReason } : {}),
     });
     // The server replays a repeated key, and refuses it when the request differs.
     if (lastBody.current !== body) {
@@ -216,6 +220,7 @@ export function AppointmentCheckoutDialog({
     }
 
     setError(null);
+    setCreditBlock(null);
     setBusy(true);
     try {
       const result = await apiFetch<AppointmentCheckoutResult>(
@@ -232,6 +237,11 @@ export function AppointmentCheckoutDialog({
       onOpenChange(false);
       setInvoice(result.order);
     } catch (err) {
+      const details = creditLimitDetails(err);
+      if (details) {
+        setCreditBlock(details);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Checkout failed");
       toastApiError(err, "Checkout failed");
     } finally {
@@ -251,7 +261,10 @@ export function AppointmentCheckoutDialog({
         maxWidthClass="sm:max-w-2xl"
         submitDisabled={Boolean(problem)}
         submitLabel={busy ? "Processing…" : "Complete Checkout"}
-        onSubmit={handleSubmit}
+        onSubmit={(e) => {
+          e.preventDefault();
+          return submit(null);
+        }}
       >
         {isGuest && (
           <FormField label="Bill To">
@@ -430,6 +443,17 @@ export function AppointmentCheckoutDialog({
           {problem && <p className="pt-1 text-xs text-destructive">{problem}</p>}
         </div>
       </FormModal>
+
+      <CreditLimitDialog
+        details={creditBlock}
+        customerName={appointment?.customerName ?? "the client"}
+        canApprove={hasPermission("ORDER:CREDIT_APPROVE")}
+        busy={busy}
+        paymentLabel="Change Payment"
+        onClose={() => setCreditBlock(null)}
+        onPayment={() => setCreditBlock(null)}
+        onApprove={(reason) => void submit(reason)}
+      />
 
       {invoice && (
         <SalesInvoiceDialog

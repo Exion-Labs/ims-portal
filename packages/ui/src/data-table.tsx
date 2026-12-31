@@ -22,6 +22,7 @@ import {
 import { cn, useIsMobileBreakpoint } from "./utils";
 import { EmptyState } from "./primitives";
 import { BoxesLoader } from "./boxes-loader";
+import { RowNumber, RowNumberCheckbox } from "./row-number-checkbox";
 import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
 import {
@@ -73,6 +74,11 @@ export interface DataTableProps<TData> {
   enableRowSelection?: boolean | ((row: TData) => boolean);
   onSelectedRowsChange?: (rows: TData[]) => void;
   selectionResetKey?: unknown;
+  /**
+   * Numbers the displayed rows, continuing across pages. With selection, the number is inside the checkbox.
+   * "fixed" keeps the original number of each row when the table is sorted, for lines that are also printed.
+   */
+  showRowNumbers?: boolean | "fixed";
   getRowId?: (row: TData, index: number) => string;
   rightActions?: React.ReactNode;
   pageIndex?: number;
@@ -109,6 +115,7 @@ export function DataTable<TData>({
   enableRowSelection = false,
   onSelectedRowsChange,
   selectionResetKey,
+  showRowNumbers = false,
   getRowId,
   rightActions,
   pageIndex,
@@ -132,6 +139,8 @@ export function DataTable<TData>({
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({});
 
+  const [rowNumbersVisible, setRowNumbersVisible] = useState(true);
+
   const isManualSorting = Boolean(onSortingChange);
   const sorting = controlledSorting ?? internalSorting;
   const useScrollableDesktop = scrollable ?? true;
@@ -146,8 +155,26 @@ export function DataTable<TData>({
 
   const hasRowSelection = enableRowSelection !== false;
 
+  const numbered = Boolean(showRowNumbers) && rowNumbersVisible;
+  const fixedNumbers = showRowNumbers === "fixed";
+  const firstRowNumber = (pageIndex ?? 0) * pageSize + 1;
+  // Displayed position of each row. row.index is the position before sorting.
+  const rowPositionsRef = useRef(new Map<string, number>());
+
   const tableColumns = useMemo<ColumnDef<TData, any>[]>(() => {
-    if (!hasRowSelection) return columns;
+    const rowNumber = (row: { id: string; index: number }) =>
+      firstRowNumber + (fixedNumbers ? row.index : (rowPositionsRef.current.get(row.id) ?? 0));
+    if (!hasRowSelection) {
+      if (!numbered) return columns;
+      const numberColumn: ColumnDef<TData, any> = {
+        id: "rowNumber",
+        enableSorting: false,
+        enableHiding: false,
+        header: () => <span className="inline-block min-w-6 text-center">#</span>,
+        cell: ({ row }) => <RowNumber value={rowNumber(row)} />,
+      };
+      return [numberColumn, ...columns];
+    }
     const selectColumn: ColumnDef<TData, any> = {
       id: "select",
       enableSorting: false,
@@ -165,17 +192,29 @@ export function DataTable<TData>({
           aria-label="Select all"
         />
       ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          disabled={!row.getCanSelect()}
-          onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
-          aria-label="Select row"
-        />
-      ),
+      cell: ({ row }) => {
+        if (numbered && !row.getCanSelect()) return <RowNumber value={rowNumber(row)} />;
+        if (numbered) {
+          return (
+            <RowNumberCheckbox
+              rowNumber={rowNumber(row)}
+              checked={row.getIsSelected()}
+              onCheckedChange={(value) => row.toggleSelected(value)}
+            />
+          );
+        }
+        return (
+          <Checkbox
+            checked={row.getIsSelected()}
+            disabled={!row.getCanSelect()}
+            onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
+            aria-label="Select row"
+          />
+        );
+      },
     };
     return [selectColumn, ...columns];
-  }, [columns, hasRowSelection]);
+  }, [columns, hasRowSelection, numbered, fixedNumbers, firstRowNumber]);
 
   const onSelectedRowsChangeRef = useRef(onSelectedRowsChange);
   onSelectedRowsChangeRef.current = onSelectedRowsChange;
@@ -257,6 +296,8 @@ export function DataTable<TData>({
     getCoreRowModel: getCoreRowModel(),
     ...(isManualSorting ? {} : { getSortedRowModel: getSortedRowModel() }),
   });
+
+  rowPositionsRef.current = new Map(table.getRowModel().rows.map((row, position) => [row.id, position]));
 
   const sortableColumns = useMemo(() => {
     return table
@@ -412,6 +453,14 @@ export function DataTable<TData>({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                   <DropdownMenuLabel>Visible Columns</DropdownMenuLabel>
+                  {showRowNumbers && (
+                    <DropdownMenuCheckboxItem
+                      checked={rowNumbersVisible}
+                      onCheckedChange={(checked) => setRowNumbersVisible(Boolean(checked))}
+                    >
+                      <span className="truncate">Row number</span>
+                    </DropdownMenuCheckboxItem>
+                  )}
                   {table
                     .getAllLeafColumns()
                     .filter((col) => col.getCanHide())

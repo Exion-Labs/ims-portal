@@ -32,6 +32,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
@@ -41,7 +42,6 @@ import { RtvDebitNoteDialog } from "@/components/rtv-debit-note-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { fetchStockItemOptions, resolveStockItemOption } from "@/lib/async-pickers";
 import {
-  ArrowLeft,
   CheckCircle2,
   CreditCard,
   PackageCheck,
@@ -156,14 +156,7 @@ export default function PurchaseReturnDetailPage() {
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
       <div className="space-y-6">
         <DetailPageHeader
-          backLink={
-            <Link
-              href="/purchasing?tab=returns"
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Supplier Returns (RTV)
-            </Link>
-          }
+          backLink={<BackToListLink href="/purchasing/returns">Back to Supplier Returns (RTV)</BackToListLink>}
           icon={<RotateCcw className="h-5 w-5 text-primary" />}
           code={rtv.reference}
           title={rtv.supplierName}
@@ -265,6 +258,7 @@ export default function PurchaseReturnDetailPage() {
           </div>
 
           <ResponsiveSubTable
+            showRowNumbers
             data={rtv.lines}
             getRowKey={(line) => line.id}
             emptyTitle="No return lines yet."

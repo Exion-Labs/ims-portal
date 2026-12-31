@@ -3,6 +3,7 @@ import React from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "@ims/api-client";
+import { setTestUrl } from "@/test-utils/navigation";
 import { renderWithQueryClient } from "@/test-utils/render";
 import SalesReturnsPage from "../sales/returns/page";
 import PurchasingReturnsPage from "../purchasing/returns/page";
@@ -22,9 +23,9 @@ const mockMeRef: {
   current: { baseCurrency: "USD", timezone: "UTC", tenantName: "Test Tenant", usage: {}, limits: {} },
 };
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test-utils/navigation")).navigationMock,
   useRouter: () => ({ push: mockPush, replace: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/lib/entitlements", () => ({
@@ -75,6 +76,7 @@ const mockApiFetch = vi.mocked(apiFetch);
 describe("returns and receivables pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setTestUrl("/");
     mockMeRef.current = {
       baseCurrency: "USD",
       timezone: "UTC",

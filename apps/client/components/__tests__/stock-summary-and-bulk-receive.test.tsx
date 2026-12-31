@@ -239,6 +239,7 @@ describe("StockSummaryPopover & PurchaseOrderBulkReceiveDialog", () => {
         po={po}
         lines={lines}
         locations={locations}
+        today="2027-01-15"
         onReceived={onReceived}
       />
     );
@@ -248,6 +249,10 @@ describe("StockSummaryPopover & PurchaseOrderBulkReceiveDialog", () => {
     const applyButtons = screen.getAllByRole("button", { name: "Apply" });
     fireEvent.click(applyButtons[1]);
 
+    const receivedOn = screen.getByLabelText("Received On");
+    expect(receivedOn).toHaveValue("2027-01-15");
+    fireEvent.change(receivedOn, { target: { value: "2027-01-12" } });
+
     fireEvent.click(screen.getByRole("button", { name: "Confirm Receipt (2 lines)" }));
 
     await waitFor(() => {
@@ -255,6 +260,7 @@ describe("StockSummaryPopover & PurchaseOrderBulkReceiveDialog", () => {
     });
     const [, reqInit] = fetchMock.mock.calls[0];
     const body = JSON.parse((reqInit as RequestInit).body as string);
+    expect(body.receivedDate).toBe("2027-01-12");
     expect(body.lines).toEqual([
       { lineItemId: "l1", quantityPacks: 3, locationId: "loc-1", batchCode: "LOT-99", notes: null },
       { lineItemId: "l2", quantityPacks: 2, locationId: "loc-1", batchCode: "LOT-99", notes: null },

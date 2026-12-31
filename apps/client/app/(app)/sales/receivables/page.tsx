@@ -15,22 +15,31 @@ import {
   formatMoney,
   StatusBadge,
 } from "@ims/ui";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ListToolbar } from "@/components/list-toolbar";
 import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 import { CreditCard, FileText } from "lucide-react";
 
-export default function ReceivablesPage() {
+function ReceivablesPageContent() {
   const { me, hasPermission } = useEntitlements();
 
   const [receivables, setReceivables] = useState<ReceivablesOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [arOverdueOnly, setArOverdueOnly] = useState(false);
-  const [arCreditAlertOnly, setArCreditAlertOnly] = useState(false);
+  const { searchQuery, filters, setSearchQuery, setFilters } = useListUrlState({
+    path: "/sales/receivables",
+    filters: {
+      overdue: oneOf(["true"]),
+      creditAlert: oneOf(["true"]),
+    },
+    ready: !loading && receivables !== null,
+  });
+  const arOverdueOnly = filters.overdue === "true";
+  const arCreditAlertOnly = filters.creditAlert === "true";
+  const startRequest = useLatestRequest();
 
   const [showReceivePayment, setShowReceivePayment] = useState(false);
   const [receiveCustomer, setReceiveCustomer] = useState<{
@@ -41,6 +50,7 @@ export default function ReceivablesPage() {
   const [statementCustomerId, setStatementCustomerId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -51,13 +61,15 @@ export default function ReceivablesPage() {
       const ar = await apiFetch<ReceivablesOverviewResponse>(
         `/api/v1/sales-orders/receivables-aging?${arParams.toString()}`
       );
+      if (!isCurrent()) return;
       setReceivables(ar);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load receivables");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [searchQuery, arOverdueOnly, arCreditAlertOnly]);
+  }, [searchQuery, arOverdueOnly, arCreditAlertOnly, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -190,7 +202,7 @@ export default function ReceivablesPage() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => setSearchQuery(val)}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search customer name or code..."
           hideActionsOnMobile
           filters={
@@ -199,7 +211,7 @@ export default function ReceivablesPage() {
                 <input
                   type="checkbox"
                   checked={arOverdueOnly}
-                  onChange={(e) => setArOverdueOnly(e.target.checked)}
+                  onChange={(e) => setFilters({ overdue: e.target.checked ? "true" : "" })}
                 />
                 <span>Overdue Only</span>
               </label>
@@ -207,7 +219,7 @@ export default function ReceivablesPage() {
                 <input
                   type="checkbox"
                   checked={arCreditAlertOnly}
-                  onChange={(e) => setArCreditAlertOnly(e.target.checked)}
+                  onChange={(e) => setFilters({ creditAlert: e.target.checked ? "true" : "" })}
                 />
                 <span>Credit Hold / Over Limit</span>
               </label>
@@ -230,6 +242,7 @@ export default function ReceivablesPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             headerStats={[
               {
@@ -287,5 +300,13 @@ export default function ReceivablesPage() {
         )}
       </div>
     </FeatureGate>
+  );
+}
+
+export default function ReceivablesPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading receivables...</div>}>
+      <ReceivablesPageContent />
+    </React.Suspense>
   );
 }

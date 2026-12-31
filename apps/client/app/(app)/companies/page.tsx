@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   CompanyView,
@@ -43,6 +43,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import {
@@ -51,7 +52,9 @@ import {
   Plus,
 } from "lucide-react";
 
-export default function CompaniesPage() {
+type CompanyRole = "supplier" | "manufacturer" | "customer";
+
+function CompaniesPageContent() {
   const { me, hasPermission, hasFeature } = useEntitlements();
   const baseCurrency = me?.baseCurrency ?? "LKR";
 
@@ -59,13 +62,29 @@ export default function CompaniesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterSupplier, setFilterSupplier] = useState<boolean | null>(null);
-  const [filterManufacturer, setFilterManufacturer] = useState<boolean | null>(null);
-  const [filterCustomer, setFilterCustomer] = useState<boolean | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/companies",
+    sortable: ["name", "defaultCurrency", "email"],
+    filters: {
+      supplier: oneOf(["true"]),
+      manufacturer: oneOf(["true"]),
+      customer: oneOf(["true"]),
+    },
+    ready: !loading && companiesPage !== null,
+  });
+  const startRequest = useLatestRequest();
 
   const [showImporter, setShowImporter] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -91,6 +110,7 @@ export default function CompaniesPage() {
   const [creatingCompany, setCreatingCompany] = useState(false);
 
   const loadCompanies = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -98,21 +118,23 @@ export default function CompaniesPage() {
       params.set("page", String(pageIndex));
       params.set("size", String(pageSize));
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
-      if (filterSupplier !== null) params.set("supplier", String(filterSupplier));
-      if (filterManufacturer !== null) params.set("manufacturer", String(filterManufacturer));
-      if (filterCustomer !== null) params.set("customer", String(filterCustomer));
+      if (filters.supplier) params.set("supplier", filters.supplier);
+      if (filters.manufacturer) params.set("manufacturer", filters.manufacturer);
+      if (filters.customer) params.set("customer", filters.customer);
       if (sorting.length > 0) {
         params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
       }
 
       const res = await apiFetch<PageResponse<CompanyView>>(`/api/v1/companies?${params.toString()}`);
+      if (!isCurrent() || clampPage(res.totalElements)) return;
       setCompaniesPage(res);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load companies");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, filterSupplier, filterManufacturer, filterCustomer]);
+  }, [pageIndex, pageSize, sorting, searchQuery, filters.supplier, filters.manufacturer, filters.customer, clampPage, startRequest]);
 
   useEffect(() => {
     loadCompanies();
@@ -298,10 +320,7 @@ export default function CompaniesPage() {
       {/* Filter Bar */}
       <ListToolbar
         searchQuery={searchQuery}
-        onSearchChange={(val) => {
-          setSearchQuery(val);
-          setPageIndex(0);
-        }}
+        onSearchChange={setSearchQuery}
         searchPlaceholder="Search company name or code…"
         hideActionsOnMobile
         mobileTopAction={
@@ -339,18 +358,10 @@ export default function CompaniesPage() {
               { id: "manufacturer", label: "Manufacturers" },
               { id: "customer", label: "Customers" },
             ]}
-            isSelected={(id) =>
-              id === "supplier"
-                ? filterSupplier === true
-                : id === "manufacturer"
-                  ? filterManufacturer === true
-                  : filterCustomer === true
-            }
+            isSelected={(id) => filters[id as CompanyRole] === "true"}
             onToggle={(id) => {
-              if (id === "supplier") setFilterSupplier((v) => (v === true ? null : true));
-              else if (id === "manufacturer") setFilterManufacturer((v) => (v === true ? null : true));
-              else setFilterCustomer((v) => (v === true ? null : true));
-              setPageIndex(0);
+              const role = id as CompanyRole;
+              setFilters({ [role]: filters[role] ? "" : "true" });
             }}
           />
         }
@@ -369,6 +380,7 @@ export default function CompaniesPage() {
         <ErrorState message={error} onRetry={loadCompanies} />
       ) : (
         <DataTable
+          showRowNumbers
           fillHeight
           columns={columns}
           data={companiesPage?.content ?? []}
@@ -385,17 +397,11 @@ export default function CompaniesPage() {
           }
           pageIndex={pageIndex}
           pageSize={pageSize}
-          onPageSizeChange={(next) => {
-            setPageSize(next);
-            setPageIndex(0);
-          }}
+          onPageSizeChange={setPageSize}
           totalCount={companiesPage?.totalElements}
           onPageChange={setPageIndex}
           sorting={sorting}
-          onSortingChange={(next) => {
-            setSorting(next);
-            setPageIndex(0);
-          }}
+          onSortingChange={setSorting}
           renderMobileCard={(c) => (
             <Link href={`/companies/${c.id}`} className="block space-y-2">
               <div className="flex items-start justify-between gap-2">
@@ -494,14 +500,14 @@ export default function CompaniesPage() {
               }
             >
               <SelectTrigger>
-                <SelectValue placeholder="Default (Due on Receipt)" />
+                <SelectValue placeholder="Default (Pay now)" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__">None (Due on Receipt)</SelectItem>
-                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
-                <SelectItem value="NET_15">Net 15</SelectItem>
-                <SelectItem value="NET_30">Net 30</SelectItem>
-                <SelectItem value="NET_60">Net 60</SelectItem>
+                <SelectItem value="__none__">None (Pay now)</SelectItem>
+                <SelectItem value="DUE_ON_RECEIPT">Pay now</SelectItem>
+                <SelectItem value="NET_15">On credit, 15 days</SelectItem>
+                <SelectItem value="NET_30">On credit, 30 days</SelectItem>
+                <SelectItem value="NET_60">On credit, 60 days</SelectItem>
               </SelectContent>
             </Select>
           </FormField>
@@ -539,5 +545,13 @@ export default function CompaniesPage() {
         </div>
       </FormModal>
     </div>
+  );
+}
+
+export default function CompaniesPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading companies...</div>}>
+      <CompaniesPageContent />
+    </React.Suspense>
   );
 }

@@ -243,6 +243,32 @@ export interface CustomerFinancialSummaryView {
   days31To60Bucket: number;
   days61PlusBucket: number;
   availableCredits: AvailableCustomerCreditItem[];
+  creditPosition?: CreditPosition;
+}
+
+/** The figures of the credit limit check. Unlike the open receivable, they leave out draft orders. */
+export interface CreditPosition {
+  issuedReceivable: number;
+  creditUsed: number;
+  /** Null without a credit limit; negative when the customer is above it. */
+  availableCredit: number | null;
+}
+
+/** Sent with the error code CREDIT_LIMIT_EXCEEDED, in the customer currency except approvalAmount. */
+export interface CreditLimitDetails {
+  currency: string;
+  creditLimit: number;
+  creditUsed: number;
+  orderBalance: number;
+  exceededBy: number;
+  approvalAmount: number;
+}
+
+export interface CreditApprovalView {
+  amount: number;
+  approvedByName: string | null;
+  approvedAt: string;
+  reason: string;
 }
 
 export interface CustomerReceivableAgingRow {
@@ -349,6 +375,9 @@ export interface SalesOrderView {
   payments: SalesOrderPaymentView[];
   createdAt: string;
   updatedAt: string;
+  /** Date of the latest shipment or service delivery. */
+  lastDeliveryDate?: string | null;
+  creditApproval?: CreditApprovalView | null;
 }
 
 export interface ReturnOrderLineView {
@@ -1104,6 +1133,8 @@ export interface PurchaseOrderView {
   payments: PurchaseOrderPaymentView[];
   createdAt: string;
   updatedAt: string;
+  /** Date of the latest receipt. */
+  lastDeliveryDate?: string | null;
 }
 
 

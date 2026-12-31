@@ -2,9 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   AppointmentStatus,
@@ -32,6 +31,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { dateFilter, oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { AppointmentFormModal } from "@/components/appointments/appointment-form-modal";
@@ -52,7 +52,6 @@ import { Check, MoreVertical, Pencil, Plus, Receipt, RotateCcw, UserCheck, XCirc
 type DateWindow = "all" | "today" | "week" | "date";
 
 function AppointmentsPageContent() {
-  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { hasPermission } = useEntitlements();
   const canCheckout = useCheckoutAccess();
@@ -65,13 +64,32 @@ function AppointmentsPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [dateWindow, setDateWindow] = useState<DateWindow>("all");
-  const [customDate, setCustomDate] = useState(getTodayLocalISO());
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/sales/appointments",
+    sortable: ["reference", "customerName", "serviceTitle", "scheduledAt", "assignedLead", "status"],
+    filters: {
+      status: oneOf(["SCHEDULED", "ARRIVED", "COMPLETED", "CANCELLED"]),
+      when: oneOf(["all", "today", "week", "date"], "all"),
+      date: dateFilter(getTodayLocalISO()),
+    },
+    ready: !loading && aptPage !== null,
+  });
+  const statusFilter = filters.status;
+  const dateWindow = filters.when as DateWindow;
+  const customDate = filters.date;
+  const startRequest = useLatestRequest();
 
   const [showModal, setShowModal] = useState(false);
   const [editingApt, setEditingApt] = useState<AppointmentView | null>(null);
@@ -84,6 +102,7 @@ function AppointmentsPageContent() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -118,13 +137,15 @@ function AppointmentsPageContent() {
       const data = await apiFetch<PageResponse<AppointmentView>>(
         `/api/v1/appointments?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(data.totalElements)) return;
       setAptPage(data);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load appointments");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, searchQuery, statusFilter, dateWindow, customDate, sorting]);
+  }, [pageIndex, pageSize, searchQuery, statusFilter, dateWindow, customDate, sorting, clampPage, startRequest]);
 
   useEffect(() => {
     void loadData();
@@ -412,10 +433,7 @@ function AppointmentsPageContent() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search APT reference, service, lead, or location…"
           hideActionsOnMobile
           filters={
@@ -423,8 +441,7 @@ function AppointmentsPageContent() {
               <Select
                 value={statusFilter || "__all__"}
                 onValueChange={(val) => {
-                  setStatusFilter(val === "__all__" ? "" : val);
-                  setPageIndex(0);
+                  setFilters({ status: val === "__all__" ? "" : val });
                 }}
               >
                 <SelectTrigger className="w-full sm:w-[160px]">
@@ -442,8 +459,7 @@ function AppointmentsPageContent() {
               <Select
                 value={dateWindow}
                 onValueChange={(val) => {
-                  setDateWindow(val as DateWindow);
-                  setPageIndex(0);
+                  setFilters({ when: val });
                 }}
               >
                 <SelectTrigger className="w-full sm:w-[150px]">
@@ -462,8 +478,7 @@ function AppointmentsPageContent() {
                   type="date"
                   value={customDate}
                   onChange={(e) => {
-                    setCustomDate(e.target.value);
-                    setPageIndex(0);
+                    setFilters({ date: e.target.value });
                   }}
                   className="w-full sm:w-[155px]"
                 />
@@ -484,6 +499,7 @@ function AppointmentsPageContent() {
           <ErrorState message={error} onRetry={() => void loadData()} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             headerStats={[
               { label: "Total", value: aptPage?.totalElements ?? 0 },
@@ -515,17 +531,11 @@ function AppointmentsPageContent() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={aptPage?.totalElements ?? items.length}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(apt) => {
               const badge = getAppointmentTableBadge(apt.status);
               return (

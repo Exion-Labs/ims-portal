@@ -50,6 +50,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
@@ -60,6 +61,9 @@ import { movesMoney } from "@/lib/finance";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { PurchaseOrderBulkReceiveDialog } from "@/components/purchase-order-bulk-receive-dialog";
+import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { formatDate, todayIn } from "@/lib/finance";
+import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
 import { PurchaseOrderDocumentDialog } from "@/components/purchase-order-document-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import {
@@ -68,7 +72,6 @@ import {
   SupplierPartOptionMeta,
 } from "@/lib/async-pickers";
 import {
-  ArrowLeft,
   CreditCard,
   FileText,
   PackageCheck,
@@ -134,6 +137,8 @@ export default function PurchaseOrderDetailPage() {
   const [recvLocationId, setRecvLocationId] = useState("");
   const [recvBatchCode, setRecvBatchCode] = useState("");
   const [recvNotes, setRecvNotes] = useState("");
+  const today = todayIn(me?.timezone);
+  const [recvDate, setRecvDate] = useState(today);
   const [recvError, setRecvError] = useState<string | null>(null);
   const [receiving, setReceiving] = useState(false);
 
@@ -150,6 +155,10 @@ export default function PurchaseOrderDetailPage() {
   const [payRef, setPayRef] = useState("");
   const [payNotes, setPayNotes] = useState("");
   const [payBusy, setPayBusy] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [termsValue, setTermsValue] = useState<PaymentTerms>("DUE_ON_RECEIPT");
+  const [termsDueDate, setTermsDueDate] = useState("");
+  const [savingTerms, setSavingTerms] = useState(false);
   const payAccount = useMoneyAccount(payMethod);
   const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
 
@@ -421,6 +430,7 @@ export default function PurchaseOrderDetailPage() {
               notes: parsed.data.notes,
             },
           ],
+          receivedDate: recvDate,
         }),
       });
       const partIpn = receiveLine.partIpn;
@@ -589,6 +599,7 @@ export default function PurchaseOrderDetailPage() {
                   );
                   setRecvBatchCode("");
                   setRecvNotes("");
+                  setRecvDate(today);
                   setRecvError(null);
                 }}
               >
@@ -633,15 +644,7 @@ export default function PurchaseOrderDetailPage() {
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
       <div className="space-y-6">
         <DetailPageHeader
-          backLink={
-            <Link
-              href="/purchasing"
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Purchase Orders</span>
-            </Link>
-          }
+          backLink={<BackToListLink href="/purchasing">Back to Purchase Orders</BackToListLink>}
           code={po.reference}
           title={po.supplierName}
           badges={<OrderStatusBadge status={po.status} />}
@@ -802,8 +805,8 @@ export default function PurchaseOrderDetailPage() {
             },
             {
               label: "Payment Terms",
-              value: `${po.paymentTerms ?? "DUE_ON_RECEIPT"}${po.dueDate ? ` · Due ${po.dueDate}` : ""}`,
-              hint: `${po.lines.length} line item(s)`,
+              value: termsLabel(po.paymentTerms),
+              hint: dueLabel(po) ? `Due ${dueLabel(po)}` : undefined,
             },
           ]}
         />
@@ -903,6 +906,7 @@ export default function PurchaseOrderDetailPage() {
           )}
 
           <DataTable
+            showRowNumbers="fixed"
             columns={poLineColumns}
             data={po.lines}
             getRowId={(l) => l.id}
@@ -967,6 +971,7 @@ export default function PurchaseOrderDetailPage() {
                           );
                           setRecvBatchCode("");
                           setRecvNotes("");
+                  setRecvDate(today);
                           setRecvError(null);
                         }}
                       >
@@ -1142,7 +1147,7 @@ export default function PurchaseOrderDetailPage() {
           error={recvError}
           busy={receiving}
           submitVariant="success"
-          submitDisabled={!recvLocationId}
+          submitDisabled={!recvLocationId || !recvDate}
           submitLabel={receiving ? "Receiving…" : "Confirm Receipt"}
           onSubmit={handleReceiveSubmit}
         >
@@ -1193,6 +1198,17 @@ export default function PurchaseOrderDetailPage() {
                 />
               </FormField>
 
+              <FormField label="Received On" required hint="Credit days count from this date.">
+                <Input
+                  type="date"
+                  aria-label="Received On"
+                  required
+                  max={today}
+                  value={recvDate}
+                  onChange={(e) => setRecvDate(e.target.value)}
+                />
+              </FormField>
+
               <FormField label="Batch / Lot Code">
                 <Input
                   type="text"
@@ -1221,6 +1237,7 @@ export default function PurchaseOrderDetailPage() {
           onOpenChange={(open) => !open && setBulkReceiveLines(null)}
           po={po}
           lines={bulkReceiveLines ?? []}
+          today={today}
           locations={locations}
           onReceived={async () => {
             setSelectedLines([]);
@@ -1291,13 +1308,33 @@ export default function PurchaseOrderDetailPage() {
         {/* Supplier Payments & Credit Notes Card */}
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold">Supplier Payments &amp; Credit Notes</h2>
-              <PaymentStatusBadge
-                paymentStatus={po.paymentStatus}
-                overdue={po.overdue}
-                daysOverdue={po.daysOverdue}
-              />
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold">Supplier Payments &amp; Credit Notes</h2>
+                <PaymentStatusBadge
+                  paymentStatus={po.paymentStatus}
+                  overdue={po.overdue}
+                  daysOverdue={po.daysOverdue}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <strong>{termsLabel(po.paymentTerms)}</strong>
+                {dueLabel(po) && ` · Due ${dueLabel(po)}`}
+                {po.lastDeliveryDate && ` · Latest receipt ${formatDate(po.lastDeliveryDate)}`}
+                {hasPermission("ORDER:UPDATE") && po.status !== "CANCELLED" && (
+                  <button
+                    type="button"
+                    className="ml-2 text-primary underline"
+                    onClick={() => {
+                      setTermsValue((po.paymentTerms as PaymentTerms) || "DUE_ON_RECEIPT");
+                      setTermsDueDate(po.dueDate ?? "");
+                      setShowTermsModal(true);
+                    }}
+                  >
+                    Edit Terms
+                  </button>
+                )}
+              </p>
             </div>
             {hasPermission("ORDER:UPDATE") && po.status !== "CANCELLED" && Number(po.balanceDue ?? 0) > 0 && (
               <Button
@@ -1349,6 +1386,44 @@ export default function PurchaseOrderDetailPage() {
         </Card>
 
         <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadAll} />
+
+        <FormModal
+          open={showTermsModal}
+          onOpenChange={setShowTermsModal}
+          title="Edit Payment Terms"
+          busy={savingTerms}
+          submitLabel="Save Terms"
+          submitDisabled={termsValue === "CUSTOM" && !termsDueDate}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSavingTerms(true);
+            try {
+              await apiFetch(`/api/v1/purchase-orders/${po.id}/payment-terms`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                  paymentTerms: termsValue,
+                  dueDate: dueDateForTerms(termsValue, termsDueDate),
+                }),
+              });
+              setShowTermsModal(false);
+              toast.success("Payment terms updated");
+              await loadAll();
+            } catch (err) {
+              toastApiError(err, "Failed to update payment terms");
+            } finally {
+              setSavingTerms(false);
+            }
+          }}
+        >
+          <PaymentTermsFields
+            side="purchase"
+            terms={termsValue}
+            dueDate={termsDueDate}
+            lastDeliveryDate={po.lastDeliveryDate}
+            onTermsChange={setTermsValue}
+            onDueDateChange={setTermsDueDate}
+          />
+        </FormModal>
 
         <FormModal
           open={showPayModal}

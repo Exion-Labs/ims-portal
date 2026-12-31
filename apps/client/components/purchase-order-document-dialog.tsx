@@ -9,6 +9,7 @@ import {
   PurchaseOrderView,
 } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
+import { dueLabel, termsLabel } from "@/lib/payment-terms";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 
 export interface PurchaseOrderDocumentDialogProps {
@@ -96,8 +97,8 @@ export function PurchaseOrderDocumentDialog({
               </div>
             )}
             <div>Issue Date: {order.issueDate ?? order.createdAt.slice(0, 10)}</div>
-            <div>Terms: {order.paymentTerms ?? "DUE_ON_RECEIPT"}</div>
-            {order.dueDate && <div>Due Date: {order.dueDate}</div>}
+            <div>Terms: {termsLabel(order.paymentTerms)}</div>
+            {dueLabel(order) && <div>Payment Due: {dueLabel(order)}</div>}
           </div>
         </div>
       </div>
@@ -146,6 +147,7 @@ export function PurchaseOrderDocumentDialog({
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-gray-300 text-[11px] uppercase tracking-wider text-gray-500">
+            <th className="py-2 px-1.5 text-left">#</th>
             <th className="py-2 px-1.5 text-left">Vendor SKU</th>
             <th className="py-2 px-1.5 text-left">Part</th>
             <th className="py-2 px-1.5 text-right">Qty (Packs)</th>
@@ -155,8 +157,9 @@ export function PurchaseOrderDocumentDialog({
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {order.lines.map((line) => (
+          {order.lines.map((line, idx) => (
             <tr key={line.id}>
+              <td className="py-2 px-1.5 text-gray-500">{idx + 1}</td>
               <td className="py-2 px-1.5 font-mono text-xs font-semibold text-gray-900">
                 {line.supplierSku}
               </td>

@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   OrderDiscountType,
   PageResponse,
+  PaymentTerms,
   PurchaseOrderView,
   SupplierFinancialSummaryView,
 } from "@ims/api-client";
@@ -45,6 +46,7 @@ import {
   resolveLocationOption,
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
@@ -57,6 +59,8 @@ import {
 } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { dueDateForTerms } from "@/lib/payment-terms";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
 function PurchaseOrdersPageContent() {
@@ -74,12 +78,30 @@ function PurchaseOrdersPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/purchasing",
+    sortable: ["reference", "supplierName", "status", "paymentStatus", "totalAmount", "targetDate"],
+    filters: {
+      status: oneOf(["PENDING", "PLACED", "IN_PROGRESS", "COMPLETE", "ON_HOLD", "CANCELLED"]),
+      payment: oneOf(["UNPAID", "PARTIALLY_PAID", "PAID", "OVERDUE"]),
+    },
+    ready: !loading && poPage !== null,
+  });
+  const statusFilter = filters.status;
+  const paymentFilter = filters.payment;
+  const startRequest = useLatestRequest();
 
   const [showCreate, setShowCreate] = useState(false);
   const [currencyOverridden, setCurrencyOverridden] = useState(false);
@@ -93,7 +115,11 @@ function PurchaseOrdersPageContent() {
     notes: "",
     discountType: "NONE" as OrderDiscountType,
     discountValue: "",
+    paymentTerms: "DUE_ON_RECEIPT" as PaymentTerms,
+    dueDate: "",
   });
+  // Supplier whose terms are already set, by default or by hand. A later reload must not replace them.
+  const termsSetForSupplier = useRef<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [creatingPo, setCreatingPo] = useState(false);
@@ -101,6 +127,7 @@ function PurchaseOrdersPageContent() {
   const fetchSuppliers = useMemo(() => fetchCompanyOptions({ supplier: true }), []);
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -115,13 +142,15 @@ function PurchaseOrdersPageContent() {
       const orders = await apiFetch<PageResponse<PurchaseOrderView>>(
         `/api/v1/purchase-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(orders.totalElements)) return;
       setPoPage(orders);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load purchasing data");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -134,10 +163,17 @@ function PurchaseOrdersPageContent() {
       `/api/v1/purchase-orders/supplier-summary/${form.supplierId}`
     )
       .then((summary) => {
-        if (!active || currencyOverridden) return;
+        if (!active) return;
+        const applyDefaultTerms = termsSetForSupplier.current !== form.supplierId;
+        termsSetForSupplier.current = form.supplierId;
         setForm((prev) => ({
           ...prev,
-          currency: summary.defaultCurrency || me?.baseCurrency || "LKR",
+          ...(applyDefaultTerms && summary.defaultPaymentTerms
+            ? { paymentTerms: summary.defaultPaymentTerms as PaymentTerms }
+            : {}),
+          ...(!currencyOverridden
+            ? { currency: summary.defaultCurrency || me?.baseCurrency || "LKR" }
+            : {}),
         }));
       })
       .catch(() => {
@@ -152,6 +188,7 @@ function PurchaseOrdersPageContent() {
     setFormError(null);
     setFormFieldErrors({});
     setCurrencyOverridden(false);
+    termsSetForSupplier.current = null;
     setForm({
       supplierId: "",
       description: "",
@@ -162,6 +199,8 @@ function PurchaseOrdersPageContent() {
       notes: "",
       discountType: "NONE",
       discountValue: "",
+      paymentTerms: "DUE_ON_RECEIPT",
+      dueDate: "",
     });
     setShowCreate(true);
   }
@@ -180,8 +219,15 @@ function PurchaseOrdersPageContent() {
         .refine((v) => v === "" || v >= today, "Target date cannot be in the past")
         .transform((v) => v || null),
       notes: optionalTrimmed(2000),
+      paymentTerms: z.enum(["DUE_ON_RECEIPT", "NET_15", "NET_30", "NET_60", "CUSTOM"]),
+      dueDate: z.string().transform((v) => v || null),
       ...orderDiscountFieldsSchema,
-    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
+    })
+      .refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS)
+      .refine((v) => v.paymentTerms !== "CUSTOM" || v.dueDate, {
+        message: "Choose the date on which payment is due",
+        path: ["dueDate"],
+      });
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormFieldErrors(parsed.fieldErrors);
@@ -195,7 +241,10 @@ function PurchaseOrdersPageContent() {
     try {
       const created = await apiFetch<PurchaseOrderView>("/api/v1/purchase-orders", {
         method: "POST",
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          dueDate: dueDateForTerms(parsed.data.paymentTerms, parsed.data.dueDate),
+        }),
       });
       setShowCreate(false);
       toast.success("Purchase order created", { description: created.reference });
@@ -295,10 +344,7 @@ function PurchaseOrdersPageContent() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search PO reference, description, or vendor reference…"
           hideActionsOnMobile
           mobileTopAction={
@@ -321,9 +367,7 @@ function PurchaseOrdersPageContent() {
                 {(searchQuery || statusFilter) && (
                   <DropdownMenuItem
                     onSelect={() => {
-                      setSearchQuery("");
-                      setStatusFilter("");
-                      setPageIndex(0);
+                      setFilters({ q: "", status: "" });
                     }}
                   >
                     <RotateCcw className="h-4 w-4 text-muted-foreground" />
@@ -338,8 +382,7 @@ function PurchaseOrdersPageContent() {
               <Select
                 value={statusFilter || "__all__"}
                 onValueChange={(val) => {
-                  setStatusFilter(val === "__all__" ? "" : val);
-                  setPageIndex(0);
+                  setFilters({ status: val === "__all__" ? "" : val });
                 }}
               >
                 <SelectTrigger className="w-full sm:w-[150px]">
@@ -358,8 +401,7 @@ function PurchaseOrdersPageContent() {
               <PaymentFilterSelect
                 value={paymentFilter}
                 onChange={(val) => {
-                  setPaymentFilter(val);
-                  setPageIndex(0);
+                  setFilters({ payment: val });
                 }}
               />
             </div>
@@ -378,6 +420,7 @@ function PurchaseOrdersPageContent() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             columns={columns}
             data={poPage?.content ?? []}
@@ -394,17 +437,11 @@ function PurchaseOrdersPageContent() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={poPage?.totalElements}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(po) => (
               <Link href={`/purchasing/${po.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -446,12 +483,26 @@ function PurchaseOrdersPageContent() {
               fetchOptions={fetchSuppliers}
               resolveSelected={resolveCompanyOption}
               onValueChange={(val) => {
-                setForm({ ...form, supplierId: val });
+                if (val !== form.supplierId) {
+                  termsSetForSupplier.current = null;
+                  setForm({ ...form, supplierId: val, paymentTerms: "DUE_ON_RECEIPT", dueDate: "" });
+                }
               }}
               placeholder="Select supplier…"
               searchPlaceholder="Search suppliers…"
             />
           </FormField>
+
+          <PaymentTermsFields
+            side="purchase"
+            terms={form.paymentTerms}
+            dueDate={form.dueDate}
+            onTermsChange={(paymentTerms) => {
+              termsSetForSupplier.current = form.supplierId;
+              setForm((prev) => ({ ...prev, paymentTerms }));
+            }}
+            onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
+          />
 
           <FormField label="Default Receiving Bin">
             <AsyncCombobox

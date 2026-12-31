@@ -29,6 +29,8 @@ export interface PurchaseOrderBulkReceiveDialogProps {
   po: PurchaseOrderView;
   lines: PurchaseOrderLineView[];
   locations: LocationView[];
+  /** The current business date, which is the default and the latest accepted receiving date. */
+  today: string;
   onReceived: () => void | Promise<void>;
 }
 
@@ -45,6 +47,7 @@ export function PurchaseOrderBulkReceiveDialog({
   po,
   lines,
   locations,
+  today,
   onReceived,
 }: PurchaseOrderBulkReceiveDialogProps) {
   const isMobile = useIsMobileBreakpoint(639);
@@ -52,6 +55,7 @@ export function PurchaseOrderBulkReceiveDialog({
   const [applyAllLocationId, setApplyAllLocationId] = useState("");
   const [applyAllBatchCode, setApplyAllBatchCode] = useState("");
   const [notes, setNotes] = useState("");
+  const [receivedDate, setReceivedDate] = useState(today);
   const [error, setError] = useState<string | null>(null);
   const [invalidLineIds, setInvalidLineIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -79,9 +83,10 @@ export function PurchaseOrderBulkReceiveDialog({
     setApplyAllLocationId(po.destinationLocationId ?? "");
     setApplyAllBatchCode("");
     setNotes("");
+    setReceivedDate(today);
     setError(null);
     setInvalidLineIds(new Set());
-  }, [open, lines, po.destinationLocationId]);
+  }, [open, lines, po.destinationLocationId, today]);
 
   function updateRow(lineId: string, patch: Partial<BulkRowDraft>) {
     setRows((prev) => prev.map((r) => (r.line.id === lineId ? { ...r, ...patch } : r)));
@@ -172,7 +177,7 @@ export function PurchaseOrderBulkReceiveDialog({
     try {
       await apiFetch(`/api/v1/purchase-orders/${po.id}/receive`, {
         method: "POST",
-        body: JSON.stringify({ lines: payloadLines }),
+        body: JSON.stringify({ lines: payloadLines, receivedDate }),
       });
       toast.success(`Received ${payloadLines.length} line${payloadLines.length === 1 ? "" : "s"} into warehouse stock`);
       onOpenChange(false);
@@ -195,7 +200,7 @@ export function PurchaseOrderBulkReceiveDialog({
       error={error}
       busy={busy}
       submitVariant="success"
-      submitDisabled={rows.length === 0 || anyMissingBin}
+      submitDisabled={rows.length === 0 || anyMissingBin || !receivedDate}
       submitLabel={busy ? "Receiving…" : `Confirm Receipt (${rows.length} line${rows.length === 1 ? "" : "s"})`}
       onSubmit={handleSubmit}
     >
@@ -401,6 +406,16 @@ export function PurchaseOrderBulkReceiveDialog({
         </div>
       )}
 
+      <FormField label="Received On" required hint="Credit days count from this date.">
+        <Input
+          type="date"
+          aria-label="Received On"
+          required
+          max={today}
+          value={receivedDate}
+          onChange={(e) => setReceivedDate(e.target.value)}
+        />
+      </FormField>
       <FormField label="Notes (optional, applies to all lines)">
         <Input
           type="text"

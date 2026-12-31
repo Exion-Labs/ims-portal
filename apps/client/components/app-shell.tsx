@@ -59,6 +59,8 @@ import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { useCurrentRecordTitle } from "@/lib/record-title";
 import { toggleColorMode, useTheme } from "@/lib/theme";
+import { clearListStates, markReturningTo } from "@/lib/list-return-state";
+import { ListLink } from "./back-to-list-link";
 import { CommandPalette } from "./command-palette";
 import { HelpDrawer } from "./help-drawer";
 import { NotificationBell } from "./notification-bell";
@@ -102,6 +104,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform)) setSearchShortcut("⌘ K");
+  }, []);
+
+  // Browser Back and Forward restore the scroll position of a list. Other links open it at the top.
+  useEffect(() => {
+    const onPopState = () => markReturningTo(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   useEffect(() => {
@@ -149,6 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
       notifyAuthSignedOut();
       queryClient.clear();
+      clearListStates();
       toast.info("Signed out");
       router.push("/login");
     } catch {
@@ -468,19 +478,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex min-w-0 flex-1 items-center lg:pl-1">
               {currentPage.isRecord ? (
                 <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
-                  <Link
+                  <ListLink
                     href={currentPage.href}
                     aria-label={currentPage.label}
                     className="-ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground lg:hidden"
                   >
                     <ArrowLeft className="h-[18px] w-[18px]" />
-                  </Link>
-                  <Link
+                  </ListLink>
+                  <ListLink
                     href={currentPage.href}
                     className="hidden shrink-0 rounded-[4px] text-[13px] text-muted-foreground underline-offset-[3px] hover:text-primary hover:underline lg:inline"
                   >
                     {currentPage.label}
-                  </Link>
+                  </ListLink>
                   <ChevronRight aria-hidden="true" className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground lg:block" />
                   <span
                     aria-current="page"
