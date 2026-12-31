@@ -716,6 +716,37 @@ export interface LocationView {
 }
 
 
+export type DataReviewType =
+  | "CANCELLED_SALES_ORDER"
+  | "CANCELLED_PURCHASE_ORDER"
+  | "SALES_LINE_PRICE"
+  | "PURCHASE_LINE_PRICE"
+  | "PURCHASE_EXTRA_PRICE"
+  | "CUSTOMER_RETURN_PRICE"
+  | "SUPPLIER_RETURN_PRICE"
+  | "LOT_ZERO_COST"
+  | "LOT_MERGED_COST"
+  | "SALES_PAYMENT_STATUS"
+  | "PURCHASE_PAYMENT_STATUS";
+
+/** A record saved before the calculation rules changed, which needs a decision by the user. */
+export interface DataReviewItemView {
+  type: DataReviewType;
+  correction: "RESTORE_BALANCE" | "ENTER_PRICE" | "RECALCULATE";
+  entityId: string;
+  /** The order, return, or stock lot. */
+  documentId: string;
+  reference: string;
+  description?: string | null;
+  quantity?: number | null;
+  currentPrice?: number | null;
+  /** Weighted average cost of a merged lot; null when the cost of a merged part is unknown. */
+  suggestedPrice?: number | null;
+  amount?: number | null;
+  currency?: string | null;
+  canResolve: boolean;
+}
+
 export interface StockValuationView {
   currency: string;
   /** Value of owned lots with a known cost. */

@@ -28,7 +28,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Review KPIs & 30-Day Order Volume",
         description:
-          "Use the top KPI cards to check Total Inventory Value (in LKR), Open Sales Orders, Open Purchase Orders, and Low Stock Alerts.",
+          "Use the top KPI cards to check Total Inventory Value, Open Sales Orders, Open Purchase Orders, and Low Stock Alerts. The inventory value covers the stock that you own. If it is marked Incomplete, click the message to list the stock without a cost.",
       },
       {
         title: "Search",
@@ -97,7 +97,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Add or Adjust Stock",
         description:
-          "Click '+ New Stock Item' to record initial stock, or use 'Count / +/-' on an existing row to record a physical stock count or adjustment.",
+          "Click '+ New Stock Item' to record initial stock, or use 'Count / +/-' on an existing row to record a physical stock count or adjustment. Units that you add keep the cost of the lot. With the STOCK:COST permission you can enter a different cost for them, which gives the lot a weighted average cost.",
       },
       {
         title: "Transfer, Split, or Change Status",
@@ -373,6 +373,11 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         title: "Reference Formats & Audit Log",
         description:
           "Customize PO/SO/RMA numbering prefixes under Reference Formats, and review every field-level change in the immutable Audit Log.",
+      },
+      {
+        title: "Data Review",
+        description:
+          "With the FINANCE:VIEW permission, open Data Review to list records saved under earlier rules, such as orders cancelled after shipping, prices saved as zero, and merged stock lots. Click 'Review' on a row, choose a decision, and enter a reason. Nothing changes until you decide.",
       },
       {
         title: "Theme & Dark Mode",

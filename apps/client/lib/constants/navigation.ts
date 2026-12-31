@@ -4,6 +4,7 @@ import {
   Building,
   Building2,
   CalendarClock,
+  ClipboardCheck,
   Cpu,
   CreditCard,
   Factory,
@@ -241,6 +242,12 @@ export const SETTINGS_GROUPS: NavGroup[] = [
         icon: History,
         permission: "ADMIN:VIEW",
       },
+      {
+        label: "Data Review",
+        href: "/settings/data-review",
+        icon: ClipboardCheck,
+        permission: "FINANCE:VIEW",
+      },
     ],
   },
   {
@@ -404,6 +411,14 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     subtitle: "Immutable field-level before/after audit trail",
     href: "/settings/audit-log",
     permission: "ADMIN:VIEW",
+  },
+  {
+    category: "Settings",
+    id: "nav-data-review",
+    title: "Data Review",
+    subtitle: "Older orders, prices, and stock costs that need a decision",
+    href: "/settings/data-review",
+    permission: "FINANCE:VIEW",
   },
   {
     category: "Settings",
