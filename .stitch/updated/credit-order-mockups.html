@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMS credit order mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700&family=Overpass+Mono:wght@400;500;600&display=swap">
+<style>
+/* Token values follow maintenance-mockups.html (forklift theme, light and dark). */
+.light{color-scheme:light;--background:#F4F5F6;--foreground:#15181B;--card:#FFF;--primary:#FFCB05;--primary-foreground:#15181B;--muted:#ECEEF0;--muted-foreground:#464D54;--accent:#FFF1B8;--link:#0B5C94;--border:#DDE0E3;--border-strong:#C3C8CD;--input:#7C848C;--ring:#0B5C94;--ok-bg:#DCFCE7;--ok:#166534;--warn-bg:#FEF3C7;--warn:#92400E;--warn-bd:#FDE68A;--bad-bg:#FEE2E2;--bad:#991B1B;--bad-bd:#FECACA}
+.dark{color-scheme:dark;--background:#121416;--foreground:#F3F4F5;--card:#1B1E21;--primary:#FFCB05;--primary-foreground:#15181B;--muted:#2C3136;--muted-foreground:#B4BBC2;--accent:#3D3410;--link:#7CC0F0;--border:#353B41;--border-strong:#4A525A;--input:#727C86;--ring:#FFCB05;--ok-bg:#052E16;--ok:#4ADE80;--warn-bg:#451A03;--warn:#FBBF24;--warn-bd:#92400E;--bad-bg:#450A0A;--bad:#F87171;--bad-bd:#991B1B}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:#3A4047;color:#15181B;font:400 13px/20px Overpass,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ring,#FFCB05);outline-offset:1px}
+h1,h2,h3,p,fieldset,legend,dl,dd{margin:0;padding:0;border:0}
+.mono{font-family:"Overpass Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+
+/* Mockup controls: not part of the product */
+.ctl{flex:none;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:9px 14px;background:#15181B;color:#C2C8CE;--ring:#FFCB05}
+.ctl>div{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.sg{display:flex;flex-wrap:wrap;border:1px solid #4A525A;border-radius:6px;overflow:hidden}
+.sg button{border:0;min-height:28px;padding:0 11px;background:#24282C;color:#C2C8CE}
+.sg button[aria-pressed=true]{background:#FFCB05;color:#15181B;font-weight:600}
+.sg button:focus-visible{outline-offset:-3px;outline-color:#fff}
+.hint{flex:none;padding:6px 14px;background:#24282C;color:#E4E7EA}
+
+.stage{flex:1;min-height:0;display:flex;justify-content:center}
+.dev{position:relative;width:100%;height:100%;overflow:hidden;container-type:inline-size;background:var(--background);color:var(--foreground)}
+.dev.phone{width:390px;max-width:100%}
+.scr{height:100%;display:flex;flex-direction:column}
+.top{flex:none;min-height:52px;display:flex;align-items:center;gap:10px;padding:8px 20px;background:var(--card);border-bottom:1px solid var(--border)}
+.top h1{flex:1;font-size:18px;line-height:24px;font-weight:600}
+.page{flex:1;overflow:auto;padding:18px 20px;display:grid;gap:14px;align-content:start}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px}
+.btn{min-height:36px;padding:0 14px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);font-weight:500;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--muted)}
+.btn.p{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);font-weight:600}
+.btn.p:hover:not(:disabled){background:color-mix(in srgb,var(--primary) 88%,#000)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lnk{border:0;background:none;padding:2px;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.bd{display:inline-block;border-radius:9px;padding:0 8px;font-size:12px;line-height:18px;font-weight:500;white-space:nowrap}
+.neu{background:var(--muted);color:var(--muted-foreground)}.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+
+/* Dialog */
+.shade{position:absolute;inset:0;z-index:5;background:#0008;display:grid;place-items:center;padding:12px}
+.modal{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px #0005}
+.modal h2{flex:none;padding:14px 20px;font-size:16px;font-weight:600;border-bottom:1px solid var(--border)}
+.form{overflow:auto;padding:16px 20px;display:grid;gap:14px}
+.acts{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border)}
+.lb{display:grid;gap:5px;font-weight:500}
+.fld{width:100%;height:36px;border:1px solid var(--input);border-radius:8px;background:var(--card);padding:0 10px;font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{color:var(--muted-foreground);font-size:12px;line-height:17px}
+.al{padding:9px 12px;border:1px solid;border-radius:8px}
+.al.warn{border-color:var(--warn-bd)}.al.bad{border-color:var(--bad-bd)}
+.al b{font-weight:600}
+
+/* Payment choice: the subject of this mockup */
+.pay{display:grid;gap:10px}
+.pay legend{font-weight:500;margin-bottom:6px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;cursor:pointer}
+.opt:hover{border-color:var(--foreground)}
+.opt:has(:checked){border-color:var(--foreground);background:var(--accent)}
+.opt:has(:focus-visible){outline:2px solid var(--ring);outline-offset:1px}
+.opt input{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--foreground);outline:0}
+.opt b{display:block;font-weight:600}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{position:relative;cursor:pointer}
+.days input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.days span{display:block;padding:7px 13px;border:1px solid var(--border-strong);border-radius:8px}
+.days label:hover span{border-color:var(--foreground)}
+.days :checked+span{background:var(--foreground);border-color:var(--foreground);color:var(--card);font-weight:600}
+.days :focus-visible+span{outline:2px solid var(--ring);outline-offset:1px}
+.due{font-size:14px}.due b{font-weight:600}
+.lim{display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--border)}
+.lim div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
+.meter{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--muted)}
+.meter i{background:var(--muted-foreground)}.meter i+i{background:var(--primary)}.meter.over i+i{background:var(--bad)}
+
+/* Order page */
+.stats{display:grid;grid-template-columns:repeat(4,1fr)}
+.stats div{padding:12px 16px;border-left:1px solid var(--border)}.stats div:first-child{border-left:0}
+.stats dt{color:var(--muted-foreground);font-size:12px}.stats dd{font-size:15px;font-weight:600}
+.sec{padding:14px 16px;display:grid;gap:12px}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.hd h2{font-size:15px;font-weight:600}.hd .r{margin-left:auto}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:6px 10px 6px 0;white-space:nowrap}
+td{padding:9px 10px 9px 0;border-top:1px solid var(--border)}.n{text-align:right}
+.sum{display:grid;gap:5px}.sum div{display:flex;justify-content:space-between;gap:12px}
+.sum .t{padding-top:6px;border-top:1px solid var(--border);font-weight:600}
+.toast{position:absolute;left:50%;bottom:18px;z-index:9;transform:translateX(-50%);max-width:calc(100% - 24px);padding:9px 15px;border-radius:8px;background:var(--foreground);color:var(--background);font-weight:500}
+@container (max-width:640px){
+  .page{padding:12px}.top{padding:8px 12px;flex-wrap:wrap}.top h1{flex:1 1 100%}
+  .two,.opts{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}.stats div:nth-child(odd){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--border)}
+  .btn{min-height:44px}.days span{padding:11px 14px}
+}
+</style>
+</head>
+<body>
+<div class="ctl" role="group" aria-label="Mockup controls">
+  <div>Screen <span class="sg" data-k="scr"><button data-v="newso">New sales order</button><button data-v="so">Sales order</button><button data-v="newpo">New purchase order</button><button data-v="po">Purchase order</button></span></div>
+  <div>Customer <span class="sg" data-k="cust"><button data-v="reg">Within limit</button><button data-v="near">Close to limit</button><button data-v="hold">Credit hold</button><button data-v="none">No credit terms</button></span></div>
+  <div>User <span class="sg" data-k="role"><button data-v="staff">Sales staff</button><button data-v="mgr">Manager</button></span></div>
+  <div>View <span class="sg" data-k="dev"><button data-v="desk">Desktop</button><button data-v="phone">Mobile</button></span> <span class="sg" data-k="thm"><button data-v="light">Light</button><button data-v="dark">Dark</button></span></div>
+</div>
+<div class="hint" id="hint" aria-live="polite"></div>
+<div class="stage"><div class="dev" id="frame"></div></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const frame = $("frame");
+// Sample data only. The mockup uses a fixed date.
+const TODAY = "2027-01-01", DELIVERY = "2027-01-11", TOTAL = 45000;
+const customers = {
+  reg: { name: "Hillside Hardware", terms: "30", owes: 60000, limit: 200000 },
+  near: { name: "Lakeview Builders", terms: "30", owes: 85000, limit: 100000 },
+  hold: { name: "Corner Electrical", terms: "15", owes: 72000, limit: 80000, hold: "Payment is more than 60 days late" },
+  none: { name: "Walk-in Customer", terms: "now", owes: 0, limit: null },
+};
+const supplier = { name: "Northern Steel Supply", terms: "30" };
+const lines = [["BLT-1001", "Hex Bolt M8 (Box)", 50, 500], ["ELC-1043", "Copper Cable 2.5 mm", 10, 2000]];
+const hints = {
+  newso: "The Payment Terms list is replaced by a direct question. The customer's saved terms are selected in advance.",
+  so: "The credit limit is checked when the order is issued, because the order total is known at that point. Select Close to limit, then Issue Order. The credit days start when the shipment is completed.",
+  newpo: "Purchase orders use the same question. The current form has no payment field.",
+  po: "Edit Terms is new on purchase orders. The credit days start when the goods are received. The sample delivery date is January 11.",
+};
+const s = { scr: "newso", cust: "reg", role: "staff", dev: "desk", thm: "light" };
+// pay: "now", "15", "30", "60", or "date"
+const fresh = (terms) => ({ pay: terms, date: "", status: "Draft", delivered: "", paid: 0, approved: false });
+const orders = { so: fresh("30"), po: fresh("30") };
+let modal = null, draft = null, last = "30";
+
+const kind = () => (s.scr.endsWith("so") ? "so" : "po");
+const isSo = () => kind() === "so";
+const cust = () => customers[s.cust];
+const money = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2 });
+const plus = (d, from = TODAY) => new Date(Date.parse(from) + d * 864e5).toISOString().slice(0, 10);
+const long = (iso) => new Date(iso).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+const dueOf = (o) => (o.pay === "now" ? TODAY : o.pay === "date" ? o.date : o.delivered ? plus(Number(o.pay), o.delivered) : "");
+const waits = (o) => !["now", "date"].includes(o.pay) && !o.delivered;
+const dueText = (o) => (waits(o) ? `${o.pay} days after delivery` : long(dueOf(o)));
+const termText = (o) => (o.pay === "now" ? "Pay now" : "On credit");
+const left = (o) => TOTAL - o.paid;
+
+function meter(owes, extra, limit) {
+  const all = owes + extra, over = all > limit, w = (n) => Math.min(100, (n / Math.max(limit, all)) * 100);
+  return `<div class="meter${over ? " over" : ""}" role="img" aria-label="${money(all)} of ${money(limit)} used"><i style="width:${w(owes)}%"></i>${extra ? `<i style="width:${w(extra)}%"></i>` : ""}</div>`;
+}
+function payBlock(o) {
+  const so = isSo(), credit = o.pay !== "now", c = cust();
+  const day = (v, l) => `<label><input type="radio" name="days" id="d-${v}" value="${v}" ${o.pay === v ? "checked" : ""}><span>${l}</span></label>`;
+  const due = dueOf(o);
+  return `<fieldset class="pay"><legend>${so ? "How will the customer pay?" : "How will you pay the supplier?"}</legend>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="how" id="h-now" value="now" ${credit ? "" : "checked"}><span><b>Pay now</b><span class="note">Payment is due today</span></span></label>
+      <label class="opt"><input type="radio" name="how" id="h-credit" value="credit" ${credit ? "checked" : ""}><span><b>On credit</b><span class="note">${so ? "The customer pays later" : "You pay the supplier later"}</span></span></label>
+    </div>
+    ${credit ? `<fieldset><legend>Pay within</legend><div class="days">${day("15", "15 days")}${day("30", "30 days")}${day("60", "60 days")}${day("date", "Choose a date")}</div></fieldset>
+      ${o.pay === "date" ? `<label class="lb">Due date<input class="fld" type="date" id="due" min="${TODAY}" value="${o.date}" required></label>` : ""}
+      ${waits(o) ? `<p class="due">Payment is due <b>${o.pay} days after ${so ? "delivery" : "you receive the goods"}</b>.</p>` : due ? `<p class="due">Payment is due on <b>${long(due)}</b>${o.delivered && o.pay !== "date" ? `, ${o.pay} days after delivery` : ""}.</p>` : ""}
+      ${so ? (c.limit ? `<div class="lim"><div><span>${c.name} owes <b class="mono">${money(c.owes)}</b></span><span class="note">Limit <span class="mono">${money(c.limit)}</span></span></div>${meter(c.owes, 0, c.limit)}<p class="note"><span class="mono">${money(Math.max(0, c.limit - c.owes))}</span> LKR of credit is available before this order.</p></div>` : `<p class="note">This customer has no credit limit.</p>`) : ""}`
+    : `<p class="note">${so ? "The order remains unpaid until you record the payment on the order." : "The order remains unpaid until you record the payment to the supplier."}</p>`}
+  </fieldset>`;
+}
+const wrap = (title, body, acts) => `<div class="shade"><form class="card modal" role="dialog" aria-modal="true" aria-labelledby="mt" novalidate><h2 id="mt">${title}</h2><div class="form">${body}</div><div class="acts">${acts}</div></form></div>`;
+const cancel = '<button type="button" class="btn" data-a="close">Cancel</button>';
+
+function newForm() {
+  const so = isSo(), held = so && cust().hold, o = orders[kind()];
+  const who = so
+    ? `<label class="lb">Customer<select class="fld" id="who">${Object.entries(customers).map(([k, c]) => `<option value="${k}" ${k === s.cust ? "selected" : ""}>${c.name}</option>`).join("")}</select></label>`
+    : `<label class="lb">Supplier<select class="fld"><option>${supplier.name}</option></select></label>`;
+  return wrap(so ? "Create Sales Order" : "New Purchase Order",
+    `${who}
+    ${held ? `<div class="al bad" role="alert"><b>This customer is on credit hold.</b> ${cust().hold}. New orders are blocked until the hold is removed.</div>` : `<div id="pay">${payBlock(o)}</div>`}
+    <div class="two"><label class="lb">${so ? "Customer PO Ref" : "Supplier Reference"}<input class="fld"></label><label class="lb">${so ? "Target Ship Date" : "Target Delivery Date"}<input class="fld" type="date" min="${TODAY}"></label></div>
+    <label class="lb">Description<input class="fld"></label>`,
+    `<button type="button" class="btn" data-a="cancelnew">Cancel</button><button class="btn p" data-a="create" ${held ? "disabled" : ""}>${so ? "Create Order" : "Create PO"}</button>`);
+}
+function dialog(o) {
+  const c = cust(), after = c.owes + left(o);
+  if (modal === "terms") return wrap("Edit Payment Terms", `<div id="pay">${payBlock(draft)}</div>`, `${cancel}<button class="btn p" data-a="saveterms">Save Terms</button>`);
+  if (modal === "record") return wrap(isSo() ? "Record Payment" : "Record Supplier Payment",
+    `<label class="lb">Amount (LKR)<input class="fld mono" id="amt" type="number" min="0.01" max="${left(o)}" step="0.01" value="${left(o).toFixed(2)}"></label><p class="note" id="amterr" role="alert">Balance due: ${money(left(o))} LKR</p>`,
+    `${cancel}<button class="btn p" data-a="saverecord">Record Payment</button>`);
+  if (modal === "hold") return wrap("Customer on Credit Hold", `<div class="al bad"><b>This order cannot be issued on credit.</b> ${c.hold}.</div><p>Collect the full payment of <b class="mono">${money(left(o))}</b> LKR, or remove the hold on the customer page.</p>`, `${cancel}<button type="button" class="btn p" data-a="record">Record Payment</button>`);
+  if (modal === "limit") {
+    const over = after - c.limit, mgr = s.role === "mgr";
+    return wrap("Credit Limit Exceeded",
+      `<p>Issuing this order would place ${c.name} <b class="mono">${money(over)}</b> LKR over the credit limit.</p>
+      ${meter(c.owes, left(o), c.limit)}
+      <div class="sum"><div><span>Owed before this order</span><span class="mono">${money(c.owes)}</span></div><div><span>This order</span><span class="mono">${money(left(o))}</span></div><div class="t"><span>Total after issue</span><span class="mono">${money(after)}</span></div><div><span>Credit limit</span><span class="mono">${money(c.limit)}</span></div></div>
+      ${mgr ? `<label class="lb">Reason for approval<input class="fld" id="why" maxlength="250"></label><p class="note" id="whyerr" role="alert">The reason is saved in the audit log.</p>` : `<div class="al warn">Collect at least <b class="mono">${money(over)}</b> LKR now, or ask a manager to approve this order.</div>`}`,
+      `${cancel}<button type="button" class="btn${mgr ? "" : " p"}" data-a="record">Record Payment</button>${mgr ? '<button class="btn p" data-a="approve">Approve and Issue</button>' : ""}`);
+  }
+  return "";
+}
+function orderPage() {
+  const so = isSo(), o = orders[kind()], done = left(o) === 0, open = o.status === "Draft";
+  const st = done ? ["Paid", "ok"] : o.paid ? ["Partially paid", "warn"] : ["Unpaid", "neu"];
+  const limited = so && o.pay !== "now" && cust().limit && !done && open;
+  return `<div class="scr"><div class="top"><h1>${so ? "SO-1042" : "PO-0387"} <span class="bd ${open ? "neu" : "ok"}">${open ? "Draft" : o.delivered ? (so ? "Shipped" : "Received") : so ? "In progress" : "Placed"}</span></h1>${open ? `<button class="btn p" data-a="issue">${so ? "Issue Order" : "Place Order"}</button>` : o.delivered ? "" : `<button class="btn p" data-a="deliver">${so ? "Complete Shipment" : "Receive Items"}</button>`}</div>
+  <div class="page">
+    <dl class="card stats"><div><dt>${so ? "Customer" : "Supplier"}</dt><dd>${so ? cust().name : supplier.name}</dd></div><div><dt>Order Total</dt><dd class="mono">${money(TOTAL)}</dd></div><div><dt>Balance Due</dt><dd class="mono">${money(left(o))}</dd></div><div><dt>Due Date</dt><dd>${done ? "Paid" : dueText(o)}</dd></div></dl>
+    <section class="card sec"><div class="hd"><h2>${so ? "Payments and Credits" : "Supplier Payments"}</h2><span class="bd ${o.pay === "now" ? "neu" : "warn"}">${termText(o)}</span><span class="bd ${st[1]}">${st[0]}</span>${done ? "" : '<button class="btn r" data-a="record">Record Payment</button>'}</div>
+      <p>${done ? "This order is paid in full." : o.pay === "now" ? `Payment is due today, ${long(TODAY)}.` : `${so ? cust().name + " must pay" : "You must pay " + supplier.name} <b class="mono">${money(left(o))}</b> LKR ${waits(o) ? "" : "by "}<b>${dueText(o)}</b>${o.delivered ? `. Delivered on ${long(o.delivered)}` : ""}.`} ${done ? "" : '<button class="lnk" data-a="terms">Edit Terms</button>'}</p>
+      ${o.approved ? '<p class="note">A manager approved this order above the credit limit.</p>' : ""}
+      ${limited ? `<div class="lim"><div><span>Owed after this order <b class="mono">${money(cust().owes + left(o))}</b></span><span class="note">Limit <span class="mono">${money(cust().limit)}</span></span></div>${meter(cust().owes, left(o), cust().limit)}</div>` : ""}
+    </section>
+    <section class="card sec"><h2 style="font-size:15px;font-weight:600">Order Line Items</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th class="n">Quantity</th><th class="n">Price</th><th class="n">Total</th></tr></thead><tbody>${lines.map(([a, b, q, p]) => `<tr><td class="mono">${a}</td><td>${b}</td><td class="n mono">${q}</td><td class="n mono">${money(p)}</td><td class="n mono">${money(q * p)}</td></tr>`).join("")}</tbody></table></div></section>
+  </div></div>${dialog(o)}`;
+}
+function render(focus) {
+  document.querySelectorAll(".sg").forEach((g) => g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === s[g.dataset.k])));
+  frame.className = `dev ${s.thm}${s.dev === "phone" ? " phone" : ""}`;
+  $("hint").textContent = hints[s.scr];
+  frame.innerHTML = s.scr.startsWith("new") ? `<div class="scr"><div class="top"><h1>${isSo() ? "Sales Orders" : "Purchase Orders"}</h1></div></div>${newForm()}` : orderPage();
+  if (focus) (typeof focus === "string" ? $(focus) : frame.querySelector(".modal input:checked,.modal input,.modal .btn"))?.focus();
+}
+let timer;
+function toast(text) {
+  frame.querySelector(".toast")?.remove();
+  frame.insertAdjacentHTML("beforeend", '<div class="toast" role="status"></div>');
+  frame.querySelector(".toast").textContent = text;
+  clearTimeout(timer); timer = setTimeout(() => frame.querySelector(".toast")?.remove(), 3500);
+}
+const reset = () => { orders.so = fresh(cust().terms); orders.po = fresh(supplier.terms); modal = null; };
+const open = (m) => { modal = m; render(true); };
+function finish(text) { orders[kind()].status = "Open"; modal = null; render(); toast(text); }
+
+document.querySelector(".ctl").onclick = (e) => {
+  const k = e.target.closest(".sg")?.dataset.k, v = e.target.dataset.v;
+  if (!v) return;
+  s[k] = v;
+  if (k === "cust" || k === "scr") reset();
+  render();
+};
+frame.addEventListener("change", (e) => {
+  const t = e.target, o = modal === "terms" ? draft : orders[kind()];
+  if (t.id === "who") { s.cust = t.value; reset(); return render("who"); }
+  if (t.name === "how") o.pay = t.value === "now" ? "now" : last;
+  else if (t.name === "days") { o.pay = last = t.value; if (o.pay === "date" && !o.date) o.date = plus(45); }
+  else if (t.id === "due") o.date = t.value;
+  else return;
+  // Only this block is drawn again, so other fields keep their values.
+  const id = t.id; $("pay").innerHTML = payBlock(o); $(id)?.focus();
+});
+frame.addEventListener("submit", (e) => { e.preventDefault(); frame.querySelector(".acts [data-a]:not([type=button])")?.click(); });
+frame.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, so = isSo(), o = orders[kind()], c = cust();
+  if (b.type !== "button") e.preventDefault();
+  if (a === "close") { modal = null; render(); }
+  else if (a === "cancelnew") { reset(); render(); }
+  else if (a === "create") { if (o.pay === "date" && !o.date) return $("due").focus(); s.scr = kind(); render(); toast(`${so ? "Sales" : "Purchase"} order created`); }
+  else if (a === "terms") { draft = { ...o }; open("terms"); }
+  else if (a === "saveterms") { if (draft.pay === "date" && !draft.date) return $("due").focus(); o.pay = draft.pay; o.date = draft.date; modal = null; render(); toast(`Terms updated. Due ${dueText(o)}`); }
+  else if (a === "record") open("record");
+  else if (a === "saverecord") {
+    const n = Number($("amt").value);
+    if (!(n > 0 && n <= left(o))) { $("amterr").textContent = `Enter an amount between 0.01 and ${money(left(o))}.`; return $("amt").focus(); }
+    o.paid += n; modal = null; render(); toast("Payment recorded");
+  }
+  else if (a === "deliver") { o.delivered = DELIVERY; render(); toast(`${so ? "Shipped" : "Received"} on ${long(DELIVERY)}${left(o) ? `. Due ${dueText(o)}` : ""}`); }
+  else if (a === "issue") {
+    if (so && c.hold && left(o)) return open("hold");
+    if (so && c.limit && c.owes + left(o) > c.limit) return open("limit");
+    finish(so ? "Order issued" : "Order placed");
+  }
+  else if (a === "approve") { if (!$("why").value.trim()) { $("whyerr").textContent = "Enter a reason for the approval."; return $("why").focus(); } o.approved = true; finish("Order approved and issued"); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modal) { modal = null; render(); } });
+render();
+}
+</script>
+</body>
+</html>
