@@ -50,6 +50,7 @@ import {
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useOrderAction } from "@/lib/use-order-action";
+import { getTodayLocalISO } from "@/components/appointments/appointment-helpers";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
@@ -60,6 +61,10 @@ import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
+
+function isLineUntouched(line: { allocated: number; shipped: number }) {
+  return Number(line.allocated) === 0 && Number(line.shipped) === 0;
+}
 
 export default function SalesOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -98,7 +103,7 @@ export default function SalesOrderDetailPage() {
   const [completeForm, setCompleteForm] = useState({
     trackingNumber: "",
     invoiceNumber: "",
-    shipmentDate: new Date().toISOString().slice(0, 10),
+    shipmentDate: getTodayLocalISO(),
   });
   const [showInvoiceDialog, setShowInvoiceDialog] = useState(false);
 
@@ -166,6 +171,8 @@ export default function SalesOrderDetailPage() {
   const serviceLines = so.lines.filter((l) => l.itemType === "SERVICE");
   const hasGoods = so.lines.some((l) => l.itemType !== "SERVICE");
   const servicesOutstanding = serviceLines.some((l) => Number(l.shipped) < Number(l.quantity));
+  // Goods shipped or services delivered can no longer be cancelled, only closed at that quantity.
+  const partlyFulfilled = so.lines.some((l) => Number(l.shipped) > 0);
   const canUndoServices =
     hasPermission("ADMIN:UPDATE") &&
     (so.status === "IN_PROGRESS" || so.status === "SHIPPED") &&
@@ -259,7 +266,7 @@ export default function SalesOrderDetailPage() {
                     disabled={busy}
                     onClick={() => setConfirmCancelOpen(true)}
                   >
-                    <XCircle className="h-4 w-4" /> Cancel
+                    <XCircle className="h-4 w-4" /> {partlyFulfilled ? "Close Remaining" : "Cancel"}
                   </Button>
                 </>
               )}
@@ -500,7 +507,7 @@ export default function SalesOrderDetailPage() {
                           Deallocate
                         </Button>
                       )}
-                      {Number(line.allocated) === 0 && Number(line.shipped) === 0 && (
+                      {(isLineUntouched(line) || line.salePrice == null) && (
                         <>
                           <Button
                             type="button"
@@ -516,15 +523,17 @@ export default function SalesOrderDetailPage() {
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button
-                            type="button"
-                            variant="destructive-outline"
-                            size="icon-sm"
-                            onClick={() => setDeleteLineTarget(line)}
-                            title="Delete line"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {isLineUntouched(line) && (
+                            <Button
+                              type="button"
+                              variant="destructive-outline"
+                              size="icon-sm"
+                              onClick={() => setDeleteLineTarget(line)}
+                              title="Delete line"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>
@@ -577,7 +586,7 @@ export default function SalesOrderDetailPage() {
                         Deallocate ({line.allocated})
                       </Button>
                     )}
-                    {Number(line.allocated) === 0 && Number(line.shipped) === 0 && (
+                    {(isLineUntouched(line) || line.salePrice == null) && (
                       <>
                         <Button
                           type="button"
@@ -587,20 +596,23 @@ export default function SalesOrderDetailPage() {
                             setEditLine(line);
                             setEditLineQty(String(line.quantity));
                             setEditLinePrice(formatMoneyInput(line.salePrice));
+                            setEditLineDiscountPct(String(line.discountPercent ?? 0));
                           }}
                           aria-label="Edit line"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                          type="button"
-                          variant="destructive-outline"
-                          size="sm"
-                          onClick={() => setDeleteLineTarget(line)}
-                          aria-label="Delete line"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {isLineUntouched(line) && (
+                          <Button
+                            type="button"
+                            variant="destructive-outline"
+                            size="sm"
+                            onClick={() => setDeleteLineTarget(line)}
+                            aria-label="Delete line"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -706,7 +718,7 @@ export default function SalesOrderDetailPage() {
                               setCompleteForm({
                                 trackingNumber: shp.trackingNumber ?? "",
                                 invoiceNumber: shp.invoiceNumber ?? "",
-                                shipmentDate: shp.shipmentDate ?? new Date().toISOString().slice(0, 10),
+                                shipmentDate: shp.shipmentDate ?? getTodayLocalISO(),
                               });
                               setCompleteShipmentTarget(shp);
                             }}
@@ -1144,6 +1156,7 @@ export default function SalesOrderDetailPage() {
                     <Label>Shipment Date</Label>
                     <Input
                       type="date"
+                      max={getTodayLocalISO()}
                       value={completeForm.shipmentDate}
                       onChange={(e) => setCompleteForm({ ...completeForm, shipmentDate: e.target.value })}
                     />
@@ -1361,15 +1374,19 @@ export default function SalesOrderDetailPage() {
         <ConfirmDialog
           open={confirmCancelOpen}
           onOpenChange={setConfirmCancelOpen}
-          title={`Cancel sales order ${so.reference}?`}
-          description="This will cancel the sales order and release unshipped allocations."
+          title={partlyFulfilled ? `Close remaining quantity on ${so.reference}?` : `Cancel sales order ${so.reference}?`}
+          description={
+            partlyFulfilled
+              ? "The order will end at the quantity already shipped or delivered. The customer still owes the balance for it. Use a customer return if goods come back."
+              : "This will cancel the sales order and release allocated stock."
+          }
           cancelLabel="Keep Order"
-          confirmLabel="Cancel Order"
+          confirmLabel={partlyFulfilled ? "Close Remaining" : "Cancel Order"}
           onConfirm={() => {
             setConfirmCancelOpen(false);
             void runAction(
-              () => apiFetch(`/api/v1/sales-orders/${soId}/cancel`, { method: "POST" }),
-              `Sales order ${so.reference} cancelled`,
+              () => apiFetch(`/api/v1/sales-orders/${soId}/${partlyFulfilled ? "close-remaining" : "cancel"}`, { method: "POST" }),
+              partlyFulfilled ? `Remaining quantity closed on ${so.reference}` : `Sales order ${so.reference} cancelled`,
               "info"
             );
           }}

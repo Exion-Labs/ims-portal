@@ -68,6 +68,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   RECEIVE: "Receive",
   COMPLETE: "Complete",
   CANCEL: "Cancel",
+  CLOSE_REMAINING: "Close Remaining",
   HOLD: "Hold",
   RESUME: "Resume",
   ALLOCATE: "Allocate",

@@ -762,7 +762,7 @@ export default function ReturnOrderDetailPage() {
             <FormField label="Quantity" required>
               <Input type="number" step="any" min="0.0001" required value={lineQty} onChange={(e) => setLineQty(e.target.value)} />
             </FormField>
-            <FormField label={`Unit Credit (${rma.currency})`} hint="Leave blank to auto-fill from SO">
+            <FormField label={`Unit Credit (${rma.currency})`} hint="Leave blank to use the sales order price. Required if there is none; enter 0 for no credit.">
               <Input
                 type="number"
                 step="any"

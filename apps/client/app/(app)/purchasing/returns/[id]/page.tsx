@@ -624,7 +624,7 @@ export default function PurchaseReturnDetailPage() {
             <FormField label="Qty" required>
               <Input type="number" step="any" min="0.0001" required value={lineQty} onChange={(e) => setLineQty(e.target.value)} />
             </FormField>
-            <FormField label={`Unit Debit (${rtv.currency})`}>
+            <FormField label={`Unit Debit (${rtv.currency})`} hint="Leave blank to use the purchase price. Required if there is none.">
               <Input
                 type="number"
                 step="any"

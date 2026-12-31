@@ -369,7 +369,7 @@ export default function PurchaseOrderDetailPage() {
     }
   }
 
-  async function handleTransition(action: "place" | "hold" | "cancel") {
+  async function handleTransition(action: "place" | "hold" | "cancel" | "close-remaining") {
     if (!po) return;
     setActionError(null);
     try {
@@ -381,6 +381,7 @@ export default function PurchaseOrderDetailPage() {
       setSelectionResetKey((k) => k + 1);
       if (action === "place") toast.success("Purchase order placed", { description: updated.reference });
       else if (action === "cancel") toast.info("Purchase order cancelled", { description: updated.reference });
+      else if (action === "close-remaining") toast.info("Remaining quantity closed", { description: updated.reference });
       else toast.info("Purchase order put on hold", { description: updated.reference });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : `Failed to ${action} order`);
@@ -455,6 +456,8 @@ export default function PurchaseOrderDetailPage() {
     hasPermission("ORDER:UPDATE") && po.status !== "COMPLETE" && po.status !== "CANCELLED";
   const canEditOrderDiscount =
     canEditLines && po.lines.every((l) => Number(l.received) === 0);
+  // Goods already received can no longer be cancelled, only closed at that quantity.
+  const partlyReceived = po.lines.some((l) => Number(l.received) > 0);
   const canReceive =
     hasPermission("ORDER:UPDATE") && (po.status === "PLACED" || po.status === "IN_PROGRESS");
   const openReceiveLines = po.lines.filter((l) => Number(l.remaining) > 0);
@@ -465,7 +468,7 @@ export default function PurchaseOrderDetailPage() {
   const linePricePlaceholder = selectedSpMeta
     ? selectedAutoBreak
       ? `Auto: ${formatMoney(selectedAutoBreak.unitPrice)} ${po.currency}/pack`
-      : `Auto: 0.00 (no break)`
+      : `Enter price (0 if free)`
     : `Auto (${po.currency}/pack)`;
 
   const poLineColumns: ColumnDef<PurchaseOrderLineView>[] = [
@@ -716,7 +719,7 @@ export default function PurchaseOrderDetailPage() {
                     className="flex-1 lg:flex-initial"
                   >
                     <XCircle className="h-4 w-4" />
-                    <span>Cancel</span>
+                    <span>{partlyReceived ? "Close Remaining" : "Cancel"}</span>
                   </Button>
                 )}
             </>
@@ -878,6 +881,7 @@ export default function PurchaseOrderDetailPage() {
                 inputMode="decimal"
                 step="any"
                 min="0"
+                required={selectedSpMeta != null && !selectedAutoBreak}
                 value={linePrice}
                 onChange={(e) => setLinePrice(e.target.value)}
                 placeholder={linePricePlaceholder}
@@ -1252,13 +1256,17 @@ export default function PurchaseOrderDetailPage() {
         <ConfirmDialog
           open={confirmCancelOpen}
           onOpenChange={setConfirmCancelOpen}
-          title={`Cancel purchase order ${po.reference}?`}
-          description="This will mark the purchase order as CANCELLED. Received stock will not be reversed."
+          title={partlyReceived ? `Close remaining quantity on ${po.reference}?` : `Cancel purchase order ${po.reference}?`}
+          description={
+            partlyReceived
+              ? "The order will end at the quantity already received. You still owe the supplier for it. Use a supplier return to send goods back."
+              : "This will cancel the purchase order and remove its quantity on order."
+          }
           cancelLabel="Keep Order"
-          confirmLabel="Cancel Order"
+          confirmLabel={partlyReceived ? "Close Remaining" : "Cancel Order"}
           onConfirm={() => {
             setConfirmCancelOpen(false);
-            void handleTransition("cancel");
+            void handleTransition(partlyReceived ? "close-remaining" : "cancel");
           }}
         />
 

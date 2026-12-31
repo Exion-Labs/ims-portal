@@ -126,4 +126,25 @@ describe("service item pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo Service Delivery" }));
     expect(await screen.findByRole("button", { name: "Undo Delivery" })).toBeDisabled();
   });
+
+  it("closes the remaining quantity instead of cancelling a partly fulfilled order", async () => {
+    respond({ "/api/v1/sales-orders/x1": order("IN_PROGRESS", [line("a", "GOODS", 1), line("b", "GOODS", 0)]) });
+    renderWithQueryClient(<SalesOrderDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Close Remaining" }));
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Close Remaining" }).at(-1)!);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("/api/v1/sales-orders/x1/close-remaining", expect.objectContaining({ method: "POST" }))
+    );
+  });
+
+  it("still cancels an order when nothing has moved", async () => {
+    respond({ "/api/v1/sales-orders/x1": order("IN_PROGRESS", [line("a", "GOODS", 0)]) });
+    renderWithQueryClient(<SalesOrderDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel Order" }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("/api/v1/sales-orders/x1/cancel", expect.objectContaining({ method: "POST" }))
+    );
+  });
 });

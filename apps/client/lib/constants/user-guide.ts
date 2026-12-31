@@ -337,7 +337,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Check Out a Visit",
         description:
-          "Select Checkout to bill the booked services, add products, apply a discount, and record payment in one step. Registered clients may leave a balance on their account. Walk-in guests pay in full. To correct a bill that contains only services, undo the service delivery and void the payments on the sales order, cancel it, and then reopen the appointment. Cancelling does not put sold products back in stock, so record a return for products.",
+          "Select Checkout to bill the booked services, add products, apply a discount, and record payment in one step. Registered clients may leave a balance on their account. Walk-in guests pay in full. To correct a bill that contains only services, undo the service delivery and void the payments on the sales order, cancel it, and then reopen the appointment. An order with sold products cannot be cancelled, so record a return for the products.",
       },
     ],
   },
