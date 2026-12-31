@@ -57,6 +57,7 @@ import {
 import { notifyAuthSignedOut } from "@ims/api-client";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
+import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { useCurrentRecordTitle } from "@/lib/record-title";
 import { toggleColorMode, useTheme } from "@/lib/theme";
 import { CommandPalette } from "./command-palette";
@@ -448,6 +449,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main content area */}
         <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
+          <MaintenanceBanner />
           <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card pr-1.5 pl-3 lg:pr-5">
             <Tooltip>
               <TooltipTrigger asChild>

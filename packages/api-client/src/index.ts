@@ -1,6 +1,9 @@
 export * from "./types";
 export * from "./finance";
 
+/** Dispatched on the window when the backend rejects a request because of maintenance. */
+export const MAINTENANCE_EVENT = "ims:maintenance";
+
 type RefreshOutcome = "ok" | "unauthorized" | "error";
 
 let refreshPromise: Promise<RefreshOutcome> | null = null;
@@ -177,6 +180,9 @@ export async function apiFetch<T>(path: string, init?: ApiFetchOptions): Promise
       payload = await response.json();
     } catch {
       // ignore non-json error body
+    }
+    if (payload.code === "MAINTENANCE_MODE" && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(MAINTENANCE_EVENT));
     }
     throw new ApiError(
       response.status,

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMS Maintenance Mode mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* Token values are copied from packages/ui/src/themes.css (forklift, light and dark). */
+.light{color-scheme:light;--background:#F4F5F6;--foreground:#15181B;--card:#FFF;--primary:#FFCB05;--primary-foreground:#15181B;--muted:#ECEEF0;--muted-foreground:#464D54;--accent:#FFF1B8;--link:#0B5C94;--border:#DDE0E3;--border-strong:#C3C8CD;--input:#7C848C;--ring:#0B5C94;--brand-tint:#E1F0FA;--border-brand:#A9D0EA;--ok-bg:#DCFCE7;--ok:#166534;--ok-bd:#BBF7D0;--warn-bg:#FEF3C7;--warn:#92400E;--warn-bd:#FDE68A;--bad-bg:#FEE2E2;--bad:#991B1B;--bad-bd:#FECACA;--sb:#1E2226;--sb-muted:#C2C8CE;--sb-hover:#2B3036;--sb-border:#343A40}
+.dark{color-scheme:dark;--background:#121416;--foreground:#F3F4F5;--card:#1B1E21;--primary:#FFCB05;--primary-foreground:#15181B;--muted:#2C3136;--muted-foreground:#B4BBC2;--accent:#3D3410;--link:#7CC0F0;--border:#353B41;--border-strong:#4A525A;--input:#727C86;--ring:#FFCB05;--brand-tint:#0C2F45;--border-brand:#1F5B80;--ok-bg:#052E16;--ok:#4ADE80;--ok-bd:#166534;--warn-bg:#451A03;--warn:#FBBF24;--warn-bd:#92400E;--bad-bg:#450A0A;--bad:#F87171;--bad-bd:#991B1B;--sb:#0C0E0F;--sb-muted:#B4BBC2;--sb-hover:#1B1E21;--sb-border:#2A2F34}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:#3A4047;color:#15181B;font:400 13px/20px Overpass,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ring,#FFCB05);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.mono{font-family:"Overpass Mono",Consolas,monospace}
+
+/* Mockup controls: not part of the product */
+.ctl{flex:none;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:9px 14px;background:#15181B;color:#fff}
+.ctl label,.ctl fieldset{display:flex;align-items:center;gap:7px;border:0;margin:0;padding:0;color:#C2C8CE}
+.ctl select{height:30px;border:1px solid #4A525A;border-radius:6px;background:#24282C;color:#fff;padding:0 8px}
+.ctl .sg{display:flex;border:1px solid #4A525A;border-radius:6px;overflow:hidden}
+.ctl .sg button{border:0;height:28px;padding:0 11px;background:#24282C;color:#C2C8CE}.ctl .sg button[aria-pressed=true]{background:#FFCB05;color:#15181B;font-weight:600}
+.hint{flex:none;padding:6px 14px;background:#24282C;color:#E4E7EA;min-height:32px}
+.stage{flex:1;min-height:0;display:flex;justify-content:center}
+.dev{width:100%;height:100%;position:relative;overflow:hidden;container-type:inline-size;background:var(--background);color:var(--foreground)}
+.dev.phone{width:390px;max-width:100%}
+
+.btn{height:36px;padding:0 13px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.btn:hover{background:var(--muted)}
+.btn.p{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);font-weight:600}
+.btn.d{background:#C81E1E;border-color:#C81E1E;color:#fff;font-weight:600}
+.btn.s{height:28px;padding:0 10px}
+.lnk{border:0;background:none;padding:0;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.fld{height:36px;width:100%;border:1px solid var(--input);border-radius:8px;background:var(--card);padding:0 10px}
+textarea.fld{height:68px;padding:7px 10px;resize:vertical}
+.lb{display:grid;gap:4px;font-weight:500}.lb small{font-weight:400;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{background:var(--muted);text-align:left;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:8px 16px;white-space:nowrap}
+td{padding:10px 16px;border-top:1px solid var(--border);white-space:nowrap}.n{text-align:right}
+.bd{display:inline-block;border-radius:9px;padding:0 8px;font-size:12px;line-height:18px;font-weight:500;white-space:nowrap}
+.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}.neu{background:var(--muted);color:var(--muted-foreground)}.inf{background:var(--brand-tint);color:var(--link)}
+
+/* Announcement banner */
+.ban{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid}
+.ban svg{flex:none}.ban p{flex:1;min-width:0}.ban b{font-weight:600}
+.ban.info{background:var(--brand-tint);border-color:var(--border-brand)}.ban.info svg{color:var(--link)}
+.ban.soon{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.ban.done{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok)}
+.ban .btn{color:var(--foreground)}
+.x{flex:none;width:32px;height:32px;border:0;border-radius:6px;background:none;display:grid;place-items:center}.x:hover{background:#0001}
+
+/* Client shell */
+.app{height:100%;display:flex}
+.side{width:216px;flex:none;background:var(--sb);color:#fff;display:flex;flex-direction:column;padding:12px 10px}
+.ten{display:flex;align-items:center;gap:10px;padding:2px 4px 14px;font-weight:600}.ten i{width:30px;height:30px;border-radius:7px;background:#FFCB05;color:#15181B;display:grid;place-items:center;font-style:normal;font-size:12px}
+.nav{padding:7px 10px;border-radius:8px;color:var(--sb-muted);font-weight:500}.nav.on{background:#FFCB05;color:#15181B;font-weight:600}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{flex:none;height:56px;display:flex;align-items:center;gap:10px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--border)}
+.top h1{font-size:18px;line-height:24px;font-weight:600;flex:1}
+.page{flex:1;overflow:auto;padding:20px}
+.shade{position:absolute;inset:0;z-index:5;background:#0008;display:grid;place-items:center;padding:14px}
+.modal{width:min(460px,100%);max-height:100%;overflow:auto;box-shadow:0 12px 40px #0005}
+.modal h2{padding:15px 20px;font-size:16px;font-weight:600;border-bottom:1px solid var(--border)}
+.form{padding:16px 20px;display:grid;gap:13px}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border)}
+.auth{height:100%;display:flex;flex-direction:column}.auth>div:last-child{flex:1;display:grid;place-items:center;padding:16px;overflow:auto}
+.auth .card{width:min(420px,100%);padding:30px}.auth h1{font-size:18px;font-weight:600}.auth form{display:grid;gap:14px;margin-top:20px}
+.mark{width:36px;height:36px;border-radius:8px;background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;flex:none}
+
+/* Maintenance page */
+.lock{position:absolute;inset:0;z-index:10;background:var(--background);overflow:auto;display:flex;flex-direction:column}
+.lock .hd{padding:20px 24px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+.lock .bdy{flex:1;display:flex;flex-direction:column;justify-content:center;width:min(600px,100%);margin:0 auto;padding:24px}
+.lock h1{font-size:30px;line-height:38px;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+.lock .msg{margin-top:12px;font-size:16px;line-height:25px;color:var(--muted-foreground);max-width:56ch}
+.when{margin-top:26px;border-left:4px solid var(--primary);padding:2px 0 2px 16px}
+.when span{display:block;color:var(--muted-foreground)}.when b{display:block;font-size:22px;line-height:30px;font-weight:600}
+.keep{margin-top:26px;padding:12px 14px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);font-size:14px;line-height:21px}
+.live{margin-top:22px;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted-foreground)}
+.lock .ft{padding:18px 24px;text-align:center;font-size:12px}.lock .ft .lnk{color:var(--muted-foreground)}
+
+/* Platform console */
+.con{height:100%;overflow:auto}
+.pb{background:#6D28D9;color:#fff;text-align:center;font-size:12px;font-weight:500;padding:5px 14px}
+.lockbar{position:sticky;top:0;z-index:3;background:#991B1B;color:#fff;padding:8px 20px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center;font-weight:500}
+.lockbar button{border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:3px;padding:0}
+.wrap{max-width:1104px;margin:0 auto;padding:22px}
+.chd{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:22px}
+.chd h1{font-size:22px;line-height:30px;font-weight:700}.chd p{font-size:12px;color:var(--muted-foreground)}
+.tabs{display:flex;background:var(--muted);border-radius:8px;padding:3px;max-width:100%;overflow-x:auto}.tabs button{border:0;background:none;height:30px;padding:0 11px;border-radius:6px;font-size:12px;font-weight:500;color:var(--muted-foreground);white-space:nowrap}.tabs button[aria-selected=true]{background:var(--card);color:var(--foreground)}
+.state{padding:20px;margin-bottom:22px}
+.state.locked{border-color:var(--bad-bd)}
+.st{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-start;justify-content:space-between}
+.st h2{font-size:20px;line-height:28px;font-weight:600;margin-top:6px}.st p{color:var(--muted-foreground);max-width:60ch}
+.st .bts{display:flex;flex-wrap:wrap;gap:8px}
+.fx{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.fx span{display:block;font-size:12px;line-height:16px;color:var(--muted-foreground)}.fx b{font-size:15px;line-height:24px;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;margin-bottom:22px}
+.sec{font-size:15px;font-weight:600;padding:14px 20px;border-bottom:1px solid var(--border)}
+.f2{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.f2 .w{grid-column:1/-1}
+.pv{padding:18px 20px;display:grid;gap:8px}.pv>span{font-size:12px;color:var(--muted-foreground)}
+.pv .fr{border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--background);color:var(--foreground)}
+.pv .ban{border:0}.mini{padding:22px 24px}.mini h3{font-size:18px;line-height:25px;font-weight:700}.mini p{color:var(--muted-foreground);margin-top:5px}.mini .when{margin-top:14px}.mini .when b{font-size:15px;line-height:22px}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);padding:0;width:min(460px,94vw)}dialog::backdrop{background:#000A}
+dialog h2{font-size:16px;font-weight:600;padding:18px 20px 0}dialog p{padding:8px 20px 0;color:var(--muted-foreground)}dialog .acts{margin-top:18px}
+
+@container (max-width:760px){
+ .side{display:none}.top{padding:0 14px}.page{padding:14px}.hm{display:none}
+ .lock h1{font-size:25px;line-height:32px}.lock .bdy{justify-content:flex-start;padding-top:9vh}
+ .ban{align-items:flex-start}.ban svg{margin-top:2px}.x{width:44px;height:44px;margin:-10px -10px -10px 0}
+ .two,.f2{grid-template-columns:minmax(0,1fr)}.fx{grid-template-columns:1fr 1fr}.wrap{padding:14px}
+ .btn{height:44px}.fld{height:44px;font-size:16px}.auth .card{padding:20px}
+}
+</style>
+</head>
+<body>
+<div class="ctl" aria-label="Mockup controls">
+  <div class="sg" id="screens"></div>
+  <label>Stage <select id="phase"></select></label>
+  <label><input type="checkbox" id="phone"> Phone width</label>
+  <label id="darkL"><input type="checkbox" id="dark"> Dark mode</label>
+  <label id="testL"><input type="checkbox" id="test"> View as test tenant</label>
+</div>
+<div class="hint" id="hint"></div>
+<div class="stage"><div class="dev light" id="dev">
+
+  <section class="app" id="client">
+    <aside class="side" aria-label="Workspace">
+      <div class="ten"><i>LM</i>Lanka Motor Spares</div>
+      <div class="nav">Dashboard</div><div class="nav">Stock</div><div class="nav">Purchasing</div><div class="nav on">Sales</div><div class="nav">Appointments</div><div class="nav">Companies</div>
+    </aside>
+    <div class="main">
+      <div class="banner" role="status"></div>
+      <header class="top"><h1>Sales orders</h1><button class="btn p" id="new">New order</button></header>
+      <div class="page"><div class="card scroll"><table>
+        <thead><tr><th>Order</th><th>Customer</th><th class="hm">Date</th><th>Status</th><th class="n hm">Total (LKR)</th></tr></thead>
+        <tbody id="rows"></tbody></table></div></div>
+    </div>
+    <div class="shade" id="draft" hidden><div class="card modal" role="dialog" aria-label="New sales order">
+      <h2>New sales order</h2>
+      <div class="form">
+        <label class="lb">Customer<input class="fld" id="cust" value="Perera Auto Works"></label>
+        <label class="lb">Reference<input class="fld" value="PO-7741"></label>
+        <label class="lb">Notes<textarea class="fld">Deliver before noon. Ask for Nimal at the gate.</textarea></label>
+      </div>
+      <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn p" data-close>Create order</button></div>
+    </div></div>
+  </section>
+
+  <section class="auth" id="login">
+    <div class="banner" role="status"></div>
+    <div><div class="card">
+      <div style="display:flex;gap:10px;align-items:center"><span class="mark" data-logo></span><div><h1>Sign in</h1><p style="font-size:12px;color:var(--muted-foreground)">Use your work email address.</p></div></div>
+      <form onsubmit="return false"><label class="lb">Email<input class="fld" type="email" autocomplete="off"></label><label class="lb">Password<input class="fld" type="password" autocomplete="off"></label><button class="btn p" id="signin">Sign in</button></form>
+    </div></div>
+  </section>
+
+  <section class="lock" id="lock" aria-label="Maintenance"></section>
+  <section class="con" id="console"></section>
+</div></div>
+<dialog id="dlg" class="dark"></dialog>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LOGO='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85M7 16.5l5-3M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3M17 16.5l4.74-2.85M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15M12 8l4.74-2.85M12 13.5V8"/></svg>';
+const ic=p=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const CAL=ic('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),CLK=ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),OK=ic('<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'),X=ic('<path d="M18 6 6 18M6 6l12 12"/>');
+const PH={normal:'1. Normal, nothing scheduled',announced:'2. Announced',soon:'3. 15 minutes before',due:'4. Planned time passed, not started',locked:'5. Maintenance started',over:'6. Longer than expected',done:'7. Maintenance ended'};
+const SC={client:'Client portal',login:'Sign-in page',console:'Platform console'};
+const HINT={
+ client:{normal:'Users see no change.',announced:'Scheduling adds a banner only. Every function still works. Select New order to open a form.',soon:'The banner can no longer be dismissed, and it asks users to save their work.',due:'The planned time has passed, but the system is not locked. Only the operator can lock it.',locked:'The page covers the portal without changing the address. An open form is kept underneath.',over:'The planned end has passed. The system remains locked until the operator ends maintenance.',done:'The user returns to the same screen. An open form still contains what was typed.'},
+ login:{normal:'',announced:'The announcement also appears before sign-in.',soon:'',due:'',locked:'Visitors see the maintenance page. Authorized testing opens the sign-in form.',over:'',done:''},
+ console:{normal:'Schedule a window, or start maintenance immediately. The preview updates as you type.',announced:'Customers see the banner only. Select Start maintenance when the release begins.',soon:'',due:'The console reminds the operator that maintenance has not started.',locked:'Customers are locked out. Wait for zero writes in progress, and then release.',over:'Extend the planned end, so that customers see a realistic time.',done:'The window is recorded in the history.'}};
+const S={screen:'console',phase:'normal',dark:false,phone:false,test:false,dismissed:false,signin:false,tab:'maintenance',writes:0,
+ date:'2027-01-10',start:'22:00',end:'22:30',notice:'24',tenant:'IMS Release Test',msg:'We are installing an update to sales and stock.'};
+for(const[k,v]of new URLSearchParams(location.hash.slice(1)))if(k in S)S[k]=v==='1'?true:v;
+const openAtLoad=location.hash.includes('draft');
+const t12=t=>{let[h,m]=t.split(':');h=+h;return`${h%12||12}:${m} ${h<12?'a.m.':'p.m.'}`};
+const day=()=>new Date(S.date+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+const isLocked=()=>S.phase==='locked'||S.phase==='over';
+const isSched=()=>['announced','soon','due'].includes(S.phase);
+
+function bannerHTML(ph,preview){
+ const m=S.msg?' '+esc(S.msg):'',x=preview?'':`<button class="x" data-dismiss aria-label="Dismiss">${X}</button>`;
+ if(ph==='announced')return`<div class="ban info">${CAL}<p><b>Scheduled maintenance:</b> ${day()}, ${t12(S.start)} to ${t12(S.end)} The system will be unavailable during this time.${m}</p>${x}</div>`;
+ if(ph==='soon')return`<div class="ban soon">${CLK}<p><b>Maintenance is planned to begin at ${t12(S.start)}</b> Save your work now.</p></div>`;
+ if(ph==='due')return`<div class="ban soon">${CLK}<p><b>Maintenance will begin shortly.</b> Save your work now.</p></div>`;
+ if(ph==='done')return`<div class="ban done">${OK}<p><b>Maintenance is complete.</b> Reload the page to use the latest version.</p><button class="btn s" data-dismiss>Reload</button>${x}</div>`;
+ return'';
+}
+function lockHTML(){
+ const over=S.phase==='over',form=S.screen==="client";
+ return`<div class="hd"><span class="mark">${LOGO}</span>IMS</div><div class="bdy">
+ <h1>${over?'Maintenance is taking longer than expected':'The system is unavailable during maintenance'}</h1>
+ ${S.msg?`<p class="msg">${esc(S.msg)}</p>`:''}
+ <div class="when"><span>${over?'Originally expected to end at':'Expected to end at'}</span><b>${t12(S.end)}, ${day()}</b></div>
+ ${form?'<p class="keep"><b>Keep this tab open.</b> Anything you were entering is still here and will be available when maintenance ends.</p>':''}
+ <p class="live"><span>This page will update automatically.</span><button class="lnk" data-check>Check now</button></p>
+ </div><div class="ft"><button class="lnk" data-testing>Authorized testing</button></div>`;
+}
+const HIST=[['December 20, 2026','10:00 p.m. to 10:30 p.m.','10:04 p.m. to 10:26 p.m.','Completed','ok'],['December 13, 2026','10:00 p.m. to 10:30 p.m.','10:02 p.m. to 10:51 p.m.','Completed','ok'],['December 6, 2026','10:00 p.m. to 10:30 p.m.','Not started','Canceled','neu']];
+function consoleHTML(){
+ const L=isLocked(),lockbar=L?`<div class="lockbar"><span>Maintenance is active. All customers are locked out.</span>${S.tab!=='maintenance'?'<button data-tab="maintenance">Open maintenance</button>':''}</div>`:'';
+ const tabs=['tenants','plans','outbox','audit','maintenance'].map(t=>`<button role="tab" aria-selected="${S.tab===t}" data-tab="${t}">${t.toUpperCase()}</button>`).join('');
+ let body;
+ if(S.tab!=='maintenance')body=`<div class="card state"><p style="color:var(--muted-foreground)">The existing ${S.tab} tab is unchanged. It is not drawn in this mockup.</p></div>`;
+ else{
+  const facts=a=>`<div class="fx">${a.map(([k,v,i])=>`<div><span>${k}</span><b${i?` id="${i}"`:''}>${v}</b></div>`).join('')}</div>`;
+  let state;
+  if(L)state=`<div class="card state locked"><div class="st"><div><span class="bd bad">Locked</span><h2>Maintenance is active</h2><p>${S.phase==='over'?'The planned end has passed. Extend it so that customers see a realistic time.':S.writes?'Some changes are still being saved. Wait for zero before you release.':'No changes are in progress. You can release now.'}</p></div>
+   <div class="bts"><button class="btn" data-act="extend">Extend by 15 minutes</button><button class="btn p" data-act="end">End maintenance</button></div></div>
+   ${facts([['Writes in progress',S.writes,'wr'],['Elapsed',S.phase==='over'?'37 minutes':'2 minutes'],['Planned end',t12(S.end)],['Test tenant',esc(S.tenant)]])}</div>`;
+  else if(isSched())state=`<div class="card state"><div class="st"><div><span class="bd ${S.phase==='due'?'warn':'inf'}">${S.phase==='due'?'Planned time passed':'Announced'}</span><h2>${day()}, ${t12(S.start)} to ${t12(S.end)}</h2><p>${S.phase==='due'?'Maintenance has not started and customers still have full access. Start it, edit the times, or cancel it.':'Customers see a banner and have full access. Nothing is locked until you start maintenance.'}</p></div>
+   <div class="bts"><button class="btn" data-act="cancel">Cancel window</button><button class="btn d" data-act="start">Start maintenance</button></div></div>
+   ${facts([['Banner shown from',S.notice+' hours before'],['Announced by','Platform Operator'],['Test tenant',esc(S.tenant)],['Writes in progress','4']])}</div>`;
+  else state=`<div class="card state"><div class="st"><div><span class="bd ok">Normal</span><h2>No maintenance is scheduled</h2><p>Customers have full access.</p></div><div class="bts"><button class="btn" data-act="start">Start now without notice</button></div></div></div>`;
+  const form=L?'':`<div class="two"><form class="card" onsubmit="return false"><h2 class="sec">${isSched()?'Edit announcement':'Schedule maintenance'}</h2><div class="f2">
+    <label class="lb w">Date<input class="fld" type="date" data-f="date" value="${S.date}"></label>
+    <label class="lb">Start<input class="fld" type="time" data-f="start" value="${S.start}"></label><label class="lb">Planned end<input class="fld" type="time" data-f="end" value="${S.end}"></label>
+    <label class="lb">Show banner from<select class="fld" data-f="notice">${[['2','2 hours before'],['24','24 hours before'],['48','48 hours before'],['168','1 week before']].map(o=>`<option value="${o[0]}"${S.notice==o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></label>
+    <label class="lb">Test tenant<select class="fld" data-f="tenant"><option>IMS Release Test</option><option${S.tenant==='None'?' selected':''}>None</option></select></label>
+    <label class="lb w">Message to customers<textarea class="fld" maxlength="500" data-f="msg">${esc(S.msg)}</textarea></label>
+    <p class="w" style="font-size:12px;line-height:17px;color:var(--muted-foreground)">Times are in Asia/Colombo. Customers see them in their own time zone.</p>
+   </div><div class="acts"><button class="btn p" data-act="schedule">${isSched()?'Save changes':'Schedule and announce'}</button></div></form>
+   <div class="card"><h2 class="sec">Customer preview</h2><div class="pv" id="pv"></div></div></div>`;
+  const hist=(S.phase==='done'?[[day().replace(/^\w+, /,'')+', 2027',`${t12(S.start)} to ${t12(S.end)}`,`${t12(S.start)} to ${t12(S.end)}`,'Completed','ok'],...HIST]:HIST).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>Platform Operator</td><td><span class="bd ${r[4]}">${r[3]}</span></td></tr>`).join('');
+  body=state+form+`<div class="card"><h2 class="sec">History</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Planned</th><th>Actual</th><th>Operator</th><th>Result</th></tr></thead><tbody>${hist}</tbody></table></div></div>`;
+ }
+ return`<div class="pb">Platform console · changes here affect customer tenants and are audited</div>${lockbar}<div class="wrap"><div class="chd"><div><h1>IMS Platform Control Plane</h1><p>Tenants, Plan Entitlements, Support Impersonation, Outbox &amp; Maintenance</p></div><div class="tabs" role="tablist">${tabs}</div></div>${body}</div>`;
+}
+function preview(){const p=$('#pv');if(p)p.innerHTML=`<span>After scheduling: banner only</span><div class="fr light">${bannerHTML('announced',true)}</div><span style="margin-top:8px">After you start maintenance: full page</span><div class="fr light mini"><h3>The system is unavailable during maintenance</h3>${S.msg?`<p>${esc(S.msg)}</p>`:''}<div class="when"><span>Expected to end at</span><b>${t12(S.end)}, ${day()}</b></div></div>`}
+function render(){
+ const con=S.screen==='console',L=isLocked();
+ $('#screens').innerHTML=Object.entries(SC).map(([k,v])=>`<button data-screen="${k}" aria-pressed="${S.screen===k}">${v}</button>`).join('');
+ $('#phase').value=S.phase;$('#dark').checked=S.dark;$('#phone').checked=S.phone;$('#test').checked=S.test;$('#darkL').hidden=con;$('#testL').hidden=S.screen!=='client';
+ $('#hint').textContent=S.screen==='client'&&L&&S.test?'The test tenant keeps full access, so that the release can be verified before customers return.':HINT[S.screen][S.phase]||HINT.client[S.phase];
+ $('#dev').className='dev '+(con||S.dark?'dark':'light')+(S.phone?' phone':'');
+ $('#client').hidden=S.screen!=='client';$('#login').hidden=S.screen!=='login';$('#console').hidden=!con;
+ const show=L&&((S.screen==='client'&&!S.test)||(S.screen==='login'&&!S.signin));
+ $('#lock').hidden=!show;if(show)$('#lock').innerHTML=lockHTML();
+ $('#client').inert=$('#login').inert=show;
+ const b=L?`<div class="ban soon">${CLK}<p><b>Maintenance is active.</b> ${S.screen==='login'?'Only authorized testers can continue.':'You have test access.'}</p></div>`:S.dismissed&&(S.phase==='announced'||S.phase==='done')?'':bannerHTML(S.phase);
+ document.querySelectorAll('.banner').forEach(e=>e.innerHTML=b);
+ if(con){$('#console').innerHTML=consoleHTML();preview()}
+}
+let timer;
+function go(ph){S.phase=ph;S.dismissed=S.signin=false;clearInterval(timer);S.writes=ph==='locked'?3:0;
+ if(ph==='locked')timer=setInterval(()=>{S.writes--;if(S.writes<=0){S.writes=0;clearInterval(timer)}if(S.screen==='console'&&S.tab==='maintenance')render()},1500);
+ render()}
+function ask(t,p,label,cls,fn){const d=$('#dlg');d.innerHTML=`<h2>${t}</h2><p>${p}</p><div class="acts"><button class="btn" data-no>Back</button><button class="btn ${cls}" data-yes>${label}</button></div>`;d.showModal();d.querySelector('[data-no]').onclick=()=>d.close();d.querySelector('[data-yes]').onclick=()=>{d.close();fn()}}
+const ACT={schedule(){go(isSched()?S.phase:'announced')},
+ start(){ask('Start maintenance now?','All customers will lose access immediately, including API clients. Background jobs and email will pause. The system stays locked until you end maintenance.','Lock all customers out','d',()=>go('locked'))},
+ end(){ask('End maintenance?','Customers will regain access, and queued email and events will be processed. Confirm that you have verified the release in the test tenant.','Restore access','p',()=>go('done'))},
+ cancel(){ask('Cancel this window?','The banner will be removed. Customers will not be locked out.','Cancel window','d',()=>go('normal'))},
+ extend(){let[h,m]=S.end.split(':').map(Number);m+=15;S.end=`${String((h+(m>59))%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;S.phase='locked';render()}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.screen){S.screen=d.screen;S.signin=false;render()}else if(d.tab){S.tab=d.tab;render()}else if(d.act)ACT[d.act]();
+ else if('dismiss'in d){S.dismissed=true;render()}else if('check'in d){b.textContent='Checked just now'}
+ else if('testing'in d){S.screen='login';S.signin=true;render()}else if('close'in d){$('#draft').hidden=true}
+ else if(b.id==='new'){$('#draft').hidden=false}else if(b.id==='signin'){S.test=isLocked();S.screen='client';render()}});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&e.target.value!==undefined){if(['date','start','end'].includes(f)&&!e.target.value)return;S[f]=e.target.value;preview()}});
+$('#phase').innerHTML=Object.entries(PH).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('#phase').onchange=e=>go(e.target.value);for(const k of['dark','phone','test'])$('#'+k).onchange=e=>{S[k]=e.target.checked;render()};
+$('[data-logo]').innerHTML=LOGO;
+$('#rows').innerHTML=[['SO-1048','Perera Auto Works','Jan 9','Pending','warn','48,500.00'],['SO-1047','Kandy Tyre House','Jan 9','Shipped','ok','126,900.00'],['SO-1046','Silva and Sons','Jan 8','Shipped','ok','18,250.00'],['SO-1045','Galle Road Motors','Jan 8','Draft','neu','73,400.00'],['SO-1044','Perera Auto Works','Jan 7','Shipped','ok','9,800.00']].map(r=>`<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td class="hm">${r[2]}</td><td><span class="bd ${r[4]}">${r[3]}</span></td><td class="n mono hm">${r[5]}</td></tr>`).join('');
+if(openAtLoad)$('#draft').hidden=false;
+render();
+</script>
+</body>
+</html>
