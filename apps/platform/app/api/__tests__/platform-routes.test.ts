@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST as platformLoginPost } from "../platform/v1/auth/login/route";
-import { GET as platformProxyGet, POST as platformProxyPost } from "../platform/[...path]/route";
+import { GET as platformProxyGet, POST as platformProxyPost, PUT as platformProxyPut } from "../platform/[...path]/route";
 
 describe("platform BFF routes", () => {
   const originalFetch = globalThis.fetch;
@@ -105,5 +105,21 @@ describe("platform BFF routes", () => {
       params: Promise.resolve({ path: ["v1", "tenants"] }),
     });
     expect(fetchMock.mock.calls[1][1].body).toBe(JSON.stringify({ name: "Test" }));
+  });
+
+  it("passes through a 204 response when a tenant feature is saved", async () => {
+    cookieGetMock.mockReturnValue({ value: "plat-jwt" });
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 })) as unknown as typeof fetch;
+
+    const res = await platformProxyPut(
+      new NextRequest("http://localhost:3001/api/platform/v1/tenants/t1/features/BARCODES", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      { params: Promise.resolve({ path: ["v1", "tenants", "t1", "features", "BARCODES"] }) }
+    );
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe("");
   });
 });
