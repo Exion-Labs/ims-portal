@@ -109,7 +109,7 @@ function StockAndLocationsPageContent() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchParts = useMemo(
-    () => fetchPartOptions({ baseCurrency: me?.baseCurrency }),
+    () => fetchPartOptions({ itemType: "GOODS", baseCurrency: me?.baseCurrency }),
     [me?.baseCurrency]
   );
 

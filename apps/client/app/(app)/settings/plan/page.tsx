@@ -3,6 +3,7 @@
 import React from "react";
 import { Card, Progress, StatusBadge } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
+import { getVerticalDisplayName } from "@/lib/vertical-labels";
 
 const QUOTA_LABELS: Record<string, string> = {
   MAX_USERS: "Active Users",
@@ -26,6 +27,8 @@ const FEATURE_LABELS: Record<string, string> = {
   PURCHASING: "Purchasing",
   MANUFACTURING: "Manufacturing",
   SALES: "Sales",
+  APPOINTMENTS: "Appointments",
+  WALK_IN_BOOKINGS: "Walk-In Bookings",
   RETURNS: "Returns",
   TRANSFERS: "Transfers",
   PRICING_ROLLUP: "Pricing Rollup",
@@ -55,31 +58,24 @@ export default function PlanAndFeaturesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Plan Header Card */}
+      {/* Workspace Capabilities Header Card (Plans UI intentionally hidden) */}
       <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-[18px] font-semibold text-foreground">
-                {me?.planName ?? "Starter"} Plan
+                Workspace Modules &amp; Capabilities
               </h2>
               <StatusBadge
-                label={me?.subscriptionStatus ?? "ACTIVE"}
-                tone="success"
+                label={getVerticalDisplayName(me?.businessVertical)}
+                tone="primary"
+                showDot={false}
               />
             </div>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              Read-only view of your tenant&apos;s active feature entitlements and resource quotas.
+              Read-only view of the modules and limits enabled for your organization.
             </p>
           </div>
-          {me?.subscriptionEndsAt && (
-            <div className="text-right text-[12px] text-muted-foreground">
-              Trial / Term Ends:{" "}
-              <span className="font-mono font-medium text-foreground">
-                {new Date(me.subscriptionEndsAt).toLocaleDateString()}
-              </span>
-            </div>
-          )}
         </div>
       </Card>
 

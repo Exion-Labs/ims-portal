@@ -8,6 +8,7 @@ import { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   apiFetch,
   CategoryView,
+  ItemType,
   PageResponse,
   PartView,
   StockSummaryView,
@@ -37,7 +38,9 @@ import {
   Input,
   internalSkuSchema,
   nonNegativeDecimalSchema,
+  optionalNonNegativeDecimalSchema,
   optionalTrimmed,
+  serviceMinutesSchema,
   StatusBadge,
   TreeExplorerPane,
   TruncatedText,
@@ -60,6 +63,24 @@ import {
   Plus,
 } from "lucide-react";
 
+function emptyPartForm(itemType: ItemType = "GOODS", categoryId = "") {
+  return {
+    itemType,
+    ipn: "",
+    name: "",
+    description: "",
+    categoryId,
+    unit: "",
+    minimumStock: "",
+    durationMins: "30",
+    bufferMins: "0",
+    sellingPrice: "",
+    purchaseable: true,
+    salable: true,
+    trackable: false,
+  };
+}
+
 function PartsCatalogPageContent() {
   const searchParams = useSearchParams();
   const initialCatId = searchParams.get("categoryId");
@@ -78,7 +99,7 @@ function PartsCatalogPageContent() {
   const [includeSubcategories, setIncludeSubcategories] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [quickFilter, setQuickFilter] = useState<
-    "all" | "salable" | "purchaseable" | "trackable" | "low_stock"
+    "all" | "services" | "goods" | "salable" | "purchaseable" | "trackable" | "low_stock"
   >("all");
 
   const [pageIndex, setPageIndex] = useState(0);
@@ -96,17 +117,9 @@ function PartsCatalogPageContent() {
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<CategoryView | null>(null);
 
   // Item form state (simplified for small business, defaults to purchaseable + salable)
-  const [partForm, setPartForm] = useState({
-    ipn: "",
-    name: "",
-    description: "",
-    categoryId: "",
-    unit: "",
-    minimumStock: "",
-    purchaseable: true,
-    salable: true,
-    trackable: false,
-  });
+  const defaultItemType: ItemType = me?.businessVertical === "SALON" ? "SERVICE" : "GOODS";
+  const [partForm, setPartForm] = useState(() => emptyPartForm());
+  const isServiceForm = partForm.itemType === "SERVICE";
   const [partFormError, setPartFormError] = useState<string | null>(null);
   const [partFieldErrors, setPartFieldErrors] = useState<Record<string, string>>({});
   const [submittingPart, setSubmittingPart] = useState(false);
@@ -140,6 +153,8 @@ function PartsCatalogPageContent() {
         params.set("categoryId", selectedCategoryId);
         params.set("includeSubcategories", String(includeSubcategories));
       }
+      if (quickFilter === "services") params.set("itemType", "SERVICE");
+      if (quickFilter === "goods") params.set("itemType", "GOODS");
       if (quickFilter === "salable") params.set("salable", "true");
       if (quickFilter === "purchaseable") params.set("purchaseable", "true");
       if (quickFilter === "trackable") params.set("trackable", "true");
@@ -187,6 +202,7 @@ function PartsCatalogPageContent() {
   const lowStockCount = useMemo(() => {
     const items = partsPage?.content ?? [];
     return items.filter((p) => {
+      if (p.itemType === "SERVICE") return false;
       const inStock = Number(stockSummaries[p.id]?.inStock ?? 0);
       const minStock = Number(p.minimumStock ?? 0);
       return inStock <= 0 || (minStock > 0 && inStock < minStock);
@@ -210,11 +226,14 @@ function PartsCatalogPageContent() {
         .string()
         .trim()
         .max(32, "Unit must be at most 32 characters")
-        .transform((v) => v || "pcs"),
+        .transform((v) => v || (isServiceForm ? "service" : "pcs")),
       minimumStock: nonNegativeDecimalSchema("Low Stock Alert Threshold", {
         integer: partForm.trackable,
         maxDecimals: 4,
       }),
+      durationMins: isServiceForm ? serviceMinutesSchema("Duration", 5, 1440) : z.string(),
+      bufferMins: isServiceForm ? serviceMinutesSchema("Buffer", 0, 240) : z.string(),
+      sellingPrice: optionalNonNegativeDecimalSchema("Selling Price", { maxDecimals: 6 }),
     });
     const parsed = validateWithZod(schema, {
       ...partForm,
@@ -239,30 +258,30 @@ function PartsCatalogPageContent() {
           categoryId: parsed.data.categoryId,
           revision: "A",
           unit: parsed.data.unit,
-          minimumStock: parsed.data.minimumStock,
           assembly: false,
-          component: true,
-          trackable: partForm.trackable,
-          purchaseable: partForm.purchaseable,
           salable: partForm.salable,
-          virtual: false,
+          itemType: partForm.itemType,
+          ...(isServiceForm
+            ? {
+                serviceDurationMins: parsed.data.durationMins,
+                serviceBufferMins: parsed.data.bufferMins,
+                ...(parsed.data.sellingPrice != null
+                  ? { metadata: { sellingPrice: parsed.data.sellingPrice } }
+                  : {}),
+              }
+            : {
+                minimumStock: parsed.data.minimumStock,
+                component: true,
+                trackable: partForm.trackable,
+                purchaseable: partForm.purchaseable,
+              }),
         }),
       });
       setShowCreatePart(false);
       toast.success("Item created", {
         description: `${created.ipn} — ${created.name}`,
       });
-      setPartForm({
-        ipn: "",
-        name: "",
-        description: "",
-        categoryId: selectedCategory && !selectedCategory.structural ? selectedCategory.id : "",
-        unit: "",
-        minimumStock: "",
-        purchaseable: true,
-        salable: true,
-        trackable: false,
-      });
+      setPartForm(emptyPartForm(partForm.itemType));
       await Promise.all([
         loadParts(),
         loadMetadata(),
@@ -429,6 +448,7 @@ function PartsCatalogPageContent() {
           const p = row.original;
           return (
             <div className="flex flex-nowrap gap-1">
+              {p.itemType === "SERVICE" && <StatusBadge label="Service" tone="warning" showDot={false} />}
               {p.purchaseable && <StatusBadge label="Buy" tone="success" showDot={false} />}
               {p.salable && <StatusBadge label="Sell" tone="primary" showDot={false} />}
               {p.trackable && <StatusBadge label="Serial" tone="violet" showDot={false} />}
@@ -439,9 +459,16 @@ function PartsCatalogPageContent() {
       {
         id: "inStock",
         meta: { align: "right" },
-        header: () => <div className="text-right">Quantity</div>,
+        header: () => <div className="text-right">Quantity / Duration</div>,
         cell: ({ row }) => {
           const p = row.original;
+          if (p.itemType === "SERVICE") {
+            return (
+              <div className="text-right font-mono text-[13px] tabular-nums text-[var(--text-muted)]">
+                {p.serviceDurationMins ? `${p.serviceDurationMins} min` : "—"}
+              </div>
+            );
+          }
           const summary = stockSummaries[p.id];
           const inStock = Number(summary?.inStock ?? 0);
           const minStock = Number(p.minimumStock ?? 0);
@@ -466,13 +493,15 @@ function PartsCatalogPageContent() {
 
   const openCreatePartModal = useCallback(() => {
     setPartFormError(null);
-    setPartForm((prev) => ({
-      ...prev,
-      categoryId:
-        selectedCategory && !selectedCategory.structural ? selectedCategory.id : "",
-    }));
+    setPartFieldErrors({});
+    setPartForm(
+      emptyPartForm(
+        defaultItemType,
+        selectedCategory && !selectedCategory.structural ? selectedCategory.id : ""
+      )
+    );
     setShowCreatePart(true);
-  }, [selectedCategory]);
+  }, [selectedCategory, defaultItemType]);
 
   const categoryTreeNodes = useMemo(
     () =>
@@ -506,6 +535,9 @@ function PartsCatalogPageContent() {
               { key: "category", label: "Category Name / Path", required: false },
               { key: "unit", label: "Unit of Measure (pcs, box, kg)", required: false },
               { key: "minimumStock", label: "Minimum Stock Alert", required: false },
+              { key: "itemType", label: "Item Type (GOODS/SERVICE)", required: false },
+              { key: "serviceDurationMins", label: "Service Duration (minutes)", required: false },
+              { key: "serviceBufferMins", label: "Service Buffer (minutes)", required: false },
               { key: "purchaseable", label: "Can be Purchased (true/false)", required: false },
               { key: "salable", label: "Can be Sold (true/false)", required: false },
             ]}
@@ -617,6 +649,8 @@ function PartsCatalogPageContent() {
               <FilterChipGroup
                 options={[
                   { id: "all", label: "All Items" },
+                  { id: "services", label: "Services" },
+                  { id: "goods", label: "Goods" },
                   { id: "salable", label: "For Sale" },
                   { id: "purchaseable", label: "Purchased" },
                   { id: "trackable", label: "Serial Tracked" },
@@ -697,8 +731,10 @@ function PartsCatalogPageContent() {
                 const summary = stockSummaries[p.id];
                 const inStock = Number(summary?.inStock ?? 0);
                 const minStock = Number(p.minimumStock ?? 0);
-                const stockTone =
-                  inStock <= 0
+                const isService = p.itemType === "SERVICE";
+                const stockTone = isService
+                  ? "neutral"
+                  : inStock <= 0
                     ? "danger"
                     : minStock > 0 && inStock < minStock
                       ? "warning"
@@ -715,7 +751,13 @@ function PartsCatalogPageContent() {
                         </div>
                       </div>
                       <StatusBadge
-                        label={`${inStock.toLocaleString()} ${p.unit}`}
+                        label={
+                          isService
+                            ? p.serviceDurationMins
+                              ? `${p.serviceDurationMins} min`
+                              : "Service"
+                            : `${inStock.toLocaleString()} ${p.unit}`
+                        }
                         tone={stockTone}
                         showDot={false}
                       />
@@ -769,6 +811,37 @@ function PartsCatalogPageContent() {
         submitLabel={submittingPart ? "Saving…" : "Save Item"}
         onSubmit={handleCreatePart}
       >
+        <div
+          role="group"
+          aria-label="Item type"
+          className="inline-flex w-full rounded-[8px] border border-border bg-muted/60 p-0.5 text-xs"
+        >
+          {(
+            [
+              ["GOODS", "Goods"],
+              ["SERVICE", "Service"],
+            ] as const
+          ).map(([type, label]) => (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={partForm.itemType === type}
+              className={`flex-1 rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
+                partForm.itemType === type
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => {
+                setPartForm({ ...partForm, itemType: type });
+                setPartFieldErrors({});
+                setPartFormError(null);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField
             label="SKU / Item Code"
@@ -816,10 +889,54 @@ function PartsCatalogPageContent() {
               setPartForm({ ...partForm, name: e.target.value });
               setPartFieldErrors((p) => ({ ...p, name: "" }));
             }}
-            placeholder="e.g. Wireless Barcode Scanner"
+            placeholder={isServiceForm ? "e.g. Haircut" : "e.g. Wireless Barcode Scanner"}
           />
         </FormField>
 
+        {isServiceForm ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <FormField
+            label="Duration (min)"
+            required
+            error={partFieldErrors.durationMins || partFieldErrors.serviceDurationMins}
+          >
+            <Input
+              type="number"
+              min="5"
+              max="1440"
+              value={partForm.durationMins}
+              onChange={(e) => setPartForm({ ...partForm, durationMins: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField
+            label="Buffer After (min)"
+            error={partFieldErrors.bufferMins || partFieldErrors.serviceBufferMins}
+          >
+            <Input
+              type="number"
+              min="0"
+              max="240"
+              value={partForm.bufferMins}
+              onChange={(e) => setPartForm({ ...partForm, bufferMins: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField
+            label={`Selling Price (${me?.baseCurrency ?? "LKR"})`}
+            error={partFieldErrors.sellingPrice}
+          >
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              value={partForm.sellingPrice}
+              onChange={(e) => setPartForm({ ...partForm, sellingPrice: e.target.value })}
+              className="font-mono"
+            />
+          </FormField>
+        </div>
+        ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Unit of Measure" error={partFieldErrors.unit}>
             <Input
@@ -849,6 +966,7 @@ function PartsCatalogPageContent() {
             />
           </FormField>
         </div>
+        )}
 
         <FormField label="Description (Optional)" error={partFieldErrors.description}>
           <Input
@@ -865,6 +983,7 @@ function PartsCatalogPageContent() {
             Item Options
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {!isServiceForm && (
             <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border px-3 py-2 text-[12px]">
               <Checkbox
                 checked={partForm.purchaseable}
@@ -874,6 +993,7 @@ function PartsCatalogPageContent() {
               />
               <span>We buy this</span>
             </label>
+            )}
             <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border px-3 py-2 text-[12px]">
               <Checkbox
                 checked={partForm.salable}
@@ -883,6 +1003,7 @@ function PartsCatalogPageContent() {
               />
               <span>We sell this</span>
             </label>
+            {!isServiceForm && (
             <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border px-3 py-2 text-[12px]">
               <Checkbox
                 checked={partForm.trackable}
@@ -892,6 +1013,7 @@ function PartsCatalogPageContent() {
               />
               <span>Track serial numbers</span>
             </label>
+            )}
           </div>
         </div>
       </FormModal>

@@ -310,6 +310,8 @@ describe("settings pages", () => {
             body: JSON.stringify({
               name: "Acme Global",
               timezone: "UTC",
+              businessVertical: "TRADE_SPAREPARTS",
+              applyDashboardPreset: false,
             }),
           })
         );
@@ -375,7 +377,7 @@ describe("settings pages", () => {
   });
 
   describe("PlanAndFeaturesPage", () => {
-    it("renders plan header, quota usage bars, and module entitlements", () => {
+    it("renders business type, quota usage bars, and module entitlements without plan details", () => {
       mockEnabledFeatures = new Set(["PARTS", "API_ACCESS"]);
       mockMe = {
         ...mockMe,
@@ -425,8 +427,9 @@ describe("settings pages", () => {
 
       renderWithQueryClient(<PlanAndFeaturesPage />);
 
-      expect(screen.getByText("Growth Plan")).toBeInTheDocument();
-      expect(screen.getByText("ACTIVE")).toBeInTheDocument();
+      expect(screen.getByText("Workspace Modules & Capabilities")).toBeInTheDocument();
+      expect(screen.getByText("Spare Parts & Trade")).toBeInTheDocument();
+      expect(screen.queryByText(/Growth/)).not.toBeInTheDocument();
 
       expect(screen.getByText("Team Seats")).toBeInTheDocument();
       expect(screen.getByText("4 / 10")).toBeInTheDocument();

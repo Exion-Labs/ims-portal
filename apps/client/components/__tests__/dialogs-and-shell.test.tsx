@@ -237,6 +237,7 @@ describe("client dialogs and AppShell", () => {
       "/purchasing",
       "/purchasing/returns",
       "/sales",
+      "/sales/appointments",
       "/sales/receivables",
       "/sales/returns",
       "/manufacturing",
