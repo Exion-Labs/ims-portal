@@ -60,6 +60,7 @@ import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
 import { canEnterAddedUnitCost } from "@/lib/stock-cost";
+import { StockSourceField } from "@/components/stock-source-field";
 import { AddedUnitCostField } from "@/components/added-unit-cost-field";
 import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { EditModeHint } from "@/components/edit-mode-hint";
@@ -230,6 +231,7 @@ export default function PartDetailPage() {
   const [opLocationId, setOpLocationId] = useState("");
   const [opNotes, setOpNotes] = useState("");
   const [opUnitCost, setOpUnitCost] = useState("");
+  const [suppliedByOwner, setSuppliedByOwner] = useState(false);
   const [opError, setOpError] = useState<string | null>(null);
   const [opSaving, setOpSaving] = useState(false);
 
@@ -556,6 +558,7 @@ export default function PartDetailPage() {
           body: JSON.stringify({
             quantity: parsedQty.data,
             unitCost: addedUnitCost,
+            ...(opType === "add" && suppliedByOwner ? { suppliedByOwner } : {}),
             notes,
           }),
         });
@@ -1244,6 +1247,7 @@ export default function PartDetailPage() {
                           setOpNotes("");
                           setOpError(null);
                           setOpUnitCost("");
+                          setSuppliedByOwner(false);
                           setStockOp({ type: "add", item });
                         }}
                       >
@@ -1320,6 +1324,7 @@ export default function PartDetailPage() {
                         setOpNotes("");
                         setOpError(null);
                         setOpUnitCost("");
+                        setSuppliedByOwner(false);
                         setStockOp({ type: "add", item });
                       }}
                     >
@@ -2117,6 +2122,7 @@ export default function PartDetailPage() {
           />
         </FormField>
 
+        {stockOp?.type === "add" && <StockSourceField byOwner={suppliedByOwner} onChange={setSuppliedByOwner} />}
         {stockOp && hasPermission("STOCK:COST") && (
           <AddedUnitCostField
             item={stockOp.item}

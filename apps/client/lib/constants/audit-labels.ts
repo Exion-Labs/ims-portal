@@ -8,6 +8,7 @@ export const AUDIT_CATEGORY_LABELS: Record<string, string> = {
   FULFILLMENT: "Fulfillment & Sales",
   MANUFACTURING: "Manufacturing",
   COLLABORATION_IO: "Collaboration & I/O",
+  FINANCE: "Finance",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -46,6 +47,13 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   NOTE: "Note",
   IMPORT_JOB: "Bulk Import",
   WEBHOOK_DELIVERY: "Webhook Delivery",
+  CUSTOMER_PAYMENT_RECEIPT: "Customer Receipt",
+  ACCOUNTING_SETTING: "Finance Settings",
+  MONEY_ACCOUNT: "Cash or Bank Account",
+  MONEY_MOVEMENT: "Cash or Bank Entry",
+  EXPENSE: "Expense",
+  EXPENSE_CATEGORY: "Expense Category",
+  SEASON: "Season",
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -91,6 +99,12 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CHECKOUT: "Checkout",
   RECORD_PAYMENT: "Record Payment",
   REFUND_PAYMENT: "Refund Payment",
+  VOID_PAYMENT: "Void Payment",
+  ALLOCATE_RECEIPT_PAYMENT: "Apply Receipt to Order",
+  RECORD_SETTLEMENT: "Record Settlement",
+  VOID_SETTLEMENT: "Void Settlement",
+  START_BOOKS: "Start Books",
+  CLOSE_PERIOD: "Change Closed Date",
   START: "Start",
   CONSUME: "Consume",
   OUTPUT: "Output",

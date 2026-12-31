@@ -47,6 +47,8 @@ import {
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
+import { RefundCreditDialog } from "@/components/finance/refund-credit-dialog";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
@@ -56,6 +58,11 @@ export default function CompanyDetailPage() {
   const params = useParams<{ id: string }>();
   const companyId = params.id;
   const { me, hasPermission, hasFeature } = useEntitlements();
+  // The plan can load after the page, and the financial section then has to load too.
+  const hasSales = hasFeature("SALES");
+  const hasPurchasing = hasFeature("PURCHASING");
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
+  const [refundReceipt, setRefundReceipt] = useState<CustomerPaymentReceiptView | null>(null);
 
   const [company, setCompany] = useState<CompanyView | null>(null);
   useRecordTitle(company?.name);
@@ -148,10 +155,12 @@ export default function CompanyDetailPage() {
       setCompany(c);
       setContacts(cts);
       setAddresses(addrs);
-      if (c.customer && hasFeature("SALES")) {
+      if (c.customer && hasSales) {
         Promise.all([
           apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${companyId}`).catch(() => null),
-          apiFetch<CustomerPaymentReceiptView[]>(`/api/v1/sales-orders/customer-receipts?customerId=${companyId}`).catch(() => []),
+          apiFetch<PageResponse<CustomerPaymentReceiptView>>(`/api/v1/sales-orders/customer-receipts?customerId=${companyId}`)
+            .then((page) => page.content)
+            .catch(() => []),
         ])
           .then(([cs, rcpts]) => {
             setCustomerSummary(cs);
@@ -165,7 +174,7 @@ export default function CompanyDetailPage() {
         setCustomerSummary(null);
         setCustomerReceipts([]);
       }
-      if (c.supplier && hasFeature("PURCHASING")) {
+      if (c.supplier && hasPurchasing) {
         apiFetch<SupplierFinancialSummaryView>(`/api/v1/purchase-orders/supplier-summary/${companyId}`)
           .then(setSupplierSummary)
           .catch(() => setSupplierSummary(null));
@@ -177,7 +186,7 @@ export default function CompanyDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, hasSales, hasPurchasing]);
 
   useEffect(() => {
     loadAll();
@@ -704,28 +713,65 @@ export default function CompanyDetailPage() {
                           </span>
                         )}
                       </span>
-                      {hasPermission("ORDER:UPDATE") && !r.voided && (
+                      {hasPermission("ORDER:UPDATE") && !r.voided && Number(r.unappliedAmount) > 0 && (
+                        <Button type="button" size="xs" variant="ghost" onClick={() => setRefundReceipt(r)}>
+                          Pay Back
+                        </Button>
+                      )}
+                      {hasPermission(r.creditNoteOrderId ? "FINANCE:ADMIN" : "ORDER:UPDATE") && !r.voided && (
                         <Button
                           type="button"
                           size="xs"
                           variant="ghost"
-                          onClick={async () => {
-                            try {
-                              await apiFetch(`/api/v1/sales-orders/customer-receipts/${r.id}/void`, {
-                                method: "POST",
-                                body: JSON.stringify({ reason: "Voided from company profile" }),
-                              });
-                              toast.success(`Receipt ${r.receiptNumber} voided`);
-                              await loadAll();
-                            } catch (err) {
-                              toastApiError(err, "Failed to void receipt");
-                            }
-                          }}
+                          onClick={() =>
+                            setVoidTarget(
+                              r.creditNoteOrderId
+                                ? {
+                                    url: `/api/v1/sales-orders/credit-notes/${r.id}/void`,
+                                    title: `Credit Note ${r.receiptNumber}`,
+                                    movesMoney: false,
+                                  }
+                                : {
+                                    url: `/api/v1/sales-orders/customer-receipts/${r.id}/void`,
+                                    title: `Receipt ${r.receiptNumber}`,
+                                    movesMoney: true,
+                                  }
+                            )
+                          }
                         >
                           Void
                         </Button>
                       )}
                     </div>
+                    {r.refunds?.map((refund) => (
+                      <div key={refund.id} className="flex w-full items-center justify-between gap-2 pl-4 text-muted-foreground">
+                        <span className={refund.voided ? "line-through" : ""}>
+                          Paid back · {refund.paymentMethod} · {refund.refundedAt.slice(0, 10)}
+                        </span>
+                        <span className="flex items-center gap-3">
+                          <span className={`font-mono ${refund.voided ? "line-through" : ""}`}>
+                            {r.currency} {Number(refund.amount).toFixed(2)}
+                          </span>
+                          {hasPermission("ORDER:UPDATE") && !refund.voided && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              aria-label={`Void refund of ${r.receiptNumber}`}
+                              onClick={() =>
+                                setVoidTarget({
+                                  url: `/api/v1/sales-orders/customer-receipts/${r.id}/refunds/${refund.id}/void`,
+                                  title: `Refund of ${r.receiptNumber}`,
+                                  movesMoney: true,
+                                })
+                              }
+                            >
+                              Void
+                            </Button>
+                          )}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -751,6 +797,9 @@ export default function CompanyDetailPage() {
           onChanged={loadSupplierParts}
         />
       )}
+
+      <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadAll} />
+      {refundReceipt && <RefundCreditDialog receipt={refundReceipt} onClose={() => setRefundReceipt(null)} onRefunded={loadAll} />}
 
       {/* Dialog: Edit Company */}
       <FormModal

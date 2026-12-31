@@ -71,6 +71,7 @@ import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { StockSourceField } from "@/components/stock-source-field";
 import { AddedUnitCostField } from "@/components/added-unit-cost-field";
 import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
 import { StockCostDialog, type StockCostChange } from "@/components/stock-cost-dialog";
@@ -183,6 +184,7 @@ function StockAndLocationsPageContent() {
   const [opSerialsText, setOpSerialsText] = useState("");
   const [opNotes, setOpNotes] = useState("");
   const [opUnitCost, setOpUnitCost] = useState("");
+  const [suppliedByOwner, setSuppliedByOwner] = useState(false);
   const [opError, setOpError] = useState<string | null>(null);
   const [runningOp, setRunningOp] = useState(false);
 
@@ -332,7 +334,7 @@ function StockAndLocationsPageContent() {
     try {
       await apiFetch<StockItemView>("/api/v1/stock-items", {
         method: "POST",
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ ...parsed.data, ...(suppliedByOwner ? { suppliedByOwner } : {}) }),
       });
       setShowCreateStock(false);
       toast.success("Stock item created");
@@ -546,6 +548,7 @@ function StockAndLocationsPageContent() {
           body: JSON.stringify({
             quantity: Number(opQty),
             unitCost: addedUnitCost,
+            ...(modal.mode === "add" && suppliedByOwner ? { suppliedByOwner } : {}),
             notes,
           }),
         });
@@ -854,6 +857,7 @@ function StockAndLocationsPageContent() {
                     setOpNotes("");
                     setOpError(null);
                     setOpUnitCost("");
+                    setSuppliedByOwner(false);
                     setOpModal({ type: "adjust", item, mode: "count" });
                   }}
                   className="inline-flex h-7 items-center rounded border border-[var(--border-subtle)] bg-card px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
@@ -1323,6 +1327,7 @@ function StockAndLocationsPageContent() {
                             setOpNotes("");
                             setOpError(null);
                             setOpUnitCost("");
+                            setSuppliedByOwner(false);
                             setOpModal({ type: "adjust", item, mode: "count" });
                           }}
                         >
@@ -1537,6 +1542,7 @@ function StockAndLocationsPageContent() {
             <LastPurchaseCostHint partId={createStockForm.partId} />
           </div>
         )}
+        <StockSourceField byOwner={suppliedByOwner} onChange={setSuppliedByOwner} />
 
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Batch / Lot Code" error={createStockFieldErrors.batchCode}>
@@ -1775,6 +1781,9 @@ function StockAndLocationsPageContent() {
                 </div>
               )}
 
+              {opModal.type === "adjust" && opModal.mode === "add" && (
+                <StockSourceField byOwner={suppliedByOwner} onChange={setSuppliedByOwner} />
+              )}
               {opModal.type === "adjust" && canEditCost && (
                 <AddedUnitCostField
                   item={opModal.item}

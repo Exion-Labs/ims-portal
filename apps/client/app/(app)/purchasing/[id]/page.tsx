@@ -8,6 +8,7 @@ import {
   LocationView,
   OrderDiscountType,
   PaymentTerms,
+  PurchaseOrderPaymentView,
   PurchaseOrderLineView,
   PurchaseOrderView,
   PurchaseReturnOrderView,
@@ -53,6 +54,9 @@ import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge, OrderStatusStepper } from "@/components/order-status-badge";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
+import { movesMoney } from "@/lib/finance";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { PurchaseOrderBulkReceiveDialog } from "@/components/purchase-order-bulk-receive-dialog";
@@ -146,6 +150,8 @@ export default function PurchaseOrderDetailPage() {
   const [payRef, setPayRef] = useState("");
   const [payNotes, setPayNotes] = useState("");
   const [payBusy, setPayBusy] = useState(false);
+  const payAccount = useMoneyAccount(payMethod);
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
 
   const fetchSupplierParts = useMemo(
     () => (po?.supplierId ? fetchSupplierPartOptions(po.supplierId) : null),
@@ -194,32 +200,21 @@ export default function PurchaseOrderDetailPage() {
     loadAll();
   }, [loadAll]);
 
-  async function handleVoidPayment(paymentId: string) {
-    if (!po) return;
-    setPayBusy(true);
-    try {
-      await apiFetch(`/api/v1/purchase-orders/${po.id}/payments/${paymentId}/void`, {
-        method: "POST",
-        body: JSON.stringify({ reason: "Voided by operator" }),
-      });
-      toast.success("Supplier payment voided");
-      await loadAll();
-    } catch (err) {
-      toastApiError(err, "Failed to void payment");
-    } finally {
-      setPayBusy(false);
-    }
-  }
-
-  function renderVoidPaymentButton(paymentId: string, voided?: boolean) {
-    if (!hasPermission("ORDER:UPDATE") || voided) return null;
+  function renderVoidPaymentButton(p: PurchaseOrderPaymentView) {
+    if (!po || !hasPermission("ORDER:UPDATE") || p.voided) return null;
     return (
       <Button
         type="button"
         size="xs"
         variant="ghost"
         disabled={payBusy}
-        onClick={() => void handleVoidPayment(paymentId)}
+        onClick={() =>
+          setVoidTarget({
+            url: `/api/v1/purchase-orders/${po.id}/payments/${p.id}/void`,
+            title: `Payment of ${p.currency} ${Number(p.amount).toFixed(2)}`,
+            movesMoney: movesMoney(p.paymentMethod),
+          })
+        }
       >
         Void
       </Button>
@@ -1313,6 +1308,7 @@ export default function PurchaseOrderDetailPage() {
                   setPayMethod("BANK_TRANSFER");
                   setPayRef("");
                   setPayNotes("");
+                  payAccount.reset();
                   setShowPayModal(true);
                 }}
               >
@@ -1325,10 +1321,10 @@ export default function PurchaseOrderDetailPage() {
             data={po.payments ?? []}
             getRowKey={(p) => p.id}
             emptyTitle="No supplier payments recorded yet."
-            columns={buildPaymentHistoryColumns({
+            columns={buildPaymentHistoryColumns<PurchaseOrderPaymentView>({
               refHeader: "Reference / RTV",
               getReference: (p) => p.sourceRtvReference || p.reference || "—",
-              renderActions: (p) => renderVoidPaymentButton(p.id, p.voided),
+              renderActions: (p) => renderVoidPaymentButton(p),
             })}
             renderMobileCard={(p) => (
               <div className="space-y-1 text-xs">
@@ -1344,7 +1340,7 @@ export default function PurchaseOrderDetailPage() {
                   <span className="font-mono truncate">{p.sourceRtvReference || p.reference || "—"}</span>
                   <div className="flex items-center gap-2 shrink-0">
                     <span>{p.paidAt.slice(0, 10)}</span>
-                    {renderVoidPaymentButton(p.id, p.voided)}
+                    {renderVoidPaymentButton(p)}
                   </div>
                 </div>
               </div>
@@ -1352,12 +1348,15 @@ export default function PurchaseOrderDetailPage() {
           />
         </Card>
 
+        <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadAll} />
+
         <FormModal
           open={showPayModal}
           onOpenChange={setShowPayModal}
           title="Record Supplier Payment"
           busy={payBusy}
           submitLabel="Record Payment"
+          submitDisabled={payAccount.missing}
           onSubmit={async (e) => {
             e.preventDefault();
             setPayBusy(true);
@@ -1369,6 +1368,7 @@ export default function PurchaseOrderDetailPage() {
                   paymentMethod: payMethod,
                   reference: payRef.trim() || null,
                   notes: payNotes.trim() || null,
+                  ...payAccount.body,
                 }),
               });
               setShowPayModal(false);
@@ -1407,6 +1407,7 @@ export default function PurchaseOrderDetailPage() {
               </SelectContent>
             </Select>
           </FormField>
+          {payAccount.field}
           <FormField label="Reference">
             <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} />
           </FormField>

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch, type AppointmentView } from "@ims/api-client";
 import { AppointmentCheckoutDialog } from "@/components/appointments/checkout-dialog";
+import { renderWithQueryClient } from "@/test-utils/render";
 import { computeCheckoutTotals, useCheckoutAccess } from "@/components/appointments/checkout-helpers";
 
 const me = { baseCurrency: "LKR", businessVertical: "SALON", tenantName: "Luxe" };
@@ -75,7 +76,7 @@ function open(appointment: AppointmentView) {
     const [apt, setApt] = React.useState<AppointmentView | null>(appointment);
     return <AppointmentCheckoutDialog appointment={apt} onOpenChange={(o) => !o && setApt(null)} onCheckedOut={onCheckedOut} />;
   }
-  render(<Host />);
+  renderWithQueryClient(<Host />);
   return onCheckedOut;
 }
 const submit = () => screen.getByRole("button", { name: "Complete Checkout" });
@@ -101,6 +102,23 @@ describe("appointment checkout", () => {
       }
       return Promise.resolve({ content: [goods], number: 0, totalPages: 1 });
     }) as typeof apiFetch);
+  });
+
+  it("sends the account of each payment once the books have started", async () => {
+    const base = api.getMockImplementation()!;
+    permissions.push("ORDER:VIEW");
+    api.mockImplementation(((url: string, init?: RequestInit) =>
+      url.endsWith("/payment-accounts")
+        ? Promise.resolve({ booksStarted: true, accounts: [{ id: "drawer", name: "Cash Drawer", kind: "CASH", usualFor: ["CASH"] }] })
+        : base(url, init)) as typeof apiFetch);
+    open(client);
+    expect(await screen.findByRole("option", { name: "Cash Drawer" })).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue("Cash"), { target: { value: "CARD" } });
+    expect(await screen.findByText("Select the cash or bank account of each payment.")).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    fireEvent.change(screen.getByDisplayValue("Card"), { target: { value: "CASH" } });
+    fireEvent.click(submit());
+    await waitFor(() => expect(sent()?.body.payments).toEqual([{ method: "CASH", amount: 3500, moneyAccountId: "drawer" }]));
   });
 
   it("bills a service and a product, paid in full, and opens the invoice", async () => {

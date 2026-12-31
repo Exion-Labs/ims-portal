@@ -146,6 +146,15 @@ describe("create stock form", () => {
     expect(lastPostBody().purchasePrice).toBe(0);
   });
 
+  it("counts new stock as found unless the user says that the owner supplied it", async () => {
+    permissions.current = ["STOCK:CREATE", "STOCK:COST"];
+    renderWithQueryClient(<StockPage />);
+    expect(await screen.findByLabelText("Found or counted")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Supplied by the owner"));
+    await submit();
+    expect(lastPostBody().suppliedByOwner).toBe(true);
+  });
+
   it("hides the cost field, hint, and filter without the permission", async () => {
     permissions.current = ["STOCK:CREATE"];
     renderWithQueryClient(<StockPage />);

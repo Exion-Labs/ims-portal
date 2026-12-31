@@ -196,6 +196,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSetup"];
+        put: operations["updateSetup"];
+        post: operations["beginSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/seasons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateSeason"];
+        post?: never;
+        delete: operations["deleteSeason"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/payment-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPaymentAccounts"];
+        put: operations["setUsualAccounts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/money-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateMoneyAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/financial-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setFinancialYear"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/expense-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateCategory_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/closed-through": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["closeBooks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboards/current": {
         parameters: {
             query?: never;
@@ -452,6 +564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-items/{id}/write-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["writeDown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items/{id}/transfer": {
         parameters: {
             query?: never;
@@ -558,6 +686,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["countStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-items/{id}/correct-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["correctCost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -820,6 +964,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales-orders/{id}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/close-remaining": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["closeRemaining"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales-orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -878,6 +1054,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["voidCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-receipts/{receiptId}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refundCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/customer-receipts/{receiptId}/refunds/{refundId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidCustomerReceiptRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/credit-notes/{creditNoteId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidCreditNote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1268,6 +1492,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders/{id}/close-remaining": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["closeRemaining_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -1508,6 +1748,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/setup/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startBooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/seasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSeasons"];
+        put?: never;
+        post: operations["createSeason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/money-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMovements"];
+        put?: never;
+        post: operations["recordMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/money-movements/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/money-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMoneyAccounts"];
+        put?: never;
+        post: operations["createMoneyAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listExpenses"];
+        put?: never;
+        post: operations["recordExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/expenses/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["voidExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/expenses/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["payExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/expense-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCategories_1"];
+        put?: never;
+        post: operations["createCategory_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/ticket": {
         parameters: {
             query?: never;
@@ -1518,6 +1902,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["issueTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-review/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2108,6 +2508,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stockValuation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/valuation/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stockValuationByItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMovements_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2804,6 +3252,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/setup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewOpening"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/sales-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/sales-by-item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesByItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/sales-by-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesByCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/profit-and-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profitAndLoss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cashFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["balanceSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/receivables-aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["receivablesAging_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/payables-aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payablesAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/accounts/{id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -2812,6 +3468,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["stream_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOpen"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3522,6 +4194,8 @@ export interface components {
             replacementSalesOrderId?: string;
             replacementSalesOrderReference?: string;
             replacementOrderTotal?: number;
+            replacementOrderPaid?: number;
+            replacementCreditApplied?: number;
             status?: string;
             resolutionType?: string;
             currency?: string;
@@ -3894,6 +4568,99 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        UpdateSetupCommand: {
+            vatRegistered?: boolean;
+            openingLoans?: number;
+            openingEquipment?: number;
+            moneyAccountBalances?: {
+                [key: string]: number;
+            };
+        };
+        MoneyAccountOpening: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @enum {string} */
+            kind?: "CASH" | "BANK" | "CLEARING";
+            openingBalance?: number;
+        };
+        SetupView: {
+            begun?: boolean;
+            started?: boolean;
+            /** Format: date */
+            booksStartDate?: string;
+            /** Format: date */
+            closedThroughDate?: string;
+            /** Format: int32 */
+            financialYearStartMonth?: number;
+            vatRegistered?: boolean;
+            openingLoans?: number;
+            openingEquipment?: number;
+            moneyAccounts?: components["schemas"]["MoneyAccountOpening"][];
+        };
+        SaveSeasonCommand: {
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+        };
+        SeasonView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+        };
+        PaymentAccountView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @enum {string} */
+            kind?: "CASH" | "BANK" | "CLEARING";
+            usualFor?: string[];
+        };
+        PaymentAccountsView: {
+            booksStarted?: boolean;
+            accounts?: components["schemas"]["PaymentAccountView"][];
+        };
+        UpdateMoneyAccountCommand: {
+            name: string;
+            active?: boolean;
+        };
+        MoneyAccountView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @enum {string} */
+            kind?: "CASH" | "BANK" | "CLEARING";
+            active?: boolean;
+            balance?: number;
+            /** Format: uuid */
+            ledgerAccountId?: string;
+        };
+        FinancialYearCommand: {
+            /** Format: int32 */
+            startMonth?: number;
+        };
+        SaveExpenseCategoryCommand: {
+            name: string;
+            active?: boolean;
+        };
+        ExpenseCategoryView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            asset?: boolean;
+            active?: boolean;
+        };
+        CloseBooksCommand: {
+            /** Format: date */
+            closedThrough?: string;
+            reason?: string;
+        };
         SaveDashboardRequest: {
             scope: string;
             title?: string;
@@ -4191,6 +4958,7 @@ export interface components {
             building?: boolean;
             customBarcode?: string;
             notes?: string;
+            suppliedByOwner?: boolean;
         };
         StockItemView: {
             /** Format: uuid */
@@ -4226,6 +4994,10 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        ChangeStockCostCommand: {
+            unitCost: number;
+            reason: string;
         };
         TransferStockCommand: {
             /** Format: uuid */
@@ -4284,7 +5056,9 @@ export interface components {
         };
         StockQuantityOperationCommand: {
             quantity: number;
+            unitCost?: number;
             notes?: string;
+            suppliedByOwner?: boolean;
         };
         MergeStockCommand: {
             stockItemIds: string[];
@@ -4411,9 +5185,13 @@ export interface components {
             /** Format: date-time */
             paidAt?: string;
             notes?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         VoidPaymentCommand: {
             reason?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         AddSalesOrderLineCommand: {
             /** Format: uuid */
@@ -4425,31 +5203,14 @@ export interface components {
             reference?: string;
             notes?: string;
         };
-        AllocateSalesStockCommand: {
-            /** Format: uuid */
-            lineItemId: string;
-            /** Format: uuid */
-            shipmentId?: string;
-            /** Format: uuid */
-            stockItemId: string;
-            quantity: number;
-        };
-        CreateCustomerPaymentReceiptCommand: {
-            /** Format: uuid */
-            customerId: string;
+        IssueCreditNoteCommand: {
             amount: number;
-            currency?: string;
-            paymentMethod: string;
-            reference?: string;
+            reason: string;
             /** Format: date-time */
-            receivedAt?: string;
-            notes?: string;
-            allocations?: components["schemas"]["ReceiptInvoiceAllocationInput"][];
-        };
-        ReceiptInvoiceAllocationInput: {
+            issuedAt?: string;
+            refundMethod?: string;
             /** Format: uuid */
-            salesOrderId: string;
-            amount: number;
+            moneyAccountId?: string;
         };
         CustomerPaymentReceiptView: {
             /** Format: uuid */
@@ -4471,6 +5232,9 @@ export interface components {
             voidedAt?: string;
             voidReason?: string;
             allocations?: components["schemas"]["ReceiptAllocationView"][];
+            /** Format: uuid */
+            creditNoteOrderId?: string;
+            refunds?: components["schemas"]["ReceiptRefundView"][];
         };
         ReceiptAllocationView: {
             /** Format: uuid */
@@ -4480,6 +5244,57 @@ export interface components {
             salesOrderReference?: string;
             amount?: number;
             voided?: boolean;
+        };
+        ReceiptRefundView: {
+            /** Format: uuid */
+            id?: string;
+            amount?: number;
+            paymentMethod?: string;
+            reference?: string;
+            /** Format: date-time */
+            refundedAt?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
+            voided?: boolean;
+            voidReason?: string;
+        };
+        AllocateSalesStockCommand: {
+            /** Format: uuid */
+            lineItemId: string;
+            /** Format: uuid */
+            shipmentId?: string;
+            /** Format: uuid */
+            stockItemId: string;
+            quantity: number;
+        };
+        CreateCustomerPaymentReceiptCommand: {
+            /** Format: uuid */
+            customerId: string;
+            amount: number;
+            currency?: string;
+            paymentMethod: string;
+            reference?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            notes?: string;
+            allocations?: components["schemas"]["ReceiptInvoiceAllocationInput"][];
+            /** Format: uuid */
+            moneyAccountId?: string;
+        };
+        ReceiptInvoiceAllocationInput: {
+            /** Format: uuid */
+            salesOrderId: string;
+            amount: number;
+        };
+        RefundReceiptCommand: {
+            amount: number;
+            paymentMethod: string;
+            reference?: string;
+            /** Format: date-time */
+            refundedAt?: string;
+            notes?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         CreateReturnOrderCommand: {
             /** Format: uuid */
@@ -4500,6 +5315,8 @@ export interface components {
             paymentMethod?: string;
             reference?: string;
             notes?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         CreateOrLinkReplacementOrderCommand: {
             /** Format: uuid */
@@ -4527,6 +5344,7 @@ export interface components {
             quarantineLocationId?: string;
             outcome?: string;
             notes?: string;
+            unitCost?: number;
         };
         CreateReportTemplateCommand: {
             name?: string;
@@ -4587,9 +5405,13 @@ export interface components {
             paymentMethod?: string;
             reference?: string;
             notes?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         VoidPurchaseOrderPaymentCommand: {
             reason?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         ReceiveReplacementLineRequest: {
             /** Format: uuid */
@@ -4649,6 +5471,8 @@ export interface components {
             /** Format: date-time */
             paidAt?: string;
             notes?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         AddLineItemCommand: {
             /** Format: uuid */
@@ -4904,6 +5728,97 @@ export interface components {
             targetType?: string;
             /** Format: int32 */
             committedRows?: number;
+        };
+        StartBooksCommand: {
+            confirmation: string;
+        };
+        RecordMoneyMovementCommand: {
+            /** @enum {string} */
+            type: "TRANSFER" | "CHECK_CLEARED" | "OWNER_IN" | "OWNER_OUT" | "LOAN_RECEIVED" | "LOAN_REPAID" | "OTHER_INCOME";
+            /** Format: date */
+            date?: string;
+            amount: number;
+            interestAmount?: number;
+            /** Format: uuid */
+            moneyAccountId: string;
+            /** Format: uuid */
+            toAccountId?: string;
+            description?: string;
+        };
+        MoneyMovementView: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            type?: "TRANSFER" | "CHECK_CLEARED" | "OWNER_IN" | "OWNER_OUT" | "LOAN_RECEIVED" | "LOAN_REPAID" | "OTHER_INCOME";
+            /** Format: date */
+            date?: string;
+            amount?: number;
+            interestAmount?: number;
+            /** Format: uuid */
+            moneyAccountId?: string;
+            /** Format: uuid */
+            toAccountId?: string;
+            description?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        VoidCommand: {
+            reason: string;
+        };
+        CreateMoneyAccountCommand: {
+            name: string;
+            /** @enum {string} */
+            kind: "CASH" | "BANK" | "CLEARING";
+        };
+        RecordExpenseCommand: {
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: date */
+            expenseDate?: string;
+            amount: number;
+            payee?: string;
+            description?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
+        };
+        ExpenseView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            categoryName?: string;
+            /** Format: date */
+            expenseDate?: string;
+            amount?: number;
+            payee?: string;
+            description?: string;
+            opening?: boolean;
+            /** Format: uuid */
+            moneyAccountId?: string;
+            /** Format: date */
+            paidOn?: string;
+            voided?: boolean;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        PayExpenseCommand: {
+            /** Format: uuid */
+            moneyAccountId: string;
+            /** Format: date */
+            paidOn?: string;
+        };
+        ResolveDataReviewCommand: {
+            /** @enum {string} */
+            type: "CANCELLED_SALES_ORDER" | "CANCELLED_PURCHASE_ORDER" | "SALES_LINE_PRICE" | "PURCHASE_LINE_PRICE" | "PURCHASE_EXTRA_PRICE" | "CUSTOMER_RETURN_PRICE" | "SUPPLIER_RETURN_PRICE" | "LOT_ZERO_COST" | "LOT_MERGED_COST" | "SALES_PAYMENT_STATUS" | "PURCHASE_PAYMENT_STATUS";
+            /** Format: uuid */
+            entityId: string;
+            /** @enum {string} */
+            resolution: "CORRECT" | "KEEP";
+            price?: number;
+            reason: string;
         };
         ResetDashboardRequest: {
             scope: string;
@@ -5223,6 +6138,8 @@ export interface components {
             method: string;
             amount: number;
             reference?: string;
+            /** Format: uuid */
+            moneyAccountId?: string;
         };
         CheckoutResult: {
             appointment?: components["schemas"]["AppointmentView"];
@@ -5307,92 +6224,81 @@ export interface components {
             reason?: string;
         };
         PageTransferOrderView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["TransferOrderView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            pageNumber?: number;
-            /** Format: int32 */
-            pageSize?: number;
             paged?: boolean;
             unpaged?: boolean;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
         };
         SortObject: {
             empty?: boolean;
-            sorted?: boolean;
             unsorted?: boolean;
+            sorted?: boolean;
         };
-        PageLocationView: {
+        StockValuationView: {
+            currency?: string;
+            totalValue?: number;
+            totalUnits?: number;
+            /** Format: int64 */
+            lotCount?: number;
+            /** Format: int64 */
+            lotsWithoutCost?: number;
+        };
+        PartValueView: {
+            /** Format: uuid */
+            partId?: string;
+            ipn?: string;
+            name?: string;
+            unit?: string;
+            units?: number;
+            value?: number;
+            /** Format: int64 */
+            lotsWithoutCost?: number;
+        };
+        PageStockMovementView: {
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            totalPages?: number;
-            /** Format: int32 */
             size?: number;
-            content?: components["schemas"]["LocationView"][];
+            content?: components["schemas"]["StockMovementView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
-        PageStockItemView: {
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["StockItemView"][];
-            /** Format: int32 */
-            number?: number;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
-            empty?: boolean;
-        };
-        PageStockTrackingView: {
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["StockTrackingView"][];
-            /** Format: int32 */
-            number?: number;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
-            empty?: boolean;
+        StockMovementView: {
+            ipn?: string;
+            partName?: string;
+            movement?: components["schemas"]["StockTrackingView"];
         };
         StockTrackingView: {
             /** Format: uuid */
@@ -5413,40 +6319,94 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        PageStockItemTestResultView: {
+        PageLocationView: {
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            last?: boolean;
+            first?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageStockItemView: {
+            /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["StockItemView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            last?: boolean;
+            first?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageStockTrackingView: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["StockTrackingView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            last?: boolean;
+            first?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageStockItemTestResultView: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["StockItemTestResultView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageUserWithRolesView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserWithRolesView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         AuditEntryDetailDto: {
@@ -5512,21 +6472,21 @@ export interface components {
             createdAt?: string;
         };
         PageApiToken: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["ApiToken"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         SearchHit: {
@@ -5537,21 +6497,21 @@ export interface components {
             href?: string;
         };
         PageSalesOrderView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SalesOrderView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         CustomerReceivableAgingRow: {
@@ -5669,75 +6629,75 @@ export interface components {
             balanceDue?: number;
         };
         PageCustomerPaymentReceiptView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["CustomerPaymentReceiptView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageReturnOrderView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["ReturnOrderView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PagePurchaseReturnOrderView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["PurchaseReturnOrderView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PagePurchaseOrderView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["PurchaseOrderView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         AvailableSupplierCreditItem: {
@@ -5772,57 +6732,57 @@ export interface components {
             availableCreditNotes?: components["schemas"]["AvailableSupplierCreditItem"][];
         };
         PagePartView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["PartView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageBomItemView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BomItemView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageSupplierPartView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SupplierPartView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PartQuickSummaryView: {
@@ -5946,21 +6906,21 @@ export interface components {
             bomBreakdown?: components["schemas"]["BomCostComponent"][];
         };
         PageManufacturerPartView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["ManufacturerPartView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         IpnAvailabilityView: {
@@ -5972,21 +6932,21 @@ export interface components {
             existingName?: string;
         };
         PageCategoryView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["CategoryView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         NotificationPage: {
@@ -6056,22 +7016,341 @@ export interface components {
             };
             featureDetails?: components["schemas"]["EffectiveFeature"][];
         };
-        PageCompanyView: {
+        Blocker: {
+            code?: string;
+            message?: string;
+            references?: string[];
+        };
+        OpeningFigure: {
+            account?: string;
+            amount?: number;
+            items?: components["schemas"]["OpeningItem"][];
+        };
+        OpeningItem: {
+            /** @enum {string} */
+            kind?: "SALES_ORDER" | "CUSTOMER_RECEIPT" | "CUSTOMER_RETURN" | "PURCHASE_ORDER" | "SUPPLIER_RETURN" | "STOCK";
+            /** Format: uuid */
+            documentId?: string;
+            reference?: string;
+            /** Format: uuid */
+            partnerId?: string;
+            partnerName?: string;
+            amount?: number;
+        };
+        OpeningPreview: {
+            /** Format: date */
+            startDate?: string;
+            figures?: components["schemas"]["OpeningFigure"][];
+            openingEquity?: number;
+            blockers?: components["schemas"]["Blocker"][];
+            confirmation?: string;
+        };
+        TrialBalance: {
+            /** Format: date */
+            asOf?: string;
+            lines?: components["schemas"]["TrialBalanceLine"][];
+            totalDebit?: number;
+            totalCredit?: number;
+        };
+        TrialBalanceLine: {
+            /** Format: uuid */
+            accountId?: string;
+            code?: string;
+            name?: string;
+            /** @enum {string} */
+            type?: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+            debit?: number;
+            credit?: number;
+        };
+        Period: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+        };
+        SalesRegister: {
+            period?: components["schemas"]["Period"];
+            rows?: components["schemas"]["SalesRegisterRow"][];
+            netSales?: number;
+            cost?: number;
+            grossProfit?: number;
+        };
+        SalesRegisterRow: {
+            /** Format: uuid */
+            journalId?: string;
+            /** Format: date */
+            date?: string;
+            /** @enum {string} */
+            event?: "GOODS_SHIPPED" | "SERVICES_DELIVERED" | "SERVICE_DELIVERY_UNDONE" | "ORDER_ROUNDING" | "CUSTOMER_PAYMENT" | "CUSTOMER_ADVANCE_APPLIED" | "CUSTOMER_CREDIT_APPLIED" | "CUSTOMER_PAYMENT_VOIDED" | "CUSTOMER_ADVANCE_REFUNDED" | "CUSTOMER_ADVANCE_REFUND_VOIDED" | "PRICE_REDUCTION" | "PRICE_REDUCTION_VOIDED" | "CUSTOMER_RETURN_RECEIVED" | "RESTOCKING_FEE" | "CUSTOMER_RETURN_SETTLED" | "CUSTOMER_RETURN_SETTLEMENT_VOIDED" | "GOODS_RECEIVED" | "PURCHASE_EXTRA_COST" | "SUPPLIER_PAYMENT" | "SUPPLIER_CREDIT_APPLIED" | "SUPPLIER_PAYMENT_VOIDED" | "SUPPLIER_RETURN_SENT" | "SUPPLIER_REPLACEMENT_RECEIVED" | "SUPPLIER_RETURN_SETTLED" | "SUPPLIER_RETURN_SETTLEMENT_VOIDED" | "STOCK_GAINED" | "STOCK_LOST" | "STOCK_COST_CORRECTED" | "STOCK_WRITTEN_DOWN" | "EXPENSE" | "EXPENSE_PAID" | "EXPENSE_VOIDED" | "TRANSFER" | "CHECK_CLEARED" | "OWNER_IN" | "OWNER_OUT" | "LOAN_RECEIVED" | "LOAN_REPAID" | "OTHER_INCOME" | "OPENING_BALANCES";
+            sourceType?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            description?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            netSales?: number;
+            cost?: number;
+            grossProfit?: number;
+        };
+        SalesReport: {
+            period?: components["schemas"]["Period"];
+            rows?: components["schemas"]["SalesTotal"][];
+            total?: components["schemas"]["SalesTotal"];
+        };
+        SalesTotal: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            sales?: number;
+            salesReturns?: number;
+            netSales?: number;
+            cost?: number;
+            grossProfit?: number;
+            marginPercent?: number;
+        };
+        ProfitAndLoss: {
+            /** Format: date */
+            booksStartDate?: string;
+            periods?: components["schemas"]["Period"][];
+            sales?: number[];
+            salesReturns?: number[];
+            netSales?: number[];
+            costOfGoodsSold?: number[];
+            grossProfit?: number[];
+            otherCosts?: components["schemas"]["ProfitLine"][];
+            expenses?: components["schemas"]["ProfitLine"][];
+            totalExpenses?: number[];
+            otherIncome?: components["schemas"]["ProfitLine"][];
+            netProfit?: number[];
+            ordersWithoutCost?: string[];
+        };
+        ProfitLine: {
+            /** Format: uuid */
+            accountId?: string;
+            name?: string;
+            amounts?: number[];
+        };
+        PaymentRow: {
+            /** Format: uuid */
+            journalId?: string;
+            /** Format: date */
+            date?: string;
+            /** @enum {string} */
+            event?: "GOODS_SHIPPED" | "SERVICES_DELIVERED" | "SERVICE_DELIVERY_UNDONE" | "ORDER_ROUNDING" | "CUSTOMER_PAYMENT" | "CUSTOMER_ADVANCE_APPLIED" | "CUSTOMER_CREDIT_APPLIED" | "CUSTOMER_PAYMENT_VOIDED" | "CUSTOMER_ADVANCE_REFUNDED" | "CUSTOMER_ADVANCE_REFUND_VOIDED" | "PRICE_REDUCTION" | "PRICE_REDUCTION_VOIDED" | "CUSTOMER_RETURN_RECEIVED" | "RESTOCKING_FEE" | "CUSTOMER_RETURN_SETTLED" | "CUSTOMER_RETURN_SETTLEMENT_VOIDED" | "GOODS_RECEIVED" | "PURCHASE_EXTRA_COST" | "SUPPLIER_PAYMENT" | "SUPPLIER_CREDIT_APPLIED" | "SUPPLIER_PAYMENT_VOIDED" | "SUPPLIER_RETURN_SENT" | "SUPPLIER_REPLACEMENT_RECEIVED" | "SUPPLIER_RETURN_SETTLED" | "SUPPLIER_RETURN_SETTLEMENT_VOIDED" | "STOCK_GAINED" | "STOCK_LOST" | "STOCK_COST_CORRECTED" | "STOCK_WRITTEN_DOWN" | "EXPENSE" | "EXPENSE_PAID" | "EXPENSE_VOIDED" | "TRANSFER" | "CHECK_CLEARED" | "OWNER_IN" | "OWNER_OUT" | "LOAN_RECEIVED" | "LOAN_REPAID" | "OTHER_INCOME" | "OPENING_BALANCES";
+            sourceType?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            description?: string;
+            /** Format: uuid */
+            partnerId?: string;
+            partnerName?: string;
+            moneyAccount?: string;
+            amount?: number;
+        };
+        PaymentsReport: {
+            period?: components["schemas"]["Period"];
+            /** @enum {string} */
+            direction?: "RECEIVED" | "MADE";
+            rows?: components["schemas"]["PaymentRow"][];
+            total?: number;
+        };
+        CashFlow: {
+            period?: components["schemas"]["Period"];
+            openingCash?: number;
+            openingBalances?: number;
+            lines?: components["schemas"]["CashFlowLine"][];
+            totals?: {
+                [key: string]: number;
+            };
+            closingCash?: number;
+            accounts?: components["schemas"]["MoneyAccountFlow"][];
+            balanced?: boolean;
+        };
+        CashFlowLine: {
+            /** @enum {string} */
+            category?: "OPERATING" | "INVESTING" | "FINANCING";
+            /** @enum {string} */
+            event?: "GOODS_SHIPPED" | "SERVICES_DELIVERED" | "SERVICE_DELIVERY_UNDONE" | "ORDER_ROUNDING" | "CUSTOMER_PAYMENT" | "CUSTOMER_ADVANCE_APPLIED" | "CUSTOMER_CREDIT_APPLIED" | "CUSTOMER_PAYMENT_VOIDED" | "CUSTOMER_ADVANCE_REFUNDED" | "CUSTOMER_ADVANCE_REFUND_VOIDED" | "PRICE_REDUCTION" | "PRICE_REDUCTION_VOIDED" | "CUSTOMER_RETURN_RECEIVED" | "RESTOCKING_FEE" | "CUSTOMER_RETURN_SETTLED" | "CUSTOMER_RETURN_SETTLEMENT_VOIDED" | "GOODS_RECEIVED" | "PURCHASE_EXTRA_COST" | "SUPPLIER_PAYMENT" | "SUPPLIER_CREDIT_APPLIED" | "SUPPLIER_PAYMENT_VOIDED" | "SUPPLIER_RETURN_SENT" | "SUPPLIER_REPLACEMENT_RECEIVED" | "SUPPLIER_RETURN_SETTLED" | "SUPPLIER_RETURN_SETTLEMENT_VOIDED" | "STOCK_GAINED" | "STOCK_LOST" | "STOCK_COST_CORRECTED" | "STOCK_WRITTEN_DOWN" | "EXPENSE" | "EXPENSE_PAID" | "EXPENSE_VOIDED" | "TRANSFER" | "CHECK_CLEARED" | "OWNER_IN" | "OWNER_OUT" | "LOAN_RECEIVED" | "LOAN_REPAID" | "OTHER_INCOME" | "OPENING_BALANCES";
+            amount?: number;
+        };
+        MoneyAccountFlow: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            ledgerAccountId?: string;
+            opening?: number;
+            closing?: number;
+        };
+        AccountAmount: {
+            /** Format: uuid */
+            accountId?: string;
+            code?: string;
+            name?: string;
+            amount?: number;
+        };
+        BalanceSheet: {
+            /** Format: date */
+            asOf?: string;
+            /** Format: date */
+            booksStartDate?: string;
+            assets?: components["schemas"]["AccountAmount"][];
+            totalAssets?: number;
+            liabilities?: components["schemas"]["AccountAmount"][];
+            totalLiabilities?: number;
+            equity?: components["schemas"]["AccountAmount"][];
+            earlierProfit?: number;
+            currentYearProfit?: number;
+            totalEquity?: number;
+            balanced?: boolean;
+        };
+        Difference: {
+            account?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            partnerId?: string;
+            reference?: string;
+            expected?: number;
+            ledger?: number;
+        };
+        ReconciliationView: {
+            started?: boolean;
+            /** Format: date-time */
+            checkedAt?: string;
+            differences?: components["schemas"]["Difference"][];
+        };
+        Aging: {
+            /** Format: date */
+            asOf?: string;
+            rows?: components["schemas"]["AgingRow"][];
+            total?: number;
+            totalCredits?: number;
+        };
+        AgingDocument: {
+            /** @enum {string} */
+            kind?: "SALES_ORDER" | "CUSTOMER_RECEIPT" | "CUSTOMER_RETURN" | "PURCHASE_ORDER" | "SUPPLIER_RETURN" | "STOCK";
+            /** Format: uuid */
+            documentId?: string;
+            reference?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: int64 */
+            daysOverdue?: number;
+            amount?: number;
+        };
+        AgingRow: {
+            /** Format: uuid */
+            partnerId?: string;
+            partnerName?: string;
+            current?: number;
+            days1To30?: number;
+            days31To60?: number;
+            days61Plus?: number;
+            total?: number;
+            credits?: number;
+            documents?: components["schemas"]["AgingDocument"][];
+        };
+        PageMoneyMovementView: {
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MoneyMovementView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            last?: boolean;
+            first?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageExpenseView: {
+            /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["ExpenseView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            last?: boolean;
+            first?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        AccountMovements: {
+            /** Format: uuid */
+            accountId?: string;
+            code?: string;
+            name?: string;
+            period?: components["schemas"]["Period"];
+            opening?: number;
+            movements?: components["schemas"]["MovementView"][];
+            closing?: number;
+        };
+        MovementView: {
+            /** Format: uuid */
+            journalId?: string;
+            /** Format: date */
+            date?: string;
+            /** @enum {string} */
+            event?: "GOODS_SHIPPED" | "SERVICES_DELIVERED" | "SERVICE_DELIVERY_UNDONE" | "ORDER_ROUNDING" | "CUSTOMER_PAYMENT" | "CUSTOMER_ADVANCE_APPLIED" | "CUSTOMER_CREDIT_APPLIED" | "CUSTOMER_PAYMENT_VOIDED" | "CUSTOMER_ADVANCE_REFUNDED" | "CUSTOMER_ADVANCE_REFUND_VOIDED" | "PRICE_REDUCTION" | "PRICE_REDUCTION_VOIDED" | "CUSTOMER_RETURN_RECEIVED" | "RESTOCKING_FEE" | "CUSTOMER_RETURN_SETTLED" | "CUSTOMER_RETURN_SETTLEMENT_VOIDED" | "GOODS_RECEIVED" | "PURCHASE_EXTRA_COST" | "SUPPLIER_PAYMENT" | "SUPPLIER_CREDIT_APPLIED" | "SUPPLIER_PAYMENT_VOIDED" | "SUPPLIER_RETURN_SENT" | "SUPPLIER_REPLACEMENT_RECEIVED" | "SUPPLIER_RETURN_SETTLED" | "SUPPLIER_RETURN_SETTLEMENT_VOIDED" | "STOCK_GAINED" | "STOCK_LOST" | "STOCK_COST_CORRECTED" | "STOCK_WRITTEN_DOWN" | "EXPENSE" | "EXPENSE_PAID" | "EXPENSE_VOIDED" | "TRANSFER" | "CHECK_CLEARED" | "OWNER_IN" | "OWNER_OUT" | "LOAN_RECEIVED" | "LOAN_REPAID" | "OTHER_INCOME" | "OPENING_BALANCES";
+            sourceType?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            description?: string;
+            /** Format: uuid */
+            partnerId?: string;
+            partnerName?: string;
+            debit?: number;
+            credit?: number;
+            balance?: number;
+        };
+        DataReviewItemView: {
+            /** @enum {string} */
+            type?: "CANCELLED_SALES_ORDER" | "CANCELLED_PURCHASE_ORDER" | "SALES_LINE_PRICE" | "PURCHASE_LINE_PRICE" | "PURCHASE_EXTRA_PRICE" | "CUSTOMER_RETURN_PRICE" | "SUPPLIER_RETURN_PRICE" | "LOT_ZERO_COST" | "LOT_MERGED_COST" | "SALES_PAYMENT_STATUS" | "PURCHASE_PAYMENT_STATUS";
+            /** @enum {string} */
+            correction?: "RESTORE_BALANCE" | "ENTER_PRICE" | "RECALCULATE";
+            /** Format: uuid */
+            entityId?: string;
+            /** Format: uuid */
+            documentId?: string;
+            reference?: string;
+            description?: string;
+            quantity?: number;
+            currentPrice?: number;
+            suggestedPrice?: number;
+            amount?: number;
+            currency?: string;
+            canResolve?: boolean;
+        };
+        PageCompanyView: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["CompanyView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         SupplierSkuAvailabilityView: {
@@ -6085,21 +7364,21 @@ export interface components {
             existingPartName?: string;
         };
         PageBuildOrderView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BuildOrderView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         DownloadUrlResponse: {
@@ -6114,21 +7393,21 @@ export interface components {
             expiresAt?: string;
         };
         PageAppointmentView: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["AppointmentView"][];
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         AppointmentCalendarDotsResponse: {
@@ -6741,6 +8020,265 @@ export interface operations {
             };
         };
     };
+    getSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupView"];
+                };
+            };
+        };
+    };
+    updateSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSetupCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupView"];
+                };
+            };
+        };
+    };
+    beginSetup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupView"];
+                };
+            };
+        };
+    };
+    updateSeason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSeasonCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeasonView"];
+                };
+            };
+        };
+    };
+    deleteSeason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPaymentAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentAccountsView"];
+                };
+            };
+        };
+    };
+    setUsualAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentAccountsView"];
+                };
+            };
+        };
+    };
+    updateMoneyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMoneyAccountCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MoneyAccountView"];
+                };
+            };
+        };
+    };
+    setFinancialYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinancialYearCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupView"];
+                };
+            };
+        };
+    };
+    updateCategory_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveExpenseCategoryCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseCategoryView"][];
+                };
+            };
+        };
+    };
+    closeBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBooksCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupView"];
+                };
+            };
+        };
+    };
     getCurrent: {
         parameters: {
             query?: never;
@@ -7322,6 +8860,7 @@ export interface operations {
                 inWarehouseOnly?: boolean;
                 building?: boolean;
                 shippedOnly?: boolean;
+                costMissing?: boolean;
                 page?: number;
                 size?: number;
                 sort?: string;
@@ -7361,6 +8900,35 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockItemView"];
+                };
+            };
+        };
+    };
+    writeDown: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeStockCostCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7584,6 +9152,35 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StockQuantityOperationCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockItemView"];
+                };
+            };
+        };
+    };
+    correctCost: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeStockCostCommand"];
             };
         };
         responses: {
@@ -8107,6 +9704,60 @@ export interface operations {
             };
         };
     };
+    issueCreditNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCreditNoteCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    closeRemaining: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
     cancel: {
         parameters: {
             query?: never;
@@ -8222,6 +9873,94 @@ export interface operations {
             };
             path: {
                 receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    refundCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundReceiptCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    voidCustomerReceiptRefund: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                receiptId: string;
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoidPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerPaymentReceiptView"];
+                };
+            };
+        };
+    };
+    voidCreditNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                creditNoteId: string;
             };
             cookie?: never;
         };
@@ -9018,6 +10757,31 @@ export interface operations {
             };
         };
     };
+    closeRemaining_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
     cancelOrder: {
         parameters: {
             query?: never;
@@ -9601,6 +11365,367 @@ export interface operations {
             };
         };
     };
+    startBooks: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartBooksCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupView"];
+                };
+            };
+        };
+    };
+    listSeasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeasonView"][];
+                };
+            };
+        };
+    };
+    createSeason: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSeasonCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeasonView"];
+                };
+            };
+        };
+    };
+    listMovements: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageMoneyMovementView"];
+                };
+            };
+        };
+    };
+    recordMovement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMoneyMovementCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MoneyMovementView"];
+                };
+            };
+        };
+    };
+    voidMovement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MoneyMovementView"];
+                };
+            };
+        };
+    };
+    listMoneyAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MoneyAccountView"][];
+                };
+            };
+        };
+    };
+    createMoneyAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMoneyAccountCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MoneyAccountView"];
+                };
+            };
+        };
+    };
+    listExpenses: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                categoryId?: string;
+                unpaidOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageExpenseView"];
+                };
+            };
+        };
+    };
+    recordExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordExpenseCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseView"];
+                };
+            };
+        };
+    };
+    voidExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseView"];
+                };
+            };
+        };
+    };
+    payExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayExpenseCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseView"];
+                };
+            };
+        };
+    };
+    listCategories_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseCategoryView"][];
+                };
+            };
+        };
+    };
+    createCategory_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveExpenseCategoryCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExpenseCategoryView"][];
+                };
+            };
+        };
+    };
     issueTicket: {
         parameters: {
             query?: never;
@@ -9620,6 +11745,31 @@ export interface operations {
                         [key: string]: string;
                     };
                 };
+            };
+        };
+    };
+    resolve: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveDataReviewCommand"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -10803,6 +12953,72 @@ export interface operations {
             };
         };
     };
+    stockValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockValuationView"];
+                };
+            };
+        };
+    };
+    stockValuationByItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartValueView"][];
+                };
+            };
+        };
+    };
+    listMovements_1: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                partId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageStockMovementView"];
+                };
+            };
+        };
+    };
     searchLocations: {
         parameters: {
             query?: {
@@ -11792,6 +14008,293 @@ export interface operations {
             };
         };
     };
+    previewOpening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OpeningPreview"];
+                };
+            };
+        };
+    };
+    trialBalance: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TrialBalance"];
+                };
+            };
+        };
+    };
+    salesRegister: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesRegister"];
+                };
+            };
+        };
+    };
+    salesByItem: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesReport"];
+                };
+            };
+        };
+    };
+    salesByCustomer: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesReport"];
+                };
+            };
+        };
+    };
+    profitAndLoss: {
+        parameters: {
+            query: {
+                periods: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProfitAndLoss"];
+                };
+            };
+        };
+    };
+    payments: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                direction: "RECEIVED" | "MADE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentsReport"];
+                };
+            };
+        };
+    };
+    cashFlow: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CashFlow"];
+                };
+            };
+        };
+    };
+    balanceSheet: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BalanceSheet"];
+                };
+            };
+        };
+    };
+    checkLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReconciliationView"];
+                };
+            };
+        };
+    };
+    receivablesAging_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Aging"];
+                };
+            };
+        };
+    };
+    payablesAging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Aging"];
+                };
+            };
+        };
+    };
+    movements: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccountMovements"];
+                };
+            };
+        };
+    };
     stream_1: {
         parameters: {
             query: {
@@ -11810,6 +14313,26 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    listOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DataReviewItemView"][];
                 };
             };
         };

@@ -191,6 +191,20 @@ export interface CustomerPaymentReceiptView {
   voidedAt: string | null;
   voidReason: string | null;
   allocations: ReceiptAllocationView[];
+  /** Set when the entry is a credit note and not a payment. */
+  creditNoteOrderId?: string | null;
+  refunds?: ReceiptRefundView[];
+}
+
+export interface ReceiptRefundView {
+  id: string;
+  amount: number;
+  paymentMethod: string;
+  reference: string | null;
+  refundedAt: string;
+  moneyAccountId: string | null;
+  voided: boolean;
+  voidReason: string | null;
 }
 
 export interface AvailableCustomerCreditItem {

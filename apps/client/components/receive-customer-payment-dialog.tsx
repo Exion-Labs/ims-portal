@@ -26,6 +26,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 
 export interface ReceiveCustomerPaymentDialogProps {
@@ -54,6 +55,7 @@ export function ReceiveCustomerPaymentDialog({
   const [initializedForOpen, setInitializedForOpen] = useState(false);
   const loadOrdersSeqRef = useRef(0);
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
+  const account = useMoneyAccount(paymentMethod);
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [autoFifo, setAutoFifo] = useState(true);
@@ -223,6 +225,7 @@ export function ReceiveCustomerPaymentDialog({
         paymentMethod,
         reference: reference.trim() || null,
         notes: notes.trim() || null,
+        ...account.body,
       };
       if (!autoFifo) {
         payload.allocations = openOrders
@@ -315,6 +318,8 @@ export function ReceiveCustomerPaymentDialog({
                 </SelectContent>
               </Select>
             </FormField>
+
+            {account.field}
 
             <FormField label="Reference (Check # / Wire Ref)">
               <Input
@@ -436,7 +441,7 @@ export function ReceiveCustomerPaymentDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting || account.missing}>
               {submitting ? "Recording..." : "Record Receipt"}
             </Button>
           </DialogFooter>

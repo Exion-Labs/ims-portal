@@ -5,6 +5,8 @@ export function printA4HtmlElement(
 ): void {
   if (!element) return;
   const html = element.innerHTML;
+  // The title can contain names that users typed.
+  const title = documentTitle.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const iframe = document.createElement("iframe");
   iframe.style.position = "fixed";
   iframe.style.right = "0";
@@ -25,7 +27,7 @@ export function printA4HtmlElement(
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>${documentTitle}</title>
+    <title>${title}</title>
     <style>
       @page { size: A4; margin: 16mm; }
       * { box-sizing: border-box; }

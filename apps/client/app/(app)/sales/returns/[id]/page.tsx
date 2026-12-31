@@ -36,6 +36,8 @@ import {
   validateWithZod,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
 import { useRecordTitle } from "@/lib/record-title";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -62,6 +64,8 @@ import {
   Trash2,
   Truck,
 } from "lucide-react";
+
+const isMoneySettlement = (type: string) => type === "CUSTOMER_REFUND" || type === "CUSTOMER_PAYMENT";
 
 export default function ReturnOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -117,6 +121,8 @@ export default function ReturnOrderDetailPage() {
   const [settlementMethod, setSettlementMethod] = useState("CASH");
   const [settlementRef, setSettlementRef] = useState("");
   const [settlementNotes, setSettlementNotes] = useState("");
+  const settlementAccount = useMoneyAccount(settlementMethod, isMoneySettlement(settlementType));
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
 
   // 1-Click Create RTV Modal
   const [rtvSourceLine, setRtvSourceLine] = useState<ReturnOrderLineView | null>(null);
@@ -194,6 +200,7 @@ export default function ReturnOrderDetailPage() {
     }
     setSettlementRef("");
     setSettlementNotes("");
+    settlementAccount.reset();
     setShowSettlementModal(true);
   }
 
@@ -418,21 +425,19 @@ export default function ReturnOrderDetailPage() {
                   header: "",
                   align: "right",
                   cell: (s) =>
-                    canUpdate && !s.voided && rma.status !== "CANCELLED" ? (
+                    // The credit of an exchange follows the return and the replacement order.
+                    canUpdate && !s.voided && rma.status !== "CANCELLED" && s.settlementType !== "REPLACEMENT_ORDER_CREDIT" ? (
                       <Button
                         type="button"
                         size="xs"
                         variant="ghost"
                         disabled={busy}
                         onClick={() =>
-                          runAction(
-                            () =>
-                              apiFetch(`/api/v1/return-orders/${rmaId}/settlements/${s.id}/void`, {
-                                method: "POST",
-                                body: JSON.stringify({ reason: "Voided by operator" }),
-                              }),
-                            "Settlement voided"
-                          )
+                          setVoidTarget({
+                            url: `/api/v1/return-orders/${rmaId}/settlements/${s.id}/void`,
+                            title: `Settlement of ${s.currency} ${Number(s.amount).toFixed(2)}`,
+                            movesMoney: isMoneySettlement(s.settlementType),
+                          })
                         }
                       >
                         Void
@@ -979,6 +984,8 @@ export default function ReturnOrderDetailPage() {
           )}
         </FormModal>
 
+        <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadData} />
+
         {/* Record Settlement Modal */}
         <FormModal
           open={showSettlementModal}
@@ -987,6 +994,7 @@ export default function ReturnOrderDetailPage() {
           maxWidthClass="sm:max-w-md"
           busy={busy}
           submitLabel="Record Settlement"
+          submitDisabled={settlementAccount.missing}
           onSubmit={(e) => {
             e.preventDefault();
             void runAction(async () => {
@@ -998,6 +1006,7 @@ export default function ReturnOrderDetailPage() {
                   paymentMethod: settlementMethod,
                   reference: settlementRef.trim() || null,
                   notes: settlementNotes.trim() || null,
+                  ...settlementAccount.body,
                 }),
               });
               setShowSettlementModal(false);
@@ -1011,6 +1020,7 @@ export default function ReturnOrderDetailPage() {
                 onValueChange={(v) => {
                   const next = v as "CUSTOMER_REFUND" | "STORE_CREDIT" | "INVOICE_BALANCE_OFFSET";
                   setSettlementType(next);
+                  if (next === "CUSTOMER_REFUND") setSettlementMethod("CASH");
                   if (next === "STORE_CREDIT") setSettlementMethod("STORE_CREDIT");
                   if (next === "INVOICE_BALANCE_OFFSET") {
                     setSettlementMethod("INVOICE_OFFSET");
@@ -1063,6 +1073,7 @@ export default function ReturnOrderDetailPage() {
               </Select>
             </FormField>
           </div>
+          {settlementAccount.field}
           <FormField label="Reference / Receipt #">
             <Input value={settlementRef} onChange={(e) => setSettlementRef(e.target.value)} />
           </FormField>

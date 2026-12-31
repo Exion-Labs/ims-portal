@@ -10,6 +10,7 @@ import {
   PaymentTerms,
   SalesOrderLineView,
   SalesOrderShipmentView,
+  SalesOrderPaymentView,
   SalesOrderView,
 } from "@ims/api-client";
 import {
@@ -53,12 +54,16 @@ import { useOrderAction } from "@/lib/use-order-action";
 import { getTodayLocalISO } from "@/components/appointments/appointment-helpers";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { CreditNoteDialog } from "@/components/finance/credit-note-dialog";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
+import { movesMoney } from "@/lib/finance";
 import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
 
@@ -69,7 +74,7 @@ function isLineUntouched(line: { allocated: number; shipped: number }) {
 export default function SalesOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const soId = params.id;
-  const { me, hasPermission } = useEntitlements();
+  const { me, hasPermission, hasFeature } = useEntitlements();
 
   const [so, setSo] = useState<SalesOrderView | null>(null);
   useRecordTitle(so?.reference);
@@ -123,6 +128,9 @@ export default function SalesOrderDetailPage() {
   const [payMethod, setPayMethod] = useState("BANK_TRANSFER");
   const [payRef, setPayRef] = useState("");
   const [payNotes, setPayNotes] = useState("");
+  const payAccount = useMoneyAccount(payMethod);
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
+  const [creditNoteOpen, setCreditNoteOpen] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [termsValue, setTermsValue] = useState<PaymentTerms>("DUE_ON_RECEIPT");
   const [termsDueDate, setTermsDueDate] = useState("");
@@ -177,6 +185,7 @@ export default function SalesOrderDetailPage() {
     hasPermission("ADMIN:UPDATE") &&
     (so.status === "IN_PROGRESS" || so.status === "SHIPPED") &&
     serviceLines.some((l) => Number(l.shipped) > 0);
+  const canIssueCreditNote = hasFeature("ACCOUNTING") && hasPermission("FINANCE:ADMIN");
   const showShipments = hasGoods || serviceLines.length === 0 || so.shipments.length > 0;
 
   return (
@@ -820,45 +829,59 @@ export default function SalesOrderDetailPage() {
                 )}
               </p>
             </div>
-            {canUpdate && so.status !== "CANCELLED" && Number(so.balanceDue ?? 0) > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setPayAmount(Number(so.balanceDue ?? 0).toFixed(2));
-                  setPayMethod("BANK_TRANSFER");
-                  setPayRef("");
-                  setPayNotes("");
-                  setShowRecordPayment(true);
-                }}
-              >
-                <CreditCard className="h-3.5 w-3.5" /> Record Payment
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {canIssueCreditNote && partlyFulfilled && so.status !== "CANCELLED" && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setCreditNoteOpen(true)}>
+                  Issue Credit Note
+                </Button>
+              )}
+              {canUpdate && so.status !== "CANCELLED" && Number(so.balanceDue ?? 0) > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setPayAmount(Number(so.balanceDue ?? 0).toFixed(2));
+                    setPayMethod("BANK_TRANSFER");
+                    setPayRef("");
+                    setPayNotes("");
+                    payAccount.reset();
+                    setShowRecordPayment(true);
+                  }}
+                >
+                  <CreditCard className="h-3.5 w-3.5" /> Record Payment
+                </Button>
+              )}
+            </div>
           </div>
 
           <ResponsiveSubTable
             data={so.payments ?? []}
             getRowKey={(p) => p.id}
             emptyTitle="No payments recorded yet."
-            columns={buildPaymentHistoryColumns({
+            columns={buildPaymentHistoryColumns<SalesOrderPaymentView>({
               refHeader: "Reference / Source",
               getReference: (p) => p.receiptNumber || p.sourceRmaReference || p.reference || "—",
               renderActions: (p) =>
-                canUpdate && !p.voided ? (
+                (p.paymentMethod === "CREDIT_NOTE" ? canIssueCreditNote : canUpdate) && !p.voided ? (
                   <Button
                     type="button"
                     size="xs"
                     variant="ghost"
                     disabled={busy}
                     onClick={() =>
-                      void runAction(
-                        () =>
-                          apiFetch(`/api/v1/sales-orders/${soId}/payments/${p.id}/void`, {
-                            method: "POST",
-                            body: JSON.stringify({ reason: "Voided by operator" }),
-                          }),
-                        "Payment voided"
+                      setVoidTarget(
+                        p.paymentMethod === "CREDIT_NOTE"
+                          ? {
+                              url: `/api/v1/sales-orders/credit-notes/${p.customerReceiptId}/void`,
+                              title: `Credit Note ${p.receiptNumber ?? ""}`.trim(),
+                              movesMoney: false,
+                            }
+                          : {
+                              url: `/api/v1/sales-orders/${soId}/payments/${p.id}/void`,
+                              title: `Payment of ${p.currency} ${Number(p.amount).toFixed(2)}`,
+                              // The money of a receipt stays with the business as customer credit.
+                              movesMoney: movesMoney(p.paymentMethod) && !p.customerReceiptId && !p.sourceRmaSettlementId,
+                            }
                       )
                     }
                   >
@@ -879,6 +902,9 @@ export default function SalesOrderDetailPage() {
             )}
           />
         </Card>
+
+        <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadData} />
+        {creditNoteOpen && <CreditNoteDialog order={so} onClose={() => setCreditNoteOpen(false)} onIssued={loadData} />}
 
         {/* Dialog: Edit Sales Order Line */}
         <FormModal
@@ -1443,6 +1469,7 @@ export default function SalesOrderDetailPage() {
           title="Record Order Payment"
           busy={busy}
           submitLabel="Record Payment"
+          submitDisabled={payAccount.missing}
           onSubmit={(e) => {
             e.preventDefault();
             setShowRecordPayment(false);
@@ -1455,6 +1482,7 @@ export default function SalesOrderDetailPage() {
                     paymentMethod: payMethod,
                     reference: payRef.trim() || null,
                     notes: payNotes.trim() || null,
+                    ...payAccount.body,
                   }),
                 }),
               "Payment recorded"
@@ -1489,6 +1517,7 @@ export default function SalesOrderDetailPage() {
               </SelectContent>
             </Select>
           </FormField>
+          {payAccount.field}
           <FormField label="Reference">
             <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="Check / Wire ref" />
           </FormField>
