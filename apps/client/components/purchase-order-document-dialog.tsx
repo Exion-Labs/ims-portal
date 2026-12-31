@@ -10,6 +10,7 @@ import {
 } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
 import { dueLabel, termsLabel } from "@/lib/payment-terms";
+import { supplierLabel } from "@/lib/walk-in";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 
 export interface PurchaseOrderDocumentDialogProps {
@@ -72,7 +73,7 @@ export function PurchaseOrderDocumentDialog({
       pdfUrl={`/api/v1/purchase-orders/${order.id}/document.pdf`}
       pdfFilename={`${order.reference}.pdf`}
       shareTitle={`Purchase Order ${order.reference}`}
-      shareText={`Purchase Order ${order.reference} for ${order.supplierName} (${order.currency} ${formatMoney(order.totalAmount)})`}
+      shareText={`Purchase Order ${order.reference} for ${supplierLabel(order)} (${order.currency} ${formatMoney(order.totalAmount)})`}
     >
       <div className="doc-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-5">
         <div>
@@ -108,7 +109,8 @@ export function PurchaseOrderDocumentDialog({
           <div className="doc-box-label text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">
             Supplier
           </div>
-          <div className="font-semibold text-gray-900">{order.supplierName}</div>
+          <div className="font-semibold text-gray-900">{supplierLabel(order)}</div>
+          {order.guestPhone && <div className="text-xs text-gray-600">{order.guestPhone}</div>}
           {primaryContact && (
             <div className="text-xs text-gray-600">
               Attn: {primaryContact.name}

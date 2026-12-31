@@ -60,6 +60,8 @@ import {
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { WalkInBadge, WalkInPartyFields } from "@/components/walk-in-party";
+import { guestFields, NO_WALK_IN, supplierLabel } from "@/lib/walk-in";
 import { dueDateForTerms } from "@/lib/payment-terms";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
@@ -120,6 +122,9 @@ function PurchaseOrdersPageContent() {
   });
   // Supplier whose terms are already set, by default or by hand. A later reload must not replace them.
   const termsSetForSupplier = useRef<string | null>(null);
+  const [party, setParty] = useState(NO_WALK_IN);
+  // Saving the seller as a supplier makes this an ordinary order.
+  const isWalkInOrder = party.walkIn && !party.saveAsCompany;
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [creatingPo, setCreatingPo] = useState(false);
@@ -189,6 +194,7 @@ function PurchaseOrdersPageContent() {
     setFormFieldErrors({});
     setCurrencyOverridden(false);
     termsSetForSupplier.current = null;
+    setParty(NO_WALK_IN);
     setForm({
       supplierId: "",
       description: "",
@@ -209,7 +215,7 @@ function PurchaseOrdersPageContent() {
     e.preventDefault();
     const today = todayIsoDate();
     const schema = z.object({
-      supplierId: z.string().min(1, "Supplier is required"),
+      supplierId: party.walkIn ? z.string().transform(() => null) : z.string().min(1, "Supplier is required"),
       description: optionalTrimmed(500),
       supplierReference: optionalTrimmed(120),
       currency: z.string().transform((v) => v || null),
@@ -244,6 +250,8 @@ function PurchaseOrdersPageContent() {
         body: JSON.stringify({
           ...parsed.data,
           dueDate: dueDateForTerms(parsed.data.paymentTerms, parsed.data.dueDate),
+          ...(isWalkInOrder ? { paymentTerms: null, dueDate: null } : {}),
+          ...(party.walkIn ? { ...guestFields(party), saveAsSupplier: party.saveAsCompany } : {}),
         }),
       });
       setShowCreate(false);
@@ -276,12 +284,15 @@ function PurchaseOrdersPageContent() {
         accessorKey: "supplierName",
         header: "Supplier",
         cell: ({ row }) => (
-          <TruncatedText
-            text={row.original.supplierName}
-            label="Supplier"
-            maxWidthClass="max-w-xs"
-            className="font-medium text-[var(--text-primary)]"
-          />
+          <div className="flex items-center gap-1.5">
+            <TruncatedText
+              text={supplierLabel(row.original)}
+              label="Supplier"
+              maxWidthClass="max-w-xs"
+              className="font-medium text-[var(--text-primary)]"
+            />
+            <WalkInBadge order={row.original} />
+          </div>
         ),
       },
       {
@@ -345,7 +356,7 @@ function PurchaseOrdersPageContent() {
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder="Search PO reference, description, or vendor reference…"
+          searchPlaceholder="Search PO reference, description, vendor reference, or walk-in name…"
           hideActionsOnMobile
           mobileTopAction={
             <DropdownMenu>
@@ -449,8 +460,9 @@ function PurchaseOrdersPageContent() {
                     <span className="font-mono text-[12px] font-semibold text-primary">
                       {po.reference}
                     </span>
-                    <div className="truncate text-[14px] font-semibold text-foreground">
-                      {po.supplierName}
+                    <div className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
+                      <span className="truncate">{supplierLabel(po)}</span>
+                      <WalkInBadge order={po} />
                     </div>
                   </div>
                   <OrderStatusBadge status={po.status} />
@@ -472,37 +484,56 @@ function PurchaseOrdersPageContent() {
           title="New Purchase Order"
           error={formError}
           busy={creatingPo}
-          submitDisabled={!form.supplierId}
+          submitDisabled={party.walkIn ? !party.guestName.trim() : !form.supplierId}
           submitLabel={creatingPo ? "Creating…" : "Create PO"}
           onSubmit={handleCreatePo}
         >
-          <FormField label="Supplier" required error={formFieldErrors.supplierId}>
-            <AsyncCombobox
-              title="Select Supplier"
-              value={form.supplierId}
-              fetchOptions={fetchSuppliers}
-              resolveSelected={resolveCompanyOption}
-              onValueChange={(val) => {
-                if (val !== form.supplierId) {
-                  termsSetForSupplier.current = null;
-                  setForm({ ...form, supplierId: val, paymentTerms: "DUE_ON_RECEIPT", dueDate: "" });
-                }
-              }}
-              placeholder="Select supplier…"
-              searchPlaceholder="Search suppliers…"
-            />
-          </FormField>
-
-          <PaymentTermsFields
-            side="purchase"
-            terms={form.paymentTerms}
-            dueDate={form.dueDate}
-            onTermsChange={(paymentTerms) => {
-              termsSetForSupplier.current = form.supplierId;
-              setForm((prev) => ({ ...prev, paymentTerms }));
+          <WalkInPartyFields
+            party="supplier"
+            value={party}
+            onChange={(next) => {
+              // The terms of a selected supplier do not apply to a walk-in seller.
+              if (next.walkIn !== party.walkIn) {
+                termsSetForSupplier.current = null;
+                setForm((prev) => ({ ...prev, supplierId: "", paymentTerms: "DUE_ON_RECEIPT", dueDate: "" }));
+              }
+              setParty(next);
             }}
-            onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
-          />
+          >
+            <FormField label="Supplier" required error={formFieldErrors.supplierId}>
+              <AsyncCombobox
+                title="Select Supplier"
+                value={form.supplierId}
+                fetchOptions={fetchSuppliers}
+                resolveSelected={resolveCompanyOption}
+                onValueChange={(val) => {
+                  if (val !== form.supplierId) {
+                    termsSetForSupplier.current = null;
+                    setForm({ ...form, supplierId: val, paymentTerms: "DUE_ON_RECEIPT", dueDate: "" });
+                  }
+                }}
+                placeholder="Select supplier…"
+                searchPlaceholder="Search suppliers…"
+              />
+            </FormField>
+          </WalkInPartyFields>
+
+          {isWalkInOrder ? (
+            <p className="text-xs text-muted-foreground">
+              A walk-in seller is paid in full before the items are received.
+            </p>
+          ) : (
+            <PaymentTermsFields
+              side="purchase"
+              terms={form.paymentTerms}
+              dueDate={form.dueDate}
+              onTermsChange={(paymentTerms) => {
+                termsSetForSupplier.current = form.supplierId;
+                setForm((prev) => ({ ...prev, paymentTerms }));
+              }}
+              onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
+            />
+          )}
 
           <FormField label="Default Receiving Bin">
             <AsyncCombobox

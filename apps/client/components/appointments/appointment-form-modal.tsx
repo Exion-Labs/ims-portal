@@ -21,6 +21,7 @@ import {
   resolvePartOption,
 } from "@/lib/async-pickers";
 import { useEntitlements } from "@/lib/entitlements";
+import { WalkInPartyFields } from "@/components/walk-in-party";
 import {
   BookedServicesField,
   getServicesMinutes,
@@ -298,64 +299,24 @@ export function AppointmentFormModal({
       submitLabel={busy ? "Saving…" : isEditing ? "Save Changes" : "Create Appointment"}
       onSubmit={handleSubmit}
     >
-      {walkInEnabled && (
-        <div className="inline-flex w-full rounded-[8px] border border-border bg-muted/60 p-0.5 text-xs">
-          <button
-            type="button"
-            className={`flex-1 rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
-              bookingMode === "existing"
-                ? "bg-card text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            onClick={() => setBookingMode("existing")}
-          >
-            Existing Customer
-          </button>
-          <button
-            type="button"
-            className={`flex-1 rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
-              bookingMode === "guest"
-                ? "bg-card text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            onClick={() => setBookingMode("guest")}
-          >
-            New / Walk-in
-          </button>
-        </div>
-      )}
-
-      {walkInEnabled && bookingMode === "guest" ? (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Guest Name" required>
-              <Input
-                value={form.guestName}
-                onChange={(e) => setForm((prev) => ({ ...prev, guestName: e.target.value }))}
-                placeholder="e.g. Kasun Perera"
-              />
-            </FormField>
-            <FormField label="Phone">
-              <Input
-                value={form.guestPhone}
-                onChange={(e) => setForm((prev) => ({ ...prev, guestPhone: e.target.value }))}
-                placeholder="e.g. 077-123-4567"
-              />
-            </FormField>
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={form.saveToCustomers}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, saveToCustomers: e.target.checked }))
-              }
-              className="h-3.5 w-3.5 rounded border-border accent-primary"
-            />
-            <span>Also save as a customer record for future visits</span>
-          </label>
-        </div>
-      ) : (
+      <WalkInPartyFields
+        party="customer"
+        value={{
+          walkIn: bookingMode === "guest",
+          guestName: form.guestName,
+          guestPhone: form.guestPhone,
+          saveAsCompany: form.saveToCustomers,
+        }}
+        onChange={(party) => {
+          setBookingMode(party.walkIn ? "guest" : "existing");
+          setForm((prev) => ({
+            ...prev,
+            guestName: party.guestName,
+            guestPhone: party.guestPhone,
+            saveToCustomers: party.saveAsCompany,
+          }));
+        }}
+      >
         <FormField label="Customer" required>
           <AsyncCombobox
             title="Select Customer"
@@ -367,7 +328,7 @@ export function AppointmentFormModal({
             searchPlaceholder="Search customers…"
           />
         </FormField>
-      )}
+      </WalkInPartyFields>
 
       <BookedServicesField
         services={services}

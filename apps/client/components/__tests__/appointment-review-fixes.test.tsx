@@ -37,7 +37,7 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 beforeEach(() => {
-  permissions = ["ORDER:VIEW", "ORDER:CREATE", "ORDER:UPDATE", "ADMIN:UPDATE"];
+  permissions = ["ORDER:VIEW", "ORDER:CREATE", "ORDER:UPDATE", "ADMIN:UPDATE", "COMPANY:CREATE"];
   api.mockReset();
 });
 

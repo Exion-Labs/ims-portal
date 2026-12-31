@@ -160,6 +160,11 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
           "Click '+ New Purchase Order', select the Supplier, choose 'Pay now' or 'On credit', and enter the optional Default Receiving Bin, Target Delivery Date, and any Order Discount, then submit.",
       },
       {
+        title: "Buy from a Walk-in Seller",
+        description:
+          "Select 'New / Walk-in' and enter the name of the seller. Add items from the catalog and enter a unit price for each item. Record the full payment before you receive the items. This option is available when your plan includes walk-in orders.",
+      },
+      {
         title: "Add Line Items & Issue Order",
         description:
           "Open the PO detail page, add supplier SKUs with pack quantity and unit price (in LKR), then change the order status to Placed / Issued.",
@@ -213,6 +218,11 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         title: "Create a Sales Order",
         description:
           "Click '+ New Sales Order', choose the Customer, and select 'Pay now' or 'On credit' with 15, 30, or 60 days or a chosen date. Credit days count from the latest delivery. 'Pay now' leaves the order unpaid until you record the payment.",
+      },
+      {
+        title: "Sell to a Walk-in Customer",
+        description:
+          "Select 'New / Walk-in' and enter the name and, optionally, the phone number of the guest. Record the full payment before you complete a shipment or mark services as delivered. You can also save the guest as a customer, and the order then follows the usual payment terms. This option is available when your plan includes walk-in orders.",
       },
       {
         title: "Add Lines & Allocate Stock",
@@ -269,7 +279,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create an RMA",
         description:
-          "Click '+ New Return (RMA)' to create the return header (Customer, optional Original Sales Order, Resolution Type, and Currency), then select '+ Add Return Line' on the detail page to choose items and quantities (or use 'Walk-In / Counter' when there is no original Sales Order).",
+          "Click '+ New Return (RMA)' to create the return header (Customer, optional Original Sales Order, Resolution Type, and Currency), then select '+ Add Return Line' on the detail page to choose items and quantities (or use 'Walk-In / Counter' when there is no original Sales Order). For a walk-in guest, select the original Sales Order by its number or the name of the guest.",
       },
       {
         title: "Receive & Issue Credit Note",

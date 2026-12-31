@@ -14,6 +14,7 @@ import {
   StockValuationView,
 } from "@ims/api-client";
 import { useEntitlements } from "@/lib/entitlements";
+import { customerLabel, supplierLabel } from "@/lib/walk-in";
 import {
   getLocalDayBoundsISO,
   getTodayLocalISO,
@@ -370,7 +371,7 @@ export function DashboardDataProvider({
         id: o.id,
         kind: "SO" as const,
         reference: o.reference,
-        partner: o.customerName,
+        partner: customerLabel(o),
         status: o.status,
         amount: o.totalAmount ?? 0,
         currency: o.currency || baseCurrency,
@@ -381,7 +382,7 @@ export function DashboardDataProvider({
         id: o.id,
         kind: "PO" as const,
         reference: o.reference,
-        partner: o.supplierName,
+        partner: supplierLabel(o),
         status: o.status,
         amount: o.totalAmount ?? 0,
         currency: o.currency || baseCurrency,

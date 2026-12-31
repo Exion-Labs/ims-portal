@@ -288,6 +288,8 @@ export interface CustomerReceivableAgingRow {
   creditLimitExceeded: boolean;
   openOrderCount: number;
   overdueOrderCount: number;
+  /** The shared record of walk-in orders, which has no statement and no lump-sum receipts. */
+  walkIn?: boolean;
 }
 
 export interface ReceivablesOverviewResponse {
@@ -378,6 +380,9 @@ export interface SalesOrderView {
   /** Date of the latest shipment or service delivery. */
   lastDeliveryDate?: string | null;
   creditApproval?: CreditApprovalView | null;
+  /** Set only on a walk-in order, which belongs to a shared company record. */
+  guestName?: string | null;
+  guestPhone?: string | null;
 }
 
 export interface ReturnOrderLineView {
@@ -437,6 +442,8 @@ export interface ReturnOrderView {
   settlements: ReturnOrderSettlementView[];
   createdAt: string;
   updatedAt: string;
+  /** The person on the original walk-in order. */
+  guestName?: string | null;
 }
 
 export interface TransferOrderLineView {
@@ -1137,6 +1144,9 @@ export interface PurchaseOrderView {
   updatedAt: string;
   /** Date of the latest receipt. */
   lastDeliveryDate?: string | null;
+  /** Set only on a walk-in order, which belongs to a shared company record. */
+  guestName?: string | null;
+  guestPhone?: string | null;
 }
 
 
@@ -1330,6 +1340,8 @@ export interface PurchaseReturnOrderView {
   settlements: PurchaseReturnSettlementView[];
   createdAt: string;
   updatedAt: string;
+  /** The person on the original walk-in order. */
+  guestName?: string | null;
 }
 
 export interface QuickLocationBalanceView {

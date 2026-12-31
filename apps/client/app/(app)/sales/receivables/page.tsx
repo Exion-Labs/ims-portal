@@ -163,7 +163,8 @@ function ReceivablesPageContent() {
       {
         id: "actions",
         header: "",
-        cell: ({ row }) => (
+        // The payments of walk-in guests are recorded on their orders.
+        cell: ({ row }) => row.original.walkIn ? null : (
           <div className="flex justify-end gap-1.5">
             {hasPermission("ORDER:UPDATE") && (
               <Button

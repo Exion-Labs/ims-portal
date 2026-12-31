@@ -12,6 +12,7 @@ import {
   SupplierPartView,
   SupplierPriceBreakView,
 } from "@ims/api-client";
+import { customerLabel } from "@/lib/walk-in";
 import { formatMoney, type AsyncComboboxPage, type ComboboxOption } from "@ims/ui";
 
 export type PartPickerContext = "sales" | "purchasing" | "stock";
@@ -347,8 +348,9 @@ export function fetchSalesOrderOptions(customerId?: string) {
     return {
       options: res.content.map((so) => ({
         value: so.id,
-        label: `${so.reference} — ${so.customerName} (${so.status})`,
-        keywords: `${so.reference} ${so.customerName}`,
+        label: `${so.reference} — ${customerLabel(so)} (${so.status})`,
+        keywords: `${so.reference} ${customerLabel(so)} ${so.guestPhone ?? ""}`,
+        meta: so,
       })),
       hasMore: res.number + 1 < res.totalPages,
     };
