@@ -105,6 +105,16 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
           "Use 'Transfer' on a row to move full or partial stock to another bin, or open the '⋯' menu on a row to Change Status, Split Lot, or Serialize trackable items.",
       },
       {
+        title: "Enter or Correct a Unit Cost",
+        description:
+          "With the STOCK:COST permission, choose 'Items Without a Cost' in the cost filter to list stock with an unknown cost, then open the '⋯' menu on a row and select 'Enter Cost'. Use 'Correct Cost' when a cost was entered incorrectly and 'Write Down' when the stock has lost value. Each change requires a reason and is recorded in the audit log.",
+      },
+      {
+        title: "Merge Lots",
+        description:
+          "Select two or more lots of the same item and status, then click 'Merge'. The new unit cost is the average weighted by quantity, so the total stock value does not change. Lots that are allocated or have an unknown cost cannot be merged.",
+      },
+      {
         title: "Inspect Audit History",
         description:
           "Click 'History' on any stock row to see every movement, count, and transfer recorded for that lot or serial.",
@@ -259,7 +269,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Receive & Issue Credit Note",
         description:
-          "Click 'Receive', select a Receiving Location, and choose an outcome (RESTOCK, QUARANTINED, DAMAGED, or REJECTED); record settlements or print the Return Credit Note if needed.",
+          "Click 'Receive', select a Receiving Location, and choose an outcome (RESTOCK, QUARANTINED, DAMAGED, or REJECTED). For a counter return with no order, enter the Unit Cost if you know it; otherwise leave it blank. Then record settlements or print the Return Credit Note if needed.",
       },
     ],
   },

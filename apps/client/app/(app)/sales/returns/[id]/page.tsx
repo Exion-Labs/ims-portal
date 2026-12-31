@@ -22,6 +22,7 @@ import {
   FormModal,
   formatMoneyInput,
   Input,
+  optionalNonNegativeDecimalSchema,
   PageSkeleton,
   ResponsiveSubTable,
   Select,
@@ -32,8 +33,10 @@ import {
   StatGrid,
   toast,
   toastApiError,
+  validateWithZod,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
 import { useRecordTitle } from "@/lib/record-title";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { ReturnCreditNoteDialog } from "@/components/return-credit-note-dialog";
@@ -96,6 +99,8 @@ export default function ReturnOrderDetailPage() {
   const [receiveLocId, setReceiveLocId] = useState("");
   const [receiveOutcome, setReceiveOutcome] = useState("QUARANTINED");
   const [receiveNotes, setReceiveNotes] = useState("");
+  const [receiveUnitCost, setReceiveUnitCost] = useState("");
+  const [receiveError, setReceiveError] = useState<string | null>(null);
 
   // Replacement Sales Order Modal
   const [showReplacementModal, setShowReplacementModal] = useState(false);
@@ -166,6 +171,12 @@ export default function ReturnOrderDetailPage() {
   if (error || !rma) return <ErrorState message={error ?? "Return order not found"} onRetry={loadData} />;
 
   const canUpdate = hasPermission("ORDER:UPDATE");
+  // Goods sold on an order keep the cost of the original shipment.
+  const canEnterReturnCost =
+    receiveTarget !== null &&
+    !receiveTarget.stockItemId &&
+    !receiveTarget.salesOrderLineItemId &&
+    hasPermission("STOCK:COST");
   const canCreatePurchasing = hasPermission("ORDER:CREATE") && hasFeature("PURCHASING");
   const remaining = Number(rma.remainingBalance ?? 0);
   const isRefundDue = remaining < 0;
@@ -580,6 +591,8 @@ export default function ReturnOrderDetailPage() {
                             setReceiveLocId(locations.find((l) => !l.structural)?.id ?? "");
                             setReceiveOutcome("QUARANTINED");
                             setReceiveNotes("");
+                            setReceiveUnitCost("");
+                            setReceiveError(null);
                           }}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" /> Receive
@@ -638,6 +651,8 @@ export default function ReturnOrderDetailPage() {
                         setReceiveLocId(locations.find((l) => !l.structural)?.id ?? "");
                         setReceiveOutcome("QUARANTINED");
                         setReceiveNotes("");
+                        setReceiveUnitCost("");
+                        setReceiveError(null);
                       }}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" /> Receive
@@ -826,9 +841,16 @@ export default function ReturnOrderDetailPage() {
           busy={busy}
           submitDisabled={!receiveLocId}
           submitLabel="Confirm Disposition"
+          error={receiveError}
           onSubmit={(e) => {
             e.preventDefault();
             if (!receiveTarget) return;
+            const cost = validateWithZod(optionalNonNegativeDecimalSchema("Unit cost"), receiveUnitCost);
+            if (!cost.ok) {
+              setReceiveError(cost.firstError);
+              return;
+            }
+            setReceiveError(null);
             void runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/lines/${receiveTarget.id}/receive`, {
                 method: "POST",
@@ -836,6 +858,7 @@ export default function ReturnOrderDetailPage() {
                   quarantineLocationId: receiveLocId || null,
                   outcome: receiveOutcome,
                   notes: receiveNotes.trim() || null,
+                  ...(canEnterReturnCost ? { unitCost: cost.data } : {}),
                 }),
               });
               setReceiveTarget(null);
@@ -868,6 +891,23 @@ export default function ReturnOrderDetailPage() {
               }))}
             />
           </FormField>
+          {canEnterReturnCost && (
+            <div className="space-y-1">
+              <FormField label="Unit Cost">
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  aria-label="Unit Cost"
+                  value={receiveUnitCost}
+                  onChange={(e) => setReceiveUnitCost(e.target.value)}
+                  placeholder="Unknown"
+                  className="font-mono"
+                />
+              </FormField>
+              <LastPurchaseCostHint partId={receiveTarget.partId} />
+            </div>
+          )}
           <FormField label="Inspection Notes">
             <Input value={receiveNotes} onChange={(e) => setReceiveNotes(e.target.value)} />
           </FormField>

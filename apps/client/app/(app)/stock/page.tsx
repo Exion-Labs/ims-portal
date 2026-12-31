@@ -35,11 +35,13 @@ import {
   ErrorState,
   FormField,
   FormModal,
+  formatMoney,
   getApiFieldErrors,
   ImportWizard,
   Input,
   Label,
   nonNegativeDecimalSchema,
+  optionalNonNegativeDecimalSchema,
   optionalTrimmed,
   positiveQtySchema,
   Select,
@@ -69,9 +71,13 @@ import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
+import { StockCostDialog, type StockCostChange } from "@/components/stock-cost-dialog";
+import { mergedUnitCost } from "@/lib/stock-cost";
 import {
   Boxes,
   CheckCircle2,
+  Coins,
   FileSpreadsheet,
   GitFork,
   GitMerge,
@@ -83,6 +89,7 @@ import {
   Plus,
   QrCode,
   RefreshCw,
+  TrendingDown,
 } from "lucide-react";
 
 type OperationModal =
@@ -102,6 +109,8 @@ function StockAndLocationsPageContent() {
   const initialPartId = searchParams.get("partId") ?? "";
   const { me, hasPermission, hasFeature, refetch } = useEntitlements();
   const { editMode } = useEditMode();
+  const canEditCost = hasPermission("STOCK:COST");
+  const canViewCost = canEditCost || hasPermission("FINANCE:VIEW");
 
   const [locations, setLocations] = useState<LocationView[]>([]);
   const [stockPage, setStockPage] = useState<PageResponse<StockItemView> | null>(null);
@@ -117,6 +126,8 @@ function StockAndLocationsPageContent() {
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);
   const [includeSublocations, setIncludeSublocations] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [costMissingOnly, setCostMissingOnly] = useState(false);
+  const [costChange, setCostChange] = useState<StockCostChange | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -135,6 +146,7 @@ function StockAndLocationsPageContent() {
     partId: initialPartId,
     locationId: "",
     quantity: "",
+    purchasePrice: "",
     serialNumber: "",
     batchCode: "",
     status: "",
@@ -214,6 +226,7 @@ function StockAndLocationsPageContent() {
         params.set("includeSublocations", String(includeSublocations));
       }
       if (statusFilter) params.set("status", statusFilter);
+      if (costMissingOnly) params.set("costMissing", "true");
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (sorting.length > 0) {
         params.set("sort", `${sorting[0].id},${sorting[0].desc ? "desc" : "asc"}`);
@@ -228,7 +241,7 @@ function StockAndLocationsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, selectedLocationId, includeSublocations, statusFilter, searchQuery]);
+  }, [pageIndex, pageSize, sorting, selectedLocationId, includeSublocations, statusFilter, costMissingOnly, searchQuery]);
 
   useEffect(() => {
     loadMetadata();
@@ -293,6 +306,7 @@ function StockAndLocationsPageContent() {
         partId: z.string().min(1, "Part is required"),
         locationId: z.string().transform((v) => v || null),
         quantity: positiveQtySchema("Quantity", { integer: hasSerial }),
+        purchasePrice: optionalNonNegativeDecimalSchema("Unit cost"),
         serialNumber: optionalTrimmed(100),
         batchCode: optionalTrimmed(100),
         status: z.string().transform((v) => v || "OK"),
@@ -579,6 +593,8 @@ function StockAndLocationsPageContent() {
     }
   }
 
+  const selectedMergeCost = mergedUnitCost(selectedItems);
+
   async function handleMergeSelected() {
     if (selectedItems.length < 2) return;
     if (new Set(selectedItems.map((i) => i.partId)).size > 1) {
@@ -589,6 +605,12 @@ function StockAndLocationsPageContent() {
     }
     if (selectedItems.some((i) => Boolean(i.serialNumber))) {
       toast.error("Cannot merge serialized stock items");
+      return;
+    }
+    if (canViewCost && selectedMergeCost == null) {
+      toast.error("Cannot merge lots with an unknown cost", {
+        description: "Enter the missing cost first.",
+      });
       return;
     }
     const count = selectedItems.length;
@@ -772,6 +794,24 @@ function StockAndLocationsPageContent() {
           </div>
         ),
       },
+      ...(canViewCost
+        ? [
+            {
+              id: "unitCost",
+              meta: { align: "right" as const },
+              header: () => <div className="text-right">Unit Cost</div>,
+              cell: ({ row }: { row: { original: StockItemView } }) => (
+                <div className="text-right font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+                  {row.original.purchasePrice != null ? (
+                    formatMoney(row.original.purchasePrice)
+                  ) : (
+                    <span className="font-sans text-[12px] text-[var(--status-warning-fg)]">Unknown</span>
+                  )}
+                </div>
+              ),
+            },
+          ]
+        : []),
       {
         id: "actions",
         header: () => <div className="text-right">Stock Operations</div>,
@@ -815,7 +855,7 @@ function StockAndLocationsPageContent() {
                 <History className="h-3 w-3" />
                 <span>History</span>
               </button>
-              {(!item.serialNumber || hasPermission("STOCK:UPDATE")) && (
+              {(!item.serialNumber || hasPermission("STOCK:UPDATE") || canEditCost) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -870,6 +910,18 @@ function StockAndLocationsPageContent() {
                         <span>Serialize</span>
                       </DropdownMenuItem>
                     )}
+                    {canEditCost && (
+                      <DropdownMenuItem onSelect={() => setCostChange({ item, mode: "correct" })}>
+                        <Coins className="h-3.5 w-3.5" />
+                        <span>{item.purchasePrice == null ? "Enter Cost" : "Correct Cost"}</span>
+                      </DropdownMenuItem>
+                    )}
+                    {canEditCost && item.purchasePrice != null && (
+                      <DropdownMenuItem onSelect={() => setCostChange({ item, mode: "write-down" })}>
+                        <TrendingDown className="h-3.5 w-3.5" />
+                        <span>Write Down</span>
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -878,7 +930,7 @@ function StockAndLocationsPageContent() {
         },
       },
     ],
-    [hasFeature, hasPermission]
+    [hasFeature, hasPermission, canEditCost, canViewCost]
   );
 
   const openCreateStockModal = useCallback(() => {
@@ -887,6 +939,7 @@ function StockAndLocationsPageContent() {
       partId: "",
       locationId: "",
       quantity: "",
+      purchasePrice: "",
       serialNumber: "",
       batchCode: "",
       status: "",
@@ -988,6 +1041,9 @@ function StockAndLocationsPageContent() {
                 { key: "location", label: "Location Name or Path", required: false },
                 { key: "batchCode", label: "Batch / Lot Code", required: false },
                 { key: "serialNumber", label: "Serial Number", required: false },
+                ...(canEditCost
+                  ? [{ key: "unitCost", label: "Unit Cost (blank = unknown)", required: false }]
+                  : []),
               ]}
             />
           </DialogContent>
@@ -1106,29 +1162,48 @@ function StockAndLocationsPageContent() {
             }}
             searchPlaceholder="Search batch, serial, or barcode…"
             filters={
-              <Select
-                value={statusFilter || "__all__"}
-                onValueChange={(val) => {
-                  setStatusFilter(val === "__all__" ? "" : val);
-                  setPageIndex(0);
-                }}
-              >
-                <SelectTrigger className="w-full sm:w-[160px]">
-                  <SelectValue placeholder="All Statuses" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All Statuses</SelectItem>
-                  <SelectItem value="OK">OK</SelectItem>
-                  <SelectItem value="ATTENTION">ATTENTION</SelectItem>
-                  <SelectItem value="QUARANTINED">QUARANTINED</SelectItem>
-                  <SelectItem value="IN_TRANSIT">IN_TRANSIT</SelectItem>
-                  <SelectItem value="DAMAGED">DAMAGED</SelectItem>
-                  <SelectItem value="RETURNED">RETURNED</SelectItem>
-                  <SelectItem value="REJECTED">REJECTED</SelectItem>
-                  <SelectItem value="LOST">LOST</SelectItem>
-                  <SelectItem value="DESTROYED">DESTROYED</SelectItem>
-                </SelectContent>
-              </Select>
+              <>
+                <Select
+                  value={statusFilter || "__all__"}
+                  onValueChange={(val) => {
+                    setStatusFilter(val === "__all__" ? "" : val);
+                    setPageIndex(0);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[160px]">
+                    <SelectValue placeholder="All Statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Statuses</SelectItem>
+                    <SelectItem value="OK">OK</SelectItem>
+                    <SelectItem value="ATTENTION">ATTENTION</SelectItem>
+                    <SelectItem value="QUARANTINED">QUARANTINED</SelectItem>
+                    <SelectItem value="IN_TRANSIT">IN_TRANSIT</SelectItem>
+                    <SelectItem value="DAMAGED">DAMAGED</SelectItem>
+                    <SelectItem value="RETURNED">RETURNED</SelectItem>
+                    <SelectItem value="REJECTED">REJECTED</SelectItem>
+                    <SelectItem value="LOST">LOST</SelectItem>
+                    <SelectItem value="DESTROYED">DESTROYED</SelectItem>
+                  </SelectContent>
+                </Select>
+                {canViewCost && (
+                  <Select
+                    value={costMissingOnly ? "missing" : "all"}
+                    onValueChange={(val) => {
+                      setCostMissingOnly(val === "missing");
+                      setPageIndex(0);
+                    }}
+                  >
+                    <SelectTrigger className="w-full sm:w-[170px]" aria-label="Cost filter">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Costs</SelectItem>
+                      <SelectItem value="missing">Items Without a Cost</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </>
             }
             menuItems={stockMenuItems}
             hideActionsOnMobile
@@ -1427,6 +1502,26 @@ function StockAndLocationsPageContent() {
             </Select>
           </FormField>
         </div>
+
+        {canEditCost && (
+          <div className="space-y-1">
+            <FormField label="Unit Cost" error={createStockFieldErrors.purchasePrice}>
+              <Input
+                type="number"
+                step="any"
+                min="0"
+                aria-label="Unit Cost"
+                value={createStockForm.purchasePrice}
+                onChange={(e) =>
+                  setCreateStockForm({ ...createStockForm, purchasePrice: e.target.value })
+                }
+                placeholder="Unknown"
+                className="font-mono"
+              />
+            </FormField>
+            <LastPurchaseCostHint partId={createStockForm.partId} />
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Batch / Lot Code" error={createStockFieldErrors.batchCode}>
@@ -1961,6 +2056,20 @@ function StockAndLocationsPageContent() {
         }}
       />
 
+      {costChange && (
+        <StockCostDialog
+          key={`${costChange.item.id}-${costChange.mode}`}
+          change={costChange}
+          onClose={() => setCostChange(null)}
+          onSaved={() => {
+            setCostChange(null);
+            setSelectedItems([]);
+            setSelectionResetKey((k) => k + 1);
+            void loadStock();
+          }}
+        />
+      )}
+
       {/* Confirm Merge Batches */}
       <ConfirmDialog
         open={confirmMergeOpen}
@@ -1973,6 +2082,13 @@ function StockAndLocationsPageContent() {
               {selectedItems[0]?.locationPathString ?? "the primary location"}
             </strong>
             .
+            {canViewCost && (
+              <span className="mt-2 block">
+                {selectedMergeCost != null
+                  ? `The new unit cost will be ${formatMoney(selectedMergeCost)}, the average weighted by quantity. The total stock value does not change.`
+                  : "At least one lot has an unknown cost. Enter its cost before merging."}
+              </span>
+            )}
           </>
         }
         confirmLabel="Merge Batches"
