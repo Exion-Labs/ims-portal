@@ -13,6 +13,7 @@ import {
   StockSummaryView,
   StockValuationView,
 } from "@ims/api-client";
+import { getLocalDayBoundsISO, getTodayLocalISO } from "@/components/appointments/appointment-helpers";
 import { useEntitlements } from "@/lib/entitlements";
 
 const OPEN_SO_STATUSES = new Set(["PENDING", "IN_PROGRESS"]);
@@ -223,13 +224,12 @@ export function DashboardDataProvider({
     enabled: stockEnabled && needStockSummaries && partIds.length > 0,
   });
 
+  const todayISO = getTodayLocalISO();
   const appointmentsQ = useQuery({
-    queryKey: ["dashboard", "appointments-today"],
-    queryFn: async () => {
-      const res = await apiFetch<PageResponse<AppointmentView>>(
-        "/api/v1/appointments?page=0&size=100&includeDone=true&sort=scheduledAt,asc"
-      );
-      return res?.content ?? [];
+    queryKey: ["dashboard", "appointments-today", todayISO],
+    queryFn: () => {
+      const params = new URLSearchParams(getLocalDayBoundsISO(todayISO));
+      return fetchAllPages<AppointmentView>(`/api/v1/appointments?${params.toString()}`);
     },
     enabled: appointmentsEnabled && needAppointmentsKpi,
   });
@@ -237,12 +237,7 @@ export function DashboardDataProvider({
   const salesOrders = salesQ.data ?? [];
   const purchaseOrders = poQ.data ?? [];
   const stockSummaries = stockSummariesQ.data;
-
-  const todaysAppointments = useMemo(() => {
-    const all = appointmentsQ.data ?? [];
-    const todayKey = new Date().toISOString().slice(0, 10);
-    return all.filter((a) => toDayKey(a.scheduledAt) === todayKey);
-  }, [appointmentsQ.data]);
+  const todaysAppointments = appointmentsQ.data ?? [];
 
   const openSalesMetrics = useMemo(() => {
     const open = salesOrders.filter((o) => OPEN_SO_STATUSES.has(o.status));

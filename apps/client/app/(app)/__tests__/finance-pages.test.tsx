@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch, type FinanceSetupView } from "@ims/api-client";
 import { renderWithQueryClient } from "@/test-utils/render";
@@ -169,6 +169,24 @@ describe("finance setup", () => {
     click("Start the Books");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Start the Books" }));
     await waitFor(() => expect(writes()[1]).toEqual({ url: "/api/v1/finance/setup/activate", method: "POST", body: { confirmation: "abc" } }));
+  });
+
+  it("submits the reviewed figures even when the preview changes behind the dialog", async () => {
+    responses["/setup/preview"] = { ...preview, blockers: [] };
+    const { queryClient } = renderWithQueryClient(<FinanceSettingsPage />);
+    await screen.findByLabelText("Cash Drawer");
+    type("Loans Still Owed", "0");
+    type("Value of Equipment", "0");
+    click("Save and Review");
+    await screen.findByText(/Owner's share/);
+    click("Start the Books");
+    const dialog = within(await screen.findByRole("dialog"));
+
+    responses["/setup/preview"] = { ...preview, blockers: [], openingEquity: -900, confirmation: "newer" };
+    await act(() => queryClient.invalidateQueries({ queryKey: ["finance-setup-preview"] }));
+    expect(await screen.findByText(/900\.00/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Start the Books" }));
+    await waitFor(() => expect(writes()[1]?.body).toEqual({ confirmation: "abc" }));
   });
 
   it("is read only without the administrator permission", async () => {

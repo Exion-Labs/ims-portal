@@ -214,6 +214,36 @@ describe("appointment checkout", () => {
     expect(screen.queryByText(/^Invoice/)).not.toBeInTheDocument();
   });
 
+  it("reuses the idempotency key for a retry and replaces it when the details change", async () => {
+    const base = api.getMockImplementation()!;
+    let failing = true;
+    api.mockImplementation(((url: string, init?: RequestInit) =>
+      failing && url.endsWith("/checkout") ? Promise.reject(new Error("Network down")) : base(url, init)) as typeof apiFetch);
+    const keys = () =>
+      api.mock.calls.filter(([u]) => String(u).endsWith("/checkout")).map(([, init]) => init!.idempotencyKey);
+    const attempt = async (count: number) => {
+      await waitFor(() => expect(submit()).toBeEnabled());
+      fireEvent.click(submit());
+      await waitFor(() => expect(keys()).toHaveLength(count));
+      await screen.findAllByText("Network down");
+    };
+    open(client);
+    await attempt(1);
+    await attempt(2);
+    type("Payment amount 1", "1000");
+    await attempt(3);
+    failing = false;
+    await waitFor(() => expect(submit()).toBeEnabled());
+    fireEvent.click(submit());
+    expect(await screen.findByText("Invoice SO-0001")).toBeInTheDocument();
+
+    const [first, retry, changed, last] = keys();
+    expect(first).toBeTruthy();
+    expect(retry).toBe(first);
+    expect(changed).not.toBe(first);
+    expect(last).toBe(changed);
+  });
+
   it("rounds totals the way the server does", () => {
     const rows = [{ quantity: "3", unitPrice: "33.335" }];
     expect(computeCheckoutTotals(rows, "NONE", 0).total).toBe(100.01);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   apiFetch,
   type AppointmentCheckoutResult,
@@ -31,6 +31,7 @@ import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { fetchCompanyOptions, fetchPartOptions, type PartOptionMeta, resolveCompanyOption } from "@/lib/async-pickers";
 import { useEntitlements } from "@/lib/entitlements";
 import { MONEY_METHODS, movesMoney } from "@/lib/finance";
+import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { computeCheckoutTotals, type CheckoutRow } from "./checkout-helpers";
 
 type BillTo = "walkin" | "save" | "existing";
@@ -82,7 +83,12 @@ export function AppointmentCheckoutDialog({
   const [busy, setBusy] = useState(false);
   const [invoice, setInvoice] = useState<SalesOrderView | null>(null);
 
+  const { getKey, reset: resetKey } = useIdempotencyKey();
+  /** The last request sent. Null makes the next submit use a new idempotency key. */
+  const lastBody = useRef<string | null>(null);
+
   useEffect(() => {
+    lastBody.current = null;
     if (!appointment) return;
     setRows(rowsFromAppointment(appointment));
     setDiscountType("NONE");
@@ -188,6 +194,27 @@ export function AppointmentCheckoutDialog({
         .filter((r) => r.kind === kind)
         .map((r) => ({ partId: r.partId, quantity: Number(r.quantity), unitPrice: Number(r.unitPrice) }));
 
+    const body = JSON.stringify({
+      customerId: isGuest && billTo === "existing" ? customerId : null,
+      saveAsClient: isGuest && billTo === "save",
+      services: toLines("SERVICE"),
+      goods: toLines("GOODS"),
+      discountType,
+      discountValue: discountType === "NONE" ? 0 : Number(discountValue) || 0,
+      payments: payments
+        .map((p) => ({
+          method: p.method,
+          amount: paymentAmount(p),
+          ...(needsAccount(p) ? { moneyAccountId: accountOf(p) } : {}),
+        }))
+        .filter((p) => p.amount > 0),
+    });
+    // The server replays a repeated key, and refuses it when the request differs.
+    if (lastBody.current !== body) {
+      resetKey();
+      lastBody.current = body;
+    }
+
     setError(null);
     setBusy(true);
     try {
@@ -195,23 +222,11 @@ export function AppointmentCheckoutDialog({
         `/api/v1/appointments/${appointment.id}/checkout`,
         {
           method: "POST",
-          body: JSON.stringify({
-            customerId: isGuest && billTo === "existing" ? customerId : null,
-            saveAsClient: isGuest && billTo === "save",
-            services: toLines("SERVICE"),
-            goods: toLines("GOODS"),
-            discountType,
-            discountValue: discountType === "NONE" ? 0 : Number(discountValue) || 0,
-            payments: payments
-              .map((p) => ({
-                method: p.method,
-                amount: paymentAmount(p),
-                ...(needsAccount(p) ? { moneyAccountId: accountOf(p) } : {}),
-              }))
-              .filter((p) => p.amount > 0),
-          }),
+          body,
+          idempotencyKey: getKey(),
         }
       );
+      lastBody.current = null;
       toast.success("Checkout complete", { description: result.order.reference });
       onCheckedOut(result.appointment);
       onOpenChange(false);

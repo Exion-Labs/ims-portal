@@ -187,7 +187,8 @@ const BLOCKER_LINKS: Record<string, { href: string; label: string }> = {
 
 function Review({ setup, currency }: { setup: FinanceSetupView; currency: string }) {
   const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
+  // The token of the figures on screen when the dialog opened. A later refetch must not replace it.
+  const [reviewed, setReviewed] = useState<string | null>(null);
   const preview = useQuery({
     queryKey: PREVIEW_KEY,
     queryFn: () => apiFetch<OpeningPreview>("/api/v1/finance/setup/preview"),
@@ -268,11 +269,11 @@ function Review({ setup, currency }: { setup: FinanceSetupView; currency: string
         {missing.size === 0 && <Line label={`Owner's share of the business (${currency})`} amount={formatMoney(openingEquity)} strong />}
       </div>
       <div>
-        <Button size="sm" disabled={blockers.length > 0} onClick={() => setConfirming(true)}>
+        <Button size="sm" disabled={blockers.length > 0} onClick={() => setReviewed(confirmation)}>
           Start the Books
         </Button>
       </div>
-      {confirming && (
+      {reviewed !== null && (
         <FinanceForm
           title="Start the Books"
           description={
@@ -284,11 +285,11 @@ function Review({ setup, currency }: { setup: FinanceSetupView; currency: string
           submitLabel="Start the Books"
           success="The books have started"
           onClose={(saved) => {
-            setConfirming(false);
+            setReviewed(null);
             // The server refuses figures that changed in the meantime, so show the current ones.
             if (!saved) void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
           }}
-          request={() => ({ url: "/api/v1/finance/setup/activate", body: { confirmation } })}
+          request={() => ({ url: "/api/v1/finance/setup/activate", body: { confirmation: reviewed } })}
         />
       )}
     </Card>
