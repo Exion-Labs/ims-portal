@@ -32,7 +32,6 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
-import { CopySecretBanner } from "@/components/copy-secret-banner";
 import { UserPlus } from "lucide-react";
 
 const inviteSchema = z.object({
@@ -46,7 +45,7 @@ export default function UsersSettingsPage() {
   const [inviteName, setInviteName] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [inviting, setInviting] = useState(false);
-  const [lastInviteToken, setLastInviteToken] = useState<string | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,9 +95,8 @@ export default function UsersSettingsPage() {
     setInviting(true);
     setError(null);
     setFieldErrors({});
-    setLastInviteToken(null);
     try {
-      const res = await apiFetch<{ user: UserWithRolesView; inviteToken: string }>(
+      await apiFetch<{ user: UserWithRolesView }>(
         "/api/v1/settings/users/invite",
         {
           method: "POST",
@@ -112,8 +110,7 @@ export default function UsersSettingsPage() {
       setInviteEmail("");
       setInviteName("");
       setSelectedRoleId("");
-      setLastInviteToken(res.inviteToken);
-      toast.success("Invitation created", { description: parsed.data.email });
+      toast.success("Invitation sent", { description: parsed.data.email });
       refetch();
     } catch (err: any) {
       setFieldErrors(getApiFieldErrors(err));
@@ -123,6 +120,32 @@ export default function UsersSettingsPage() {
       setInviting(false);
     }
   }
+
+  async function handleResend(user: UserWithRolesView) {
+    setResendingId(user.id);
+    try {
+      await apiFetch<void>(`/api/v1/settings/users/${user.id}/resend-invite`, { method: "POST" });
+      toast.success("Invitation sent again", { description: user.email });
+    } catch (err) {
+      toastApiError(err, "Failed to resend invitation");
+    } finally {
+      setResendingId(null);
+    }
+  }
+
+  const resendButton = (user: UserWithRolesView) =>
+    user.status === "INVITED" ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={resendingId === user.id}
+        aria-label={`Resend invitation to ${user.email}`}
+        onClick={() => handleResend(user)}
+      >
+        {resendingId === user.id ? "Sending…" : "Resend invite"}
+      </Button>
+    ) : null;
 
   const columns: ColumnDef<UserWithRolesView>[] = [
     {
@@ -170,6 +193,11 @@ export default function UsersSettingsPage() {
         </span>
       ),
     },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => resendButton(row.original),
+    },
   ];
 
   return (
@@ -187,14 +215,6 @@ export default function UsersSettingsPage() {
             <Alert variant="destructive" className="mt-3">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
-          )}
-
-          {lastInviteToken && (
-            <CopySecretBanner
-              title="Invitation created! Dev acceptance token:"
-              secret={lastInviteToken}
-              copyToastMessage="Invite token copied to clipboard"
-            />
           )}
 
           <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
@@ -298,6 +318,7 @@ export default function UsersSettingsPage() {
                 {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : "Never signed in"}
               </span>
             </div>
+            {resendButton(u)}
           </div>
         )}
       />

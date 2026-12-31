@@ -14,6 +14,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { useUrlToken } from "@/lib/use-url-token";
 
 const acceptInviteSchema = z
   .object({
@@ -29,6 +30,7 @@ const acceptInviteSchema = z
 
 export default function AcceptInvitePage() {
   const router = useRouter();
+  const { token: urlToken } = useUrlToken();
   const [inviteToken, setInviteToken] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -38,11 +40,10 @@ export default function AcceptInvitePage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const tokenParam = new URLSearchParams(window.location.search).get("token");
-    if (tokenParam) {
-      setInviteToken(tokenParam.trim());
+    if (urlToken) {
+      setInviteToken(urlToken);
     }
-  }, []);
+  }, [urlToken]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

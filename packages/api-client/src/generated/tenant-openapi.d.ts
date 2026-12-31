@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboards/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrent"];
+        put: operations["saveCurrent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{id}": {
         parameters: {
             query?: never;
@@ -580,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/users/{userId}/resend-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/users/invite": {
         parameters: {
             query?: never;
@@ -654,6 +686,22 @@ export interface paths {
         get: operations["search_1"];
         put?: never;
         post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/undo-service-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoServiceDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -750,6 +798,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/deliver-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deliverServices"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1460,6 +1524,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboards/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/currencies/rates": {
         parameters: {
             query?: never;
@@ -1812,6 +1892,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_4"];
+        put?: never;
+        post: operations["create_6"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/organization": {
         parameters: {
             query?: never;
@@ -1940,7 +2068,7 @@ export interface paths {
         patch: operations["markRead"];
         trace?: never;
     };
-    "/api/v1/transfer-orders/{id}": {
+    "/api/v1/appointments/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1948,6 +2076,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_1"];
+        trace?: never;
+    };
+    "/api/v1/appointments/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateStatus"];
+        trace?: never;
+    };
+    "/api/v1/transfer-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2107,7 +2267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_2"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2267,7 +2427,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2428,6 +2588,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPartStockSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parts/{partId}/quick-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPartQuickSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2748,6 +2924,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getDownloadUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/calendar-dots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calendarDots"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3168,6 +3360,7 @@ export interface components {
             effectiveUnitPrice?: number;
             reference?: string;
             allocations?: components["schemas"]["SalesOrderAllocationView"][];
+            itemType?: string;
         };
         SalesOrderPaymentView: {
             /** Format: uuid */
@@ -3610,6 +3803,11 @@ export interface components {
             metadata?: {
                 [key: string]: Record<string, never>;
             };
+            itemType?: string;
+            /** Format: int32 */
+            serviceDurationMins?: number;
+            /** Format: int32 */
+            serviceBufferMins?: number;
         };
         PartParameterView: {
             /** Format: uuid */
@@ -3660,6 +3858,11 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            itemType?: string;
+            /** Format: int32 */
+            serviceDurationMins?: number;
+            /** Format: int32 */
+            serviceBufferMins?: number;
         };
         UpdateCategoryCommand: {
             name?: string;
@@ -3690,6 +3893,53 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        SaveDashboardRequest: {
+            scope: string;
+            title?: string;
+            widgets?: components["schemas"]["WidgetInstanceDto"][];
+        };
+        WidgetInstanceDto: {
+            id?: string;
+            type?: string;
+            layout?: components["schemas"]["WidgetLayoutDto"];
+            props?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        WidgetLayoutDto: {
+            /** Format: int32 */
+            x?: number;
+            /** Format: int32 */
+            y?: number;
+            /** Format: int32 */
+            w?: number;
+            /** Format: int32 */
+            h?: number;
+        };
+        CatalogWidgetMetaDto: {
+            type?: string;
+            category?: string;
+            defaultTitle?: string;
+            description?: string;
+            /** Format: int32 */
+            defaultW?: number;
+            /** Format: int32 */
+            defaultH?: number;
+            requiredFeature?: string;
+            requiredPermission?: string;
+        };
+        ResolvedDashboardResponse: {
+            /** Format: uuid */
+            id?: string;
+            scope?: string;
+            presetCode?: string;
+            businessVertical?: string;
+            title?: string;
+            hasUserOverride?: boolean;
+            canEditTenantDefault?: boolean;
+            widgets?: components["schemas"]["WidgetInstanceDto"][];
+            availableWidgets?: components["schemas"]["CatalogWidgetMetaDto"][];
         };
         CreateCompanyCommand: {
             name: string;
@@ -4049,7 +4299,6 @@ export interface components {
         };
         InviteUserResult: {
             user?: components["schemas"]["UserWithRolesView"];
-            inviteToken?: string;
         };
         AuditQueryRequest: {
             cursor?: string;
@@ -4135,6 +4384,9 @@ export interface components {
             paymentTerms?: string;
             /** Format: date */
             dueDate?: string;
+        };
+        UndoServiceDeliveryCommand: {
+            reason: string;
         };
         CreateShipmentCommand: {
             reference?: string;
@@ -4442,6 +4694,11 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
             parameters?: components["schemas"]["InitialParameterInput"][];
+            itemType?: string;
+            /** Format: int32 */
+            serviceDurationMins?: number;
+            /** Format: int32 */
+            serviceBufferMins?: number;
         };
         InitialParameterInput: {
             /** Format: uuid */
@@ -4647,6 +4904,10 @@ export interface components {
             targetType?: string;
             /** Format: int32 */
             committedRows?: number;
+        };
+        ResetDashboardRequest: {
+            scope: string;
+            presetCode?: string;
         };
         UpsertRatePayload: {
             targetCurrency?: string;
@@ -4863,11 +5124,117 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        AppointmentServiceInput: {
+            /** Format: uuid */
+            partId: string;
+            /** Format: int32 */
+            durationMins?: number;
+            /** Format: int32 */
+            bufferMins?: number;
+            unitPrice?: number;
+        };
+        CreateAppointmentCommand: {
+            /** Format: uuid */
+            customerId?: string;
+            guestName?: string;
+            guestPhone?: string;
+            serviceTitle?: string;
+            /** Format: uuid */
+            partId?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: date-time */
+            scheduledAt: string;
+            /** Format: int32 */
+            durationMins?: number;
+            assignedLead?: string;
+            location?: string;
+            notes?: string;
+            services?: components["schemas"]["AppointmentServiceInput"][];
+        };
+        AppointmentServiceView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partId?: string;
+            serviceName?: string;
+            /** Format: int32 */
+            durationMins?: number;
+            /** Format: int32 */
+            bufferMins?: number;
+            unitPrice?: number;
+        };
+        AppointmentView: {
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            guestName?: string;
+            guestPhone?: string;
+            serviceTitle?: string;
+            /** Format: uuid */
+            partId?: string;
+            partName?: string;
+            /** Format: uuid */
+            salesOrderId?: string;
+            salesOrderReference?: string;
+            /** Format: date-time */
+            scheduledAt?: string;
+            /** Format: int32 */
+            durationMins?: number;
+            assignedLead?: string;
+            location?: string;
+            status?: string;
+            /** Format: date-time */
+            arrivedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            notes?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            services?: components["schemas"]["AppointmentServiceView"][];
+            billed?: boolean;
+        };
+        ReopenAppointmentCommand: {
+            reason: string;
+        };
+        CheckoutCommand: {
+            /** Format: uuid */
+            customerId?: string;
+            saveAsClient?: boolean;
+            services?: components["schemas"]["CheckoutLine"][];
+            goods?: components["schemas"]["CheckoutLine"][];
+            discountType?: string;
+            discountValue?: number;
+            payments?: components["schemas"]["CheckoutPayment"][];
+        };
+        CheckoutLine: {
+            /** Format: uuid */
+            partId: string;
+            quantity: number;
+            unitPrice: number;
+            discountPercent?: number;
+        };
+        CheckoutPayment: {
+            method: string;
+            amount: number;
+            reference?: string;
+        };
+        CheckoutResult: {
+            appointment?: components["schemas"]["AppointmentView"];
+            order?: components["schemas"]["SalesOrderView"];
+        };
         OrgProfileUpdateDto: {
             name?: string;
             baseCurrency?: string;
             timezone?: string;
             logoUrl?: string;
+            businessVertical?: string;
+            applyDashboardPreset?: boolean;
         };
         Tenant: {
             /** Format: uuid */
@@ -4878,6 +5245,7 @@ export interface components {
             baseCurrency?: string;
             timezone?: string;
             logoUrl?: string;
+            businessVertical?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -4912,6 +5280,32 @@ export interface components {
             discountType?: string;
             discountValue?: number;
         };
+        UpdateAppointmentCommand: {
+            /** Format: uuid */
+            customerId?: string;
+            clearCustomer?: boolean;
+            guestName?: string;
+            guestPhone?: string;
+            serviceTitle?: string;
+            /** Format: uuid */
+            partId?: string;
+            clearPartId?: boolean;
+            /** Format: uuid */
+            salesOrderId?: string;
+            clearSalesOrderId?: boolean;
+            /** Format: date-time */
+            scheduledAt?: string;
+            /** Format: int32 */
+            durationMins?: number;
+            assignedLead?: string;
+            location?: string;
+            notes?: string;
+            services?: components["schemas"]["AppointmentServiceInput"][];
+        };
+        UpdateAppointmentStatusCommand: {
+            status: string;
+            reason?: string;
+        };
         PageTransferOrderView: {
             /** Format: int64 */
             totalElements?: number;
@@ -4923,28 +5317,28 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
-            unpaged?: boolean;
-            /** Format: int32 */
-            pageSize?: number;
             /** Format: int32 */
             pageNumber?: number;
+            /** Format: int32 */
+            pageSize?: number;
             paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             empty?: boolean;
-            unsorted?: boolean;
             sorted?: boolean;
+            unsorted?: boolean;
         };
         PageLocationView: {
             /** Format: int64 */
@@ -4957,11 +5351,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageStockItemView: {
@@ -4975,11 +5369,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageStockTrackingView: {
@@ -4993,11 +5387,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         StockTrackingView: {
@@ -5030,11 +5424,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageUserWithRolesView: {
@@ -5048,11 +5442,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         AuditEntryDetailDto: {
@@ -5128,11 +5522,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         SearchHit: {
@@ -5153,11 +5547,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         CustomerReceivableAgingRow: {
@@ -5285,11 +5679,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageReturnOrderView: {
@@ -5303,11 +5697,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PagePurchaseReturnOrderView: {
@@ -5321,11 +5715,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PagePurchaseOrderView: {
@@ -5339,11 +5733,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         AvailableSupplierCreditItem: {
@@ -5388,11 +5782,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageBomItemView: {
@@ -5406,11 +5800,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         PageSupplierPartView: {
@@ -5424,12 +5818,106 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
+        };
+        PartQuickSummaryView: {
+            /** Format: uuid */
+            partId?: string;
+            ipn?: string;
+            name?: string;
+            description?: string;
+            categoryPathString?: string;
+            revision?: string;
+            unit?: string;
+            minimumStock?: number;
+            trackable?: boolean;
+            purchaseable?: boolean;
+            salable?: boolean;
+            currency?: string;
+            catalogCostPrice?: number;
+            catalogSellingPrice?: number;
+            lowStock?: boolean;
+            stock?: components["schemas"]["StockSummaryView"];
+            topLocations?: components["schemas"]["QuickLocationBalanceView"][];
+            selectedLot?: components["schemas"]["QuickStockLotSummaryView"];
+            selectedSupplierPart?: components["schemas"]["QuickSupplierPartSummaryView"];
+            otherSupplierParts?: components["schemas"]["QuickSupplierPartSummaryView"][];
+            recentPurchases?: components["schemas"]["QuickPurchaseHistoryItemView"][];
+        };
+        QuickLocationBalanceView: {
+            /** Format: uuid */
+            locationId?: string;
+            locationName?: string;
+            locationPathString?: string;
+            quantity?: number;
+            /** Format: int64 */
+            lotCount?: number;
+        };
+        QuickPriceBreakView: {
+            /** Format: uuid */
+            id?: string;
+            minQuantity?: number;
+            unitPrice?: number;
+            internalUnitPrice?: number;
+            currency?: string;
+        };
+        QuickPurchaseHistoryItemView: {
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            poReference?: string;
+            poStatus?: string;
+            /** Format: date */
+            orderDate?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            supplierSku?: string;
+            sameSupplier?: boolean;
+            orderedPacks?: number;
+            packQuantity?: number;
+            unitPrice?: number;
+            discountPercent?: number;
+            netPackPrice?: number;
+            internalUnitCost?: number;
+            currency?: string;
+        };
+        QuickStockLotSummaryView: {
+            /** Format: uuid */
+            stockItemId?: string;
+            locationPathString?: string;
+            quantity?: number;
+            serialNumber?: string;
+            batchCode?: string;
+            status?: string;
+            /** Format: date */
+            expiryDate?: string;
+            purchasePrice?: number;
+            currency?: string;
+            packaging?: string;
+        };
+        QuickSupplierPartSummaryView: {
+            /** Format: uuid */
+            supplierPartId?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            sku?: string;
+            packQuantity?: number;
+            moq?: number;
+            multiple?: number;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            currency?: string;
+            resolvedAutoPackPrice?: number;
+            resolvedAutoInternalUnitPrice?: number;
+            autoPriceSource?: string;
+            matchedMinQuantity?: number;
+            priceBreaks?: components["schemas"]["QuickPriceBreakView"][];
         };
         BomCostComponent: {
             /** Format: uuid */
@@ -5468,11 +5956,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         IpnAvailabilityView: {
@@ -5494,11 +5982,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         NotificationPage: {
@@ -5552,6 +6040,7 @@ export interface components {
             tenantSlug?: string;
             baseCurrency?: string;
             timezone?: string;
+            businessVertical?: string;
             permissions?: string[];
             planCode?: string;
             planName?: string;
@@ -5578,11 +6067,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         SupplierSkuAvailabilityView: {
@@ -5606,11 +6095,11 @@ export interface components {
             /** Format: int32 */
             number?: number;
             sort?: components["schemas"]["SortObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
+            pageable?: components["schemas"]["PageableObject"];
             first?: boolean;
             last?: boolean;
-            pageable?: components["schemas"]["PageableObject"];
+            /** Format: int32 */
+            numberOfElements?: number;
             empty?: boolean;
         };
         DownloadUrlResponse: {
@@ -5623,6 +6112,29 @@ export interface components {
             downloadUrl?: string;
             /** Format: date-time */
             expiresAt?: string;
+        };
+        PageAppointmentView: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["AppointmentView"][];
+            /** Format: int32 */
+            number?: number;
+            sort?: components["schemas"]["SortObject"];
+            pageable?: components["schemas"]["PageableObject"];
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            empty?: boolean;
+        };
+        AppointmentCalendarDotsResponse: {
+            dates?: string[];
+            /** Format: int32 */
+            monthTotal?: number;
         };
     };
     responses: never;
@@ -6226,6 +6738,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getCurrent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResolvedDashboardResponse"];
+                };
+            };
+        };
+    };
+    saveCurrent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDashboardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResolvedDashboardResponse"];
+                };
             };
         };
     };
@@ -7098,6 +7654,29 @@ export interface operations {
             };
         };
     };
+    resendInvite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     inviteUser: {
         parameters: {
             query?: never;
@@ -7302,6 +7881,35 @@ export interface operations {
             };
         };
     };
+    undoServiceDelivery: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoServiceDeliveryCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
     createShipment: {
         parameters: {
             query?: never;
@@ -7450,6 +8058,31 @@ export interface operations {
         };
     };
     issue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderView"];
+                };
+            };
+        };
+    };
+    deliverServices: {
         parameters: {
             query?: never;
             header?: {
@@ -8430,6 +9063,7 @@ export interface operations {
                 paramMax?: string;
                 paramValueText?: string;
                 lowStock?: boolean;
+                itemType?: string;
                 page?: number;
                 size?: number;
                 sort?: string;
@@ -8985,6 +9619,33 @@ export interface operations {
                     "*/*": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetDashboardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResolvedDashboardResponse"];
                 };
             };
         };
@@ -9681,6 +10342,121 @@ export interface operations {
             };
         };
     };
+    search_4: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                customerId?: string;
+                from?: string;
+                to?: string;
+                includeCancelled?: boolean;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageAppointmentView"];
+                };
+            };
+        };
+    };
+    create_6: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAppointmentCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    reopen: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenAppointmentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    checkout: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CheckoutResult"];
+                };
+            };
+        };
+    };
     updateOrg: {
         parameters: {
             query?: never;
@@ -9942,6 +10718,86 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "*/*": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppointmentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    updateStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client-generated key (e.g. UUID) to make this mutation idempotent for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppointmentStatusCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "*/*": components["schemas"]["TransferOrderView"];
                 };
             };
@@ -10158,7 +11014,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -10380,7 +11236,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -10627,6 +11483,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["StockSummaryView"];
+                };
+            };
+        };
+    };
+    getPartQuickSummary: {
+        parameters: {
+            query?: {
+                supplierPartId?: string;
+                supplierId?: string;
+                stockItemId?: string;
+                quantity?: number;
+            };
+            header?: never;
+            path: {
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartQuickSummaryView"];
                 };
             };
         };
@@ -11094,6 +11977,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DownloadUrlResponse"];
+                };
+            };
+        };
+    };
+    calendarDots: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppointmentCalendarDotsResponse"];
                 };
             };
         };
