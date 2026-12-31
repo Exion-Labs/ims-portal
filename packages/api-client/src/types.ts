@@ -716,6 +716,16 @@ export interface LocationView {
 }
 
 
+export interface StockValuationView {
+  currency: string;
+  /** Value of owned lots with a known cost. */
+  totalValue: number;
+  totalUnits: number;
+  lotCount: number;
+  /** Owned lots that are missing from the value because their cost is unknown. */
+  lotsWithoutCost: number;
+}
+
 export interface StockSummaryView {
   partId: string;
   inStock: number;

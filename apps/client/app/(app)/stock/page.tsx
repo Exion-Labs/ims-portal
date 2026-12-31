@@ -127,7 +127,7 @@ function StockAndLocationsPageContent() {
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);
   const [includeSublocations, setIncludeSublocations] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("");
-  const [costMissingOnly, setCostMissingOnly] = useState(false);
+  const [costMissingOnly, setCostMissingOnly] = useState(searchParams.get("cost") === "missing");
   const [costChange, setCostChange] = useState<StockCostChange | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState(0);

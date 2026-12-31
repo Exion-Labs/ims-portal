@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { CalendarClock, Package, PieChart, ShoppingCart, Wallet } from "lucide-react";
 import { useDashboardData } from "../dashboard-data-context";
 
@@ -76,8 +77,7 @@ function KpiSparkline({
 
 export function InventoryValuationKpi({ title }: { title?: string }) {
   const d = useDashboardData();
-  const isLoading = (d.stockEnabled && d.stockItemsLoading) || (d.partsEnabled && d.partsLoading);
-  const isError = (d.stockEnabled && d.stockItemsError) || (d.partsEnabled && d.partsError);
+  const valuation = d.stockValuation;
 
   return (
     <div className="flex h-full flex-col justify-between gap-3 rounded-[12px] border border-border bg-card p-4 shadow-xs">
@@ -89,16 +89,16 @@ export function InventoryValuationKpi({ title }: { title?: string }) {
           {title || "Total Inventory Value"}
         </span>
       </div>
-      {isError ? (
+      {d.stockValuationError ? (
         <div>
           <div className="font-mono text-[20px] font-semibold tracking-tight text-destructive">
             Unavailable
           </div>
           <div className="mt-0.5 text-[12px] text-muted-foreground">
-            {d.stockItemsErrorMessage || d.partsErrorMessage || "Failed to load inventory data"}
+            {d.stockValuationErrorMessage || "Failed to load inventory data"}
           </div>
         </div>
-      ) : isLoading ? (
+      ) : !valuation ? (
         <div>
           <div className="font-mono text-[20px] font-semibold tracking-tight text-muted-foreground">—</div>
           <div className="mt-0.5 text-[12px] text-muted-foreground">Loading inventory…</div>
@@ -107,12 +107,20 @@ export function InventoryValuationKpi({ title }: { title?: string }) {
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="truncate font-mono text-[20px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
-              {formatCurrency(d.inventoryMetrics.totalValue, d.baseCurrency)}
+              {formatCurrency(valuation.totalValue, valuation.currency)}
             </div>
-            <div className="mt-1 truncate text-[12px] text-muted-foreground">
-              {d.inventoryMetrics.totalUnits.toLocaleString("en-US")} units across{" "}
-              {d.inventoryMetrics.partsCount} items
-            </div>
+            {valuation.lotsWithoutCost > 0 ? (
+              <Link
+                href="/stock?cost=missing"
+                className="mt-1 block truncate text-[12px] font-medium text-amber-700 hover:underline dark:text-amber-400"
+              >
+                Incomplete: {valuation.lotsWithoutCost} without a cost
+              </Link>
+            ) : (
+              <div className="mt-1 truncate text-[12px] text-muted-foreground">
+                {valuation.totalUnits.toLocaleString("en-US")} units in {valuation.lotCount} stock lots
+              </div>
+            )}
           </div>
           <KpiSparkline values={d.combinedOrderSpark} color="#047857" gradientId="kpi-spark-inv" />
         </div>
