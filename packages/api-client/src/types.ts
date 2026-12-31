@@ -915,6 +915,8 @@ export interface CompanyView {
   creditHoldReason: string | null;
   createdAt: string;
   updatedAt: string;
+  /** System record that holds the orders of people without a registered record. */
+  walkIn?: boolean;
 }
 
 

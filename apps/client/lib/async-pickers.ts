@@ -197,7 +197,8 @@ export function fetchCompanyOptions(filters?: {
   manufacturer?: boolean;
 }) {
   return async (query: string, page: number): Promise<AsyncComboboxPage> => {
-    const params = new URLSearchParams({ page: String(page), size: "20" });
+    // The shared walk-in records are used by the system and cannot be selected.
+    const params = new URLSearchParams({ page: String(page), size: "20", walkIn: "false" });
     if (query.trim()) params.set("q", query.trim());
     if (filters?.supplier !== undefined) params.set("supplier", String(filters.supplier));
     if (filters?.customer !== undefined) params.set("customer", String(filters.customer));

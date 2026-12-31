@@ -49,7 +49,7 @@ export function AppointmentFormModal({
 }: AppointmentFormModalProps) {
   const { me, hasFeature } = useEntitlements();
   const isEditing = Boolean(appointment);
-  const walkInEnabled = hasFeature("WALK_IN_BOOKINGS");
+  const walkInEnabled = hasFeature("WALK_IN");
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
   const currency = me?.baseCurrency ?? "LKR";

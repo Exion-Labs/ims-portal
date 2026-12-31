@@ -250,6 +250,7 @@ function CompaniesPageContent() {
               {c.internalCompany && (
                 <StatusBadge label="Internal" tone="neutral" showDot={false} />
               )}
+              {c.walkIn && <StatusBadge label="System" tone="neutral" showDot={false} />}
             </div>
           );
         },
@@ -426,6 +427,7 @@ function CompaniesPageContent() {
                 {c.internalCompany && (
                   <StatusBadge label="Internal" tone="neutral" showDot={false} />
                 )}
+                {c.walkIn && <StatusBadge label="System" tone="neutral" showDot={false} />}
               </div>
               {(c.email || c.phone || c.website) && (
                 <div className="truncate text-[12px] text-[var(--text-secondary)]">
