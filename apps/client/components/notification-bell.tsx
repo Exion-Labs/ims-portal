@@ -114,7 +114,7 @@ export function NotificationBell() {
               : "Notifications"
           }
           title="Notifications"
-          className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground ${
+          className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground transition-colors lg:size-9 hover:bg-muted hover:text-foreground ${
             pulse ? "ring-2 ring-primary/60" : ""
           }`}
         >
@@ -122,7 +122,7 @@ export function NotificationBell() {
           {unreadCount > 0 && (
             <span
               data-testid="notification-unread-badge"
-              className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground shadow-xs"
+              className="absolute top-1 right-1 lg:-top-0.5 lg:-right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground shadow-xs"
             >
               {badgeLabel}
             </span>
@@ -248,7 +248,7 @@ export function NotificationBell() {
                   {isUnread && (
                     <span
                       aria-label="Unread"
-                      className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary"
+                      className="mt-2 h-2 w-2 shrink-0 rounded-full bg-link"
                     />
                   )}
                 </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { TenantFeaturesSheet } from "@/components/tenant-features-sheet";
 import {
   Alert,
   AlertDescription,
@@ -54,6 +55,7 @@ interface TenantSummary {
   slug: string;
   status: string;
   baseCurrency: string;
+  businessVertical?: string;
   planCode: string;
   planName: string;
   userCount: number;
@@ -96,7 +98,7 @@ const registerTenantSchema = z
     tenantName: trimmedRequired("Organization Name", 200),
     tenantSlug: tenantSlugSchema,
     baseCurrency: isoCurrencySchema,
-    planCode: trimmedRequired("Plan", 32),
+    businessVertical: trimmedRequired("Business Type", 32),
     timezone: ianaTimezoneSchema,
     adminFullName: trimmedRequired("Administrator Name", 200),
     adminEmail: strictEmailSchema,
@@ -158,7 +160,7 @@ export default function PlatformConsolePage() {
     tenantName: "",
     tenantSlug: "",
     baseCurrency: "LKR",
-    planCode: "TRIAL",
+    businessVertical: "TRADE_SPAREPARTS",
     timezone:
       typeof Intl !== "undefined"
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
@@ -178,6 +180,7 @@ export default function PlatformConsolePage() {
     planCode: string;
   } | null>(null);
   const [supportTarget, setSupportTarget] = useState<TenantSummary | null>(null);
+  const [featuresTarget, setFeaturesTarget] = useState<TenantSummary | null>(null);
   const [supportReason, setSupportReason] = useState("");
   const [supportError, setSupportError] = useState<string | null>(null);
   const [supportFieldErrors, setSupportFieldErrors] = useState<Record<string, string>>({});
@@ -341,7 +344,8 @@ export default function PlatformConsolePage() {
           tenantName: parsed.data.tenantName,
           tenantSlug: parsed.data.tenantSlug,
           baseCurrency: parsed.data.baseCurrency,
-          planCode: parsed.data.planCode,
+          planCode: "PRO",
+          businessVertical: parsed.data.businessVertical,
           timezone: parsed.data.timezone,
           adminFullName: parsed.data.adminFullName,
           adminEmail: parsed.data.adminEmail,
@@ -362,7 +366,7 @@ export default function PlatformConsolePage() {
         tenantName: "",
         tenantSlug: "",
         baseCurrency: "LKR",
-        planCode: "TRIAL",
+        businessVertical: "TRADE_SPAREPARTS",
         timezone:
           typeof Intl !== "undefined"
             ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
@@ -482,6 +486,14 @@ export default function PlatformConsolePage() {
           const nextStatus = t.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
           return (
             <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setFeaturesTarget(t)}
+              >
+                Features
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -671,8 +683,18 @@ export default function PlatformConsolePage() {
                     />
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>Plan: {t.planCode}</span>
+                    <span>Type: {t.businessVertical === "SALON" ? "Salon" : "Spare Parts"}</span>
                     <span className="font-mono">{t.userCount} users</span>
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setFeaturesTarget(t)}
+                    >
+                      Features
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1219,24 +1241,17 @@ export default function PlatformConsolePage() {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <FormField label="Plan" error={registerFieldErrors.planCode}>
+          <FormField label="Business Type" error={registerFieldErrors.businessVertical}>
             <Select
-              value={tenantForm.planCode}
-              onValueChange={(val) => setTenantForm({ ...tenantForm, planCode: val })}
+              value={tenantForm.businessVertical}
+              onValueChange={(val) => setTenantForm({ ...tenantForm, businessVertical: val })}
             >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {plans.length === 0 ? (
-                  <SelectItem value="TRIAL">TRIAL</SelectItem>
-                ) : (
-                  plans.map((p) => (
-                    <SelectItem key={p.id} value={p.code}>
-                      {p.name} ({p.code})
-                    </SelectItem>
-                  ))
-                )}
+                <SelectItem value="TRADE_SPAREPARTS">Spare Parts &amp; Trade</SelectItem>
+                <SelectItem value="SALON">Salon &amp; Wellness</SelectItem>
               </SelectContent>
             </Select>
           </FormField>
@@ -1436,6 +1451,13 @@ export default function PlatformConsolePage() {
           />
         </FormField>
       </FormModal>
+
+      <TenantFeaturesSheet
+        apiBase={PLATFORM_API_BASE}
+        tenant={featuresTarget}
+        open={Boolean(featuresTarget)}
+        onOpenChange={(open) => !open && setFeaturesTarget(null)}
+      />
     </div>
   );
 }

@@ -1,18 +1,26 @@
 import type React from "react";
 import {
+  Banknote,
+  BookOpen,
   Boxes,
   Building,
   Building2,
+  CalendarClock,
+  ClipboardCheck,
   Cpu,
   CreditCard,
   Factory,
   Hash,
   History,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   Package,
+  PackageMinus,
+  PackagePlus,
+  Palette,
   Plug,
-  RotateCcw,
+  Receipt,
   Shield,
   ShoppingCart,
   Truck,
@@ -104,9 +112,10 @@ export const WORKSPACE_DOMAINS: WorkspaceDomain[] = [
       {
         label: "Supplier Returns (RTV)",
         href: "/purchasing/returns",
-        icon: RotateCcw,
+        icon: PackageMinus,
         feature: "PURCHASING",
       },
+      { label: "Payables (AP)", href: "/purchasing/payables", icon: Banknote, feature: "ACCOUNTING", permission: "FINANCE:VIEW" },
     ],
   },
   {
@@ -115,13 +124,24 @@ export const WORKSPACE_DOMAINS: WorkspaceDomain[] = [
     icon: Package,
     items: [
       { label: "Sales Orders", href: "/sales", icon: Package, feature: "SALES" },
+      { label: "Appointments", href: "/sales/appointments", icon: CalendarClock, feature: "APPOINTMENTS" },
       { label: "Receivables (AR)", href: "/sales/receivables", icon: Wallet, feature: "SALES" },
       {
         label: "Customer Returns (RMA)",
         href: "/sales/returns",
-        icon: RotateCcw,
+        icon: PackagePlus,
         feature: "RETURNS",
       },
+    ],
+  },
+  {
+    id: "finance",
+    label: "Finance",
+    icon: Landmark,
+    items: [
+      { label: "Reports", href: "/finance/reports", icon: BookOpen, feature: "ACCOUNTING", permission: "FINANCE:VIEW" },
+      { label: "Cash & Bank", href: "/finance/cash", icon: Landmark, feature: "ACCOUNTING", permission: "FINANCE:VIEW" },
+      { label: "Expenses", href: "/finance/expenses", icon: Receipt, feature: "ACCOUNTING", permission: "FINANCE:VIEW" },
     ],
   },
   {
@@ -166,6 +186,18 @@ export const NAV_GROUPS: NavGroup[] = WORKSPACE_DOMAINS.map((domain) => ({
       ],
 }));
 
+/** Sidebar layout: every page is listed under its group. An empty group name shows no heading. */
+export const SIDEBAR_GROUPS: NavGroup[] = [
+  { group: "", items: NAV_GROUPS.filter((g) => g.group === "Overview").flatMap((g) => g.items) },
+  ...NAV_GROUPS.filter((g) => ["Inventory", "Purchasing", "Sales", "Finance"].includes(g.group)),
+  {
+    group: "Production & Partners",
+    items: NAV_GROUPS.filter((g) => ["Manufacturing", "Partners"].includes(g.group)).flatMap(
+      (g) => g.items
+    ),
+  },
+];
+
 export const SETTINGS_GROUPS: NavGroup[] = [
   {
     group: "Workspace",
@@ -183,6 +215,7 @@ export const SETTINGS_GROUPS: NavGroup[] = [
         icon: Hash,
         permission: "ADMIN:VIEW",
       },
+      { label: "Finance", href: "/settings/finance", icon: Landmark, feature: "ACCOUNTING", permission: "FINANCE:VIEW" },
     ],
   },
   {
@@ -225,7 +258,17 @@ export const SETTINGS_GROUPS: NavGroup[] = [
         icon: History,
         permission: "ADMIN:VIEW",
       },
+      {
+        label: "Data Review",
+        href: "/settings/data-review",
+        icon: ClipboardCheck,
+        permission: "FINANCE:VIEW",
+      },
     ],
+  },
+  {
+    group: "Personal",
+    items: [{ label: "Appearance", href: "/settings/appearance", icon: Palette }],
   },
 ];
 
@@ -305,6 +348,14 @@ export const QUICK_LINKS: QuickLinkItem[] = [
   },
   {
     category: "Sales",
+    id: "nav-sales-appointments",
+    title: "Appointments",
+    subtitle: "Customer appointments, scheduling, attendance, and completion tracking",
+    href: "/sales/appointments",
+    feature: "APPOINTMENTS",
+  },
+  {
+    category: "Sales",
     id: "nav-sales-receivables",
     title: "Receivables (AR) & Aging",
     subtitle: "Customer open balances, credit limits, and payment collection",
@@ -318,6 +369,51 @@ export const QUICK_LINKS: QuickLinkItem[] = [
     subtitle: "Customer return merchandise authorizations, credit notes, and restocking",
     href: "/sales/returns",
     feature: "RETURNS",
+  },
+  {
+    category: "Purchasing",
+    id: "nav-purchasing-payables",
+    title: "Payables (AP)",
+    subtitle: "Amounts owed to suppliers and unpaid expenses, by due date",
+    href: "/purchasing/payables",
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
+  },
+  {
+    category: "Finance",
+    id: "nav-finance-reports",
+    title: "Financial Reports",
+    subtitle: "Profit and loss, balance sheet, cash flow, sales, and stock value",
+    href: "/finance/reports",
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
+  },
+  {
+    category: "Finance",
+    id: "nav-finance-cash",
+    title: "Cash & Bank",
+    subtitle: "Account balances, transfers, loans, and owner money",
+    href: "/finance/cash",
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
+  },
+  {
+    category: "Finance",
+    id: "nav-finance-expenses",
+    title: "Expenses",
+    subtitle: "Rent, salaries, transport, equipment, and other costs",
+    href: "/finance/expenses",
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
+  },
+  {
+    category: "Settings",
+    id: "nav-finance-settings",
+    title: "Finance Settings",
+    subtitle: "Opening balances, closed periods, financial year, and seasons",
+    href: "/settings/finance",
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
   },
   {
     category: "Settings",
@@ -379,10 +475,25 @@ export const QUICK_LINKS: QuickLinkItem[] = [
   },
   {
     category: "Settings",
+    id: "nav-data-review",
+    title: "Data Review",
+    subtitle: "Older orders, prices, and stock costs that need a decision",
+    href: "/settings/data-review",
+    permission: "FINANCE:VIEW",
+  },
+  {
+    category: "Settings",
     id: "nav-plan",
     title: "Plan & Features",
     subtitle: "Active subscription plan, feature entitlements, and usage quotas",
     href: "/settings/plan",
+  },
+  {
+    category: "Settings",
+    id: "nav-appearance",
+    title: "Appearance",
+    subtitle: "Color theme and dark mode",
+    href: "/settings/appearance",
   },
   {
     category: "Help",

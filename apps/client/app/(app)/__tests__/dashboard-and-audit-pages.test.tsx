@@ -30,6 +30,33 @@ vi.mock("@ims/api-client", async (importOriginal) => {
   return {
     ...actual,
     apiFetch: vi.fn((url: string) => {
+      if (url.includes("/dashboards/current")) {
+        const widgetTypes = [
+          "kpi.inventory_valuation",
+          "kpi.open_sales_orders",
+          "kpi.open_purchase_orders",
+          "kpi.low_stock_alerts",
+          "chart.order_volume_30d",
+          "panel.recent_orders",
+          "panel.low_stock_list",
+        ];
+        return Promise.resolve({
+          id: "dash-1",
+          scope: "TENANT",
+          presetCode: "TRADE_SPAREPARTS",
+          businessVertical: "TRADE_SPAREPARTS",
+          title: "Operations Dashboard",
+          hasUserOverride: false,
+          canEditTenantDefault: false,
+          availableWidgets: [],
+          widgets: widgetTypes.map((type, y) => ({
+            id: type,
+            type,
+            layout: { x: 0, y, w: 6, h: 1 },
+            props: type === "panel.low_stock_list" ? { title: "Items to Reorder" } : {},
+          })),
+        });
+      }
       if (url.includes("/sales-orders")) {
         return Promise.resolve({
           content: [
@@ -87,9 +114,13 @@ vi.mock("@ims/api-client", async (importOriginal) => {
           ],
         });
       }
-      if (url.includes("/stock-items")) {
+      if (url.includes("/stock/valuation")) {
         return Promise.resolve({
-          content: [{ id: "si-1", quantity: 12, purchasePrice: 100 }],
+          currency: "USD",
+          totalValue: 1234.56,
+          totalUnits: 12,
+          lotCount: 3,
+          lotsWithoutCost: 1,
         });
       }
       if (url.includes("/stock/summaries")) {
@@ -151,18 +182,26 @@ vi.mock("@ims/api-client", async (importOriginal) => {
 describe("client app pages and audit detail drawer", () => {
   it("renders DashboardPage KPIs, order volume chart, and alerts", async () => {
     renderWithQueryClient(<DashboardPage />);
+    expect(
+      await screen.findByRole("heading", { name: "Operations Dashboard" })
+    ).toBeInTheDocument();
     expect(screen.getByText("Total Inventory Value")).toBeInTheDocument();
     expect(screen.getByText("Open Sales Orders")).toBeInTheDocument();
     expect(screen.getByText("Open Purchase Orders")).toBeInTheDocument();
     expect(screen.getByText("Low Stock Alerts")).toBeInTheDocument();
     expect(screen.getByText("30-Day Order Volume")).toBeInTheDocument();
-    expect(screen.getByText("Recent Sales & Purchase Orders")).toBeInTheDocument();
-    expect(screen.getByText("Low Stock & Reorder Alerts")).toBeInTheDocument();
+    expect(screen.getByText("Recent Orders")).toBeInTheDocument();
+    expect(screen.getByText("Items to Reorder")).toBeInTheDocument();
 
     await waitFor(() => expect(screen.getByText("SO-0009")).toBeInTheDocument());
     expect(screen.getByText("Apex Automation Inc.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("STM32G474RET6 MCU")).toBeInTheDocument());
     expect(screen.getByText("Critical")).toBeInTheDocument();
+    expect(await screen.findByText("$1,234.56")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Incomplete: 1 without a cost" })).toHaveAttribute(
+      "href",
+      "/stock?cost=missing"
+    );
   });
 
   it("renders AuditLogPage filters, fetched rows, and updates filters", async () => {

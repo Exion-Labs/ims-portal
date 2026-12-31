@@ -26,7 +26,7 @@ const DOT_STYLES: Record<BadgeTone, string> = {
   warning: "bg-[var(--status-warning-fg)]",
   danger: "bg-[var(--status-danger-fg)]",
   neutral: "bg-muted-foreground",
-  primary: "bg-primary",
+  primary: "bg-link",
   violet: "bg-[var(--status-violet-fg)]",
 };
 

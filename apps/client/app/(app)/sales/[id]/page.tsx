@@ -10,6 +10,7 @@ import {
   PaymentTerms,
   SalesOrderLineView,
   SalesOrderShipmentView,
+  SalesOrderPaymentView,
   SalesOrderView,
 } from "@ims/api-client";
 import {
@@ -43,27 +44,40 @@ import {
   SelectValue,
   StatGrid,
   StatusBadge,
+  Textarea,
   toast,
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { useOrderAction } from "@/lib/use-order-action";
+import { getTodayLocalISO } from "@/components/appointments/appointment-helpers";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { CreditNoteDialog } from "@/components/finance/credit-note-dialog";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
+import { movesMoney } from "@/lib/finance";
 import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
 import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
+
+function isLineUntouched(line: { allocated: number; shipped: number }) {
+  return Number(line.allocated) === 0 && Number(line.shipped) === 0;
+}
 
 export default function SalesOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const soId = params.id;
-  const { me, hasPermission } = useEntitlements();
+  const { me, hasPermission, hasFeature } = useEntitlements();
 
   const [so, setSo] = useState<SalesOrderView | null>(null);
+  useRecordTitle(so?.reference);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,7 +108,7 @@ export default function SalesOrderDetailPage() {
   const [completeForm, setCompleteForm] = useState({
     trackingNumber: "",
     invoiceNumber: "",
-    shipmentDate: new Date().toISOString().slice(0, 10),
+    shipmentDate: getTodayLocalISO(),
   });
   const [showInvoiceDialog, setShowInvoiceDialog] = useState(false);
 
@@ -104,6 +118,8 @@ export default function SalesOrderDetailPage() {
   const [allocShipmentId, setAllocShipmentId] = useState("");
   const [allocQty, setAllocQty] = useState("1");
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [undoServicesOpen, setUndoServicesOpen] = useState(false);
+  const [undoServicesReason, setUndoServicesReason] = useState("");
 
   // Story 3: Payments, Credit Summary & Payment Terms
   const [customerSummary, setCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
@@ -112,6 +128,9 @@ export default function SalesOrderDetailPage() {
   const [payMethod, setPayMethod] = useState("BANK_TRANSFER");
   const [payRef, setPayRef] = useState("");
   const [payNotes, setPayNotes] = useState("");
+  const payAccount = useMoneyAccount(payMethod);
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
+  const [creditNoteOpen, setCreditNoteOpen] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [termsValue, setTermsValue] = useState<PaymentTerms>("DUE_ON_RECEIPT");
   const [termsDueDate, setTermsDueDate] = useState("");
@@ -157,6 +176,17 @@ export default function SalesOrderDetailPage() {
   const isOpen = so.status === "PENDING" || so.status === "IN_PROGRESS";
   const canEditOrderDiscount = canUpdate && isOpen && so.lines.every((l) => Number(l.shipped) === 0);
   const orderTotal = Number(so.totalAmount ?? 0);
+  const serviceLines = so.lines.filter((l) => l.itemType === "SERVICE");
+  const hasGoods = so.lines.some((l) => l.itemType !== "SERVICE");
+  const servicesOutstanding = serviceLines.some((l) => Number(l.shipped) < Number(l.quantity));
+  // Goods shipped or services delivered can no longer be cancelled, only closed at that quantity.
+  const partlyFulfilled = so.lines.some((l) => Number(l.shipped) > 0);
+  const canUndoServices =
+    hasPermission("ADMIN:UPDATE") &&
+    (so.status === "IN_PROGRESS" || so.status === "SHIPPED") &&
+    serviceLines.some((l) => Number(l.shipped) > 0);
+  const canIssueCreditNote = hasFeature("ACCOUNTING") && hasPermission("FINANCE:ADMIN");
+  const showShipments = hasGoods || serviceLines.length === 0 || so.shipments.length > 0;
 
   return (
     <FeatureGate feature="SALES" fallback="not-in-plan">
@@ -172,7 +202,10 @@ export default function SalesOrderDetailPage() {
           title={so.customerName}
           badges={
             <div className="flex flex-wrap items-center gap-2">
-              <OrderStatusBadge status={so.status} />
+              <OrderStatusBadge
+                status={so.status}
+                label={getSalesOrderStatusLabel(so.status, me?.businessVertical)}
+              />
               <PaymentStatusBadge
                 paymentStatus={so.paymentStatus}
                 overdue={so.overdue}
@@ -206,7 +239,22 @@ export default function SalesOrderDetailPage() {
                       <Send className="h-4 w-4" /> Issue Order
                     </Button>
                   )}
-                  {so.status === "IN_PROGRESS" && (
+                  {so.status === "IN_PROGRESS" && servicesOutstanding && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          () => apiFetch(`/api/v1/sales-orders/${soId}/deliver-services`, { method: "POST" }),
+                          "Services marked as delivered"
+                        )
+                      }
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> Mark Services Delivered
+                    </Button>
+                  )}
+                  {so.status === "IN_PROGRESS" && hasGoods && (
                     <Button
                       type="button"
                       variant="outline"
@@ -227,9 +275,23 @@ export default function SalesOrderDetailPage() {
                     disabled={busy}
                     onClick={() => setConfirmCancelOpen(true)}
                   >
-                    <XCircle className="h-4 w-4" /> Cancel
+                    <XCircle className="h-4 w-4" /> {partlyFulfilled ? "Close Remaining" : "Cancel"}
                   </Button>
                 </>
+              )}
+              {canUndoServices && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setUndoServicesReason("");
+                    setUndoServicesOpen(true);
+                  }}
+                >
+                  Undo Service Delivery
+                </Button>
               )}
             </div>
           }
@@ -352,7 +414,11 @@ export default function SalesOrderDetailPage() {
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
                     </Link>
-                    <StockSummaryPopover partId={line.partId} quantity={line.quantity} context="so" />
+                    {line.itemType === "SERVICE" ? (
+                      <StatusBadge label="Service" tone="warning" showDot={false} />
+                    ) : (
+                      <StockSummaryPopover partId={line.partId} quantity={line.quantity} context="so" />
+                    )}
                   </div>
                 ),
               },
@@ -366,11 +432,13 @@ export default function SalesOrderDetailPage() {
                 key: "allocated",
                 header: "Allocated",
                 align: "right",
-                cell: (line) => <span className="font-mono">{line.allocated}</span>,
+                cell: (line) => (
+                  <span className="font-mono">{line.itemType === "SERVICE" ? "—" : line.allocated}</span>
+                ),
               },
               {
                 key: "shipped",
-                header: "Shipped",
+                header: serviceLines.length > 0 ? "Shipped / Delivered" : "Shipped",
                 align: "right",
                 cell: (line) => <span className="font-mono">{line.shipped}</span>,
               },
@@ -431,6 +499,7 @@ export default function SalesOrderDetailPage() {
                   canUpdate && isOpen ? (
                     <div className="inline-flex items-center justify-end gap-1.5">
                       {so.status === "IN_PROGRESS" &&
+                        line.itemType !== "SERVICE" &&
                         Number(line.allocated) + Number(line.shipped) < Number(line.quantity) && (
                           <Button type="button" variant="outline" size="xs" onClick={() => openAllocate(line)}>
                             Allocate
@@ -447,7 +516,7 @@ export default function SalesOrderDetailPage() {
                           Deallocate
                         </Button>
                       )}
-                      {Number(line.allocated) === 0 && Number(line.shipped) === 0 && (
+                      {(isLineUntouched(line) || line.salePrice == null) && (
                         <>
                           <Button
                             type="button"
@@ -463,15 +532,17 @@ export default function SalesOrderDetailPage() {
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button
-                            type="button"
-                            variant="destructive-outline"
-                            size="icon-sm"
-                            onClick={() => setDeleteLineTarget(line)}
-                            title="Delete line"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {isLineUntouched(line) && (
+                            <Button
+                              type="button"
+                              variant="destructive-outline"
+                              size="icon-sm"
+                              onClick={() => setDeleteLineTarget(line)}
+                              title="Delete line"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>
@@ -493,12 +564,15 @@ export default function SalesOrderDetailPage() {
                 </div>
                 <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
                   <span>Ord: {line.quantity}</span>
-                  <span>Alloc: {line.allocated}</span>
-                  <span>Shipped: {line.shipped}</span>
+                  {line.itemType !== "SERVICE" && <span>Alloc: {line.allocated}</span>}
+                  <span>
+                    {line.itemType === "SERVICE" ? "Delivered" : "Shipped"}: {line.shipped}
+                  </span>
                 </div>
                 {canUpdate && isOpen && (
                   <div className="flex flex-wrap gap-2">
                     {so.status === "IN_PROGRESS" &&
+                      line.itemType !== "SERVICE" &&
                       Number(line.allocated) + Number(line.shipped) < Number(line.quantity) && (
                         <Button
                           type="button"
@@ -521,7 +595,7 @@ export default function SalesOrderDetailPage() {
                         Deallocate ({line.allocated})
                       </Button>
                     )}
-                    {Number(line.allocated) === 0 && Number(line.shipped) === 0 && (
+                    {(isLineUntouched(line) || line.salePrice == null) && (
                       <>
                         <Button
                           type="button"
@@ -531,20 +605,23 @@ export default function SalesOrderDetailPage() {
                             setEditLine(line);
                             setEditLineQty(String(line.quantity));
                             setEditLinePrice(formatMoneyInput(line.salePrice));
+                            setEditLineDiscountPct(String(line.discountPercent ?? 0));
                           }}
                           aria-label="Edit line"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                          type="button"
-                          variant="destructive-outline"
-                          size="sm"
-                          onClick={() => setDeleteLineTarget(line)}
-                          aria-label="Delete line"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {isLineUntouched(line) && (
+                          <Button
+                            type="button"
+                            variant="destructive-outline"
+                            size="sm"
+                            onClick={() => setDeleteLineTarget(line)}
+                            aria-label="Delete line"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -601,6 +678,7 @@ export default function SalesOrderDetailPage() {
           </div>
         </Card>
 
+        {showShipments && (
         <Card className="overflow-hidden p-0">
           <div className="border-b px-5 py-4">
             <h2 className="text-base font-semibold">Shipments</h2>
@@ -649,7 +727,7 @@ export default function SalesOrderDetailPage() {
                               setCompleteForm({
                                 trackingNumber: shp.trackingNumber ?? "",
                                 invoiceNumber: shp.invoiceNumber ?? "",
-                                shipmentDate: shp.shipmentDate ?? new Date().toISOString().slice(0, 10),
+                                shipmentDate: shp.shipmentDate ?? getTodayLocalISO(),
                               });
                               setCompleteShipmentTarget(shp);
                             }}
@@ -692,6 +770,41 @@ export default function SalesOrderDetailPage() {
             )}
           </div>
         </Card>
+        )}
+
+        <FormModal
+          open={undoServicesOpen}
+          onOpenChange={setUndoServicesOpen}
+          title={`Undo Service Delivery · ${so.reference}`}
+          error={null}
+          busy={busy}
+          submitDisabled={!undoServicesReason.trim()}
+          submitLabel="Undo Delivery"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runAction(
+              () =>
+                apiFetch(`/api/v1/sales-orders/${soId}/undo-service-delivery`, {
+                  method: "POST",
+                  body: JSON.stringify({ reason: undoServicesReason.trim() }),
+                }),
+              "Service delivery undone"
+            ).then(() => setUndoServicesOpen(false));
+          }}
+        >
+          <p className="text-xs text-muted-foreground">
+            All services on this order return to outstanding and the order reopens. Payments and
+            shipped goods are not changed. Your reason is recorded in the audit log.
+          </p>
+          <FormField label="Reason" required>
+            <Textarea
+              rows={3}
+              maxLength={500}
+              value={undoServicesReason}
+              onChange={(e) => setUndoServicesReason(e.target.value)}
+            />
+          </FormField>
+        </FormModal>
 
         {/* Payments & Credits Card */}
         <Card className="space-y-4">
@@ -716,45 +829,59 @@ export default function SalesOrderDetailPage() {
                 )}
               </p>
             </div>
-            {canUpdate && so.status !== "CANCELLED" && Number(so.balanceDue ?? 0) > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setPayAmount(Number(so.balanceDue ?? 0).toFixed(2));
-                  setPayMethod("BANK_TRANSFER");
-                  setPayRef("");
-                  setPayNotes("");
-                  setShowRecordPayment(true);
-                }}
-              >
-                <CreditCard className="h-3.5 w-3.5" /> Record Payment
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {canIssueCreditNote && partlyFulfilled && so.status !== "CANCELLED" && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setCreditNoteOpen(true)}>
+                  Issue Credit Note
+                </Button>
+              )}
+              {canUpdate && so.status !== "CANCELLED" && Number(so.balanceDue ?? 0) > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setPayAmount(Number(so.balanceDue ?? 0).toFixed(2));
+                    setPayMethod("BANK_TRANSFER");
+                    setPayRef("");
+                    setPayNotes("");
+                    payAccount.reset();
+                    setShowRecordPayment(true);
+                  }}
+                >
+                  <CreditCard className="h-3.5 w-3.5" /> Record Payment
+                </Button>
+              )}
+            </div>
           </div>
 
           <ResponsiveSubTable
             data={so.payments ?? []}
             getRowKey={(p) => p.id}
             emptyTitle="No payments recorded yet."
-            columns={buildPaymentHistoryColumns({
+            columns={buildPaymentHistoryColumns<SalesOrderPaymentView>({
               refHeader: "Reference / Source",
               getReference: (p) => p.receiptNumber || p.sourceRmaReference || p.reference || "—",
               renderActions: (p) =>
-                canUpdate && !p.voided ? (
+                (p.paymentMethod === "CREDIT_NOTE" ? canIssueCreditNote : canUpdate) && !p.voided ? (
                   <Button
                     type="button"
                     size="xs"
                     variant="ghost"
                     disabled={busy}
                     onClick={() =>
-                      void runAction(
-                        () =>
-                          apiFetch(`/api/v1/sales-orders/${soId}/payments/${p.id}/void`, {
-                            method: "POST",
-                            body: JSON.stringify({ reason: "Voided by operator" }),
-                          }),
-                        "Payment voided"
+                      setVoidTarget(
+                        p.paymentMethod === "CREDIT_NOTE"
+                          ? {
+                              url: `/api/v1/sales-orders/credit-notes/${p.customerReceiptId}/void`,
+                              title: `Credit Note ${p.receiptNumber ?? ""}`.trim(),
+                              movesMoney: false,
+                            }
+                          : {
+                              url: `/api/v1/sales-orders/${soId}/payments/${p.id}/void`,
+                              title: `Payment of ${p.currency} ${Number(p.amount).toFixed(2)}`,
+                              // The money of a receipt stays with the business as customer credit.
+                              movesMoney: movesMoney(p.paymentMethod) && !p.customerReceiptId && !p.sourceRmaSettlementId,
+                            }
                       )
                     }
                   >
@@ -775,6 +902,9 @@ export default function SalesOrderDetailPage() {
             )}
           />
         </Card>
+
+        <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadData} />
+        {creditNoteOpen && <CreditNoteDialog order={so} onClose={() => setCreditNoteOpen(false)} onIssued={loadData} />}
 
         {/* Dialog: Edit Sales Order Line */}
         <FormModal
@@ -1052,6 +1182,7 @@ export default function SalesOrderDetailPage() {
                     <Label>Shipment Date</Label>
                     <Input
                       type="date"
+                      max={getTodayLocalISO()}
                       value={completeForm.shipmentDate}
                       onChange={(e) => setCompleteForm({ ...completeForm, shipmentDate: e.target.value })}
                     />
@@ -1269,15 +1400,19 @@ export default function SalesOrderDetailPage() {
         <ConfirmDialog
           open={confirmCancelOpen}
           onOpenChange={setConfirmCancelOpen}
-          title={`Cancel sales order ${so.reference}?`}
-          description="This will cancel the sales order and release unshipped allocations."
+          title={partlyFulfilled ? `Close remaining quantity on ${so.reference}?` : `Cancel sales order ${so.reference}?`}
+          description={
+            partlyFulfilled
+              ? "The order will end at the quantity already shipped or delivered. The customer still owes the balance for it. Use a customer return if goods come back."
+              : "This will cancel the sales order and release allocated stock."
+          }
           cancelLabel="Keep Order"
-          confirmLabel="Cancel Order"
+          confirmLabel={partlyFulfilled ? "Close Remaining" : "Cancel Order"}
           onConfirm={() => {
             setConfirmCancelOpen(false);
             void runAction(
-              () => apiFetch(`/api/v1/sales-orders/${soId}/cancel`, { method: "POST" }),
-              `Sales order ${so.reference} cancelled`,
+              () => apiFetch(`/api/v1/sales-orders/${soId}/${partlyFulfilled ? "close-remaining" : "cancel"}`, { method: "POST" }),
+              partlyFulfilled ? `Remaining quantity closed on ${so.reference}` : `Sales order ${so.reference} cancelled`,
               "info"
             );
           }}
@@ -1287,6 +1422,7 @@ export default function SalesOrderDetailPage() {
           onOpenChange={setShowInvoiceDialog}
           order={so}
           sellerName={me?.tenantName ?? "IMS Store"}
+          businessVertical={me?.businessVertical}
         />
 
         {/* Dialog: Order-Level Discount */}
@@ -1333,6 +1469,7 @@ export default function SalesOrderDetailPage() {
           title="Record Order Payment"
           busy={busy}
           submitLabel="Record Payment"
+          submitDisabled={payAccount.missing}
           onSubmit={(e) => {
             e.preventDefault();
             setShowRecordPayment(false);
@@ -1345,6 +1482,7 @@ export default function SalesOrderDetailPage() {
                     paymentMethod: payMethod,
                     reference: payRef.trim() || null,
                     notes: payNotes.trim() || null,
+                    ...payAccount.body,
                   }),
                 }),
               "Payment recorded"
@@ -1379,6 +1517,7 @@ export default function SalesOrderDetailPage() {
               </SelectContent>
             </Select>
           </FormField>
+          {payAccount.field}
           <FormField label="Reference">
             <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="Check / Wire ref" />
           </FormField>

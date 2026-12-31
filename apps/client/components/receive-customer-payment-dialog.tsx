@@ -26,6 +26,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 
 export interface ReceiveCustomerPaymentDialogProps {
@@ -54,6 +55,7 @@ export function ReceiveCustomerPaymentDialog({
   const [initializedForOpen, setInitializedForOpen] = useState(false);
   const loadOrdersSeqRef = useRef(0);
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
+  const account = useMoneyAccount(paymentMethod);
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [autoFifo, setAutoFifo] = useState(true);
@@ -223,6 +225,7 @@ export function ReceiveCustomerPaymentDialog({
         paymentMethod,
         reference: reference.trim() || null,
         notes: notes.trim() || null,
+        ...account.body,
       };
       if (!autoFifo) {
         payload.allocations = openOrders
@@ -316,6 +319,8 @@ export function ReceiveCustomerPaymentDialog({
               </Select>
             </FormField>
 
+            {account.field}
+
             <FormField label="Reference (Check # / Wire Ref)">
               <Input
                 value={reference}
@@ -375,7 +380,7 @@ export function ReceiveCustomerPaymentDialog({
                           <td className="p-2 font-mono font-medium">
                             {so.reference}
                             {so.overdue && (
-                              <span className="ml-1.5 text-[10px] text-red-600 font-sans font-semibold">
+                              <span className="ml-1.5 text-[10px] text-[var(--status-danger-fg)] font-sans font-semibold">
                                 OVERDUE {so.daysOverdue}d
                               </span>
                             )}
@@ -423,7 +428,7 @@ export function ReceiveCustomerPaymentDialog({
                   {effectiveCurrency} {totalAllocated.toFixed(2)}
                 </strong>
               </span>
-              <span className={unappliedExcess > 0 ? "text-amber-600 font-medium" : "text-muted-foreground"}>
+              <span className={unappliedExcess > 0 ? "text-[var(--status-warning-fg)] font-medium" : "text-muted-foreground"}>
                 Unapplied Excess → Customer Credit:{" "}
                 <strong className="font-mono">
                   {effectiveCurrency} {unappliedExcess.toFixed(2)}
@@ -436,7 +441,7 @@ export function ReceiveCustomerPaymentDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting || account.missing}>
               {submitting ? "Recording..." : "Record Receipt"}
             </Button>
           </DialogFooter>

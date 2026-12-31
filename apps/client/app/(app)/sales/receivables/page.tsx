@@ -113,7 +113,7 @@ export default function ReceivablesPage() {
         meta: { align: "right" },
         header: () => <div className="text-right">1–30d</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-amber-600">
+          <div className="text-right font-mono text-xs text-[var(--status-warning-fg)]">
             {formatMoney(row.original.days1To30InBase)}
           </div>
         ),
@@ -123,7 +123,7 @@ export default function ReceivablesPage() {
         meta: { align: "right" },
         header: () => <div className="text-right">31–60d</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-orange-600">
+          <div className="text-right font-mono text-xs text-[var(--status-warning-fg)]">
             {formatMoney(row.original.days31To60InBase)}
           </div>
         ),
@@ -133,7 +133,7 @@ export default function ReceivablesPage() {
         meta: { align: "right" },
         header: () => <div className="text-right">60+d</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs font-semibold text-red-600">
+          <div className="text-right font-mono text-xs font-semibold text-[var(--status-danger-fg)]">
             {formatMoney(row.original.days61PlusInBase)}
           </div>
         ),
@@ -143,7 +143,7 @@ export default function ReceivablesPage() {
         meta: { align: "right" },
         header: () => <div className="text-right">Avail. Credit</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-emerald-600">
+          <div className="text-right font-mono text-xs text-[var(--status-success-fg)]">
             {formatMoney(row.original.availableCreditInBase)}
           </div>
         ),

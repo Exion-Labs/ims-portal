@@ -2,6 +2,7 @@ import {
   apiFetch,
   CategoryView,
   CompanyView,
+  ItemType,
   LocationView,
   PageResponse,
   PartView,
@@ -91,7 +92,10 @@ export function partToOption(
   let badge: string | undefined;
   let subtitle: string | undefined;
 
-  if (context === "sales") {
+  if (p.itemType === "SERVICE") {
+    badge = sellingPrice != null ? `${partCurrency} ${formatMoney(sellingPrice)}` : undefined;
+    subtitle = p.serviceDurationMins ? `Service · ${p.serviceDurationMins} min` : "Service";
+  } else if (context === "sales") {
     badge =
       sellingPrice != null
         ? `${partCurrency} ${formatMoney(sellingPrice)}/${p.unit}`
@@ -139,6 +143,8 @@ export function fetchPartOptions(filters?: {
   assembly?: boolean;
   salable?: boolean;
   purchaseable?: boolean;
+  itemType?: ItemType;
+  active?: boolean;
   context?: PartPickerContext;
   baseCurrency?: string | null;
 }) {
@@ -151,8 +157,13 @@ export function fetchPartOptions(filters?: {
     if (filters?.assembly !== undefined) params.set("assembly", String(filters.assembly));
     if (filters?.salable !== undefined) params.set("salable", String(filters.salable));
     if (filters?.purchaseable !== undefined) params.set("purchaseable", String(filters.purchaseable));
+    if (filters?.itemType) params.set("itemType", filters.itemType);
+    if (filters?.active !== undefined) params.set("active", String(filters.active));
     const res = await apiFetch<PageResponse<PartView>>(`/api/v1/parts?${params.toString()}`);
-    const summaries = await fetchStockSummariesMap(res.content.map((p) => p.id));
+    // Services hold no stock.
+    const summaries = await fetchStockSummariesMap(
+      res.content.filter((p) => p.itemType !== "SERVICE").map((p) => p.id)
+    );
     return {
       options: res.content.map((p) =>
         partToOption(p, summaries[p.id] ?? null, context, filters?.baseCurrency)

@@ -42,6 +42,7 @@ import {
   optionalTrimmed,
   PageSkeleton,
   positiveQtySchema,
+  serviceMinutesSchema,
   ResponsiveSubTable,
   StatGrid,
   StatusBadge,
@@ -56,7 +57,11 @@ import {
   z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
+import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
+import { canEnterAddedUnitCost } from "@/lib/stock-cost";
+import { StockSourceField } from "@/components/stock-source-field";
+import { AddedUnitCostField } from "@/components/added-unit-cost-field";
 import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -142,6 +147,7 @@ export default function PartDetailPage() {
   const { editMode } = useEditMode();
 
   const [part, setPart] = useState<PartView | null>(null);
+  useRecordTitle(part?.ipn);
   const [parentPart, setParentPart] = useState<PartView | null>(null);
   const [categories, setCategories] = useState<CategoryView[]>([]);
   const [locations, setLocations] = useState<LocationView[]>([]);
@@ -169,7 +175,7 @@ export default function PartDetailPage() {
   const [varPageIndex, setVarPageIndex] = useState(0);
   const [varTotal, setVarTotal] = useState(0);
 
-  const fetchBomParts = useMemo(() => fetchPartOptions(), []);
+  const fetchBomParts = useMemo(() => fetchPartOptions({ itemType: "GOODS" }), []);
 
   const [bomSubPartId, setBomSubPartId] = useState("");
   const [bomQuantity, setBomQuantity] = useState("1");
@@ -214,6 +220,8 @@ export default function PartDetailPage() {
     purchaseable: true,
     salable: true,
     virtual: false,
+    durationMins: "",
+    bufferMins: "0",
   });
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -222,6 +230,8 @@ export default function PartDetailPage() {
   const [opQty, setOpQty] = useState("1");
   const [opLocationId, setOpLocationId] = useState("");
   const [opNotes, setOpNotes] = useState("");
+  const [opUnitCost, setOpUnitCost] = useState("");
+  const [suppliedByOwner, setSuppliedByOwner] = useState(false);
   const [opError, setOpError] = useState<string | null>(null);
   const [opSaving, setOpSaving] = useState(false);
 
@@ -416,10 +426,8 @@ export default function PartDetailPage() {
         sellingPrice: optionalNonNegativeDecimalSchema("Selling Price", { maxDecimals: 6 }),
         taxRate: optionalNonNegativeDecimalSchema("Tax %", { max: 100, maxDecimals: 4 }),
         barcode: optionalTrimmed(128),
-      })
-      .refine(() => !(editForm.virtual && editForm.purchaseable), {
-        path: ["_form"],
-        message: "Virtual (non-physical service) items cannot be marked as Purchased from Suppliers.",
+        durationMins: editForm.virtual ? serviceMinutesSchema("Duration", 5, 1440) : z.string(),
+        bufferMins: editForm.virtual ? serviceMinutesSchema("Buffer", 0, 240) : z.string(),
       });
     const parsed = validateWithZod(schema, editForm);
     if (!parsed.ok) {
@@ -457,13 +465,21 @@ export default function PartDetailPage() {
           description: parsed.data.description ?? "",
           categoryId: editForm.categoryId || null,
           unit: parsed.data.unit,
-          minimumStock: parsed.data.minimumStock,
           active: editForm.active,
-          assembly: editForm.assembly,
-          trackable: editForm.trackable,
-          purchaseable: editForm.purchaseable,
           salable: editForm.salable,
-          virtual: editForm.virtual,
+          itemType: editForm.virtual ? "SERVICE" : "GOODS",
+          ...(editForm.virtual
+            ? {
+                assembly: false,
+                serviceDurationMins: parsed.data.durationMins,
+                serviceBufferMins: parsed.data.bufferMins,
+              }
+            : {
+                minimumStock: parsed.data.minimumStock,
+                assembly: editForm.assembly,
+                trackable: editForm.trackable,
+                purchaseable: editForm.purchaseable,
+              }),
           metadata: nextMetadata,
         }),
       });
@@ -513,6 +529,15 @@ export default function PartDetailPage() {
       setOpError(parsedQty.firstError);
       return;
     }
+    let addedUnitCost: number | null = null;
+    if (hasPermission("STOCK:COST") && canEnterAddedUnitCost(stockOp.item, opType, opQty)) {
+      const cost = validateWithZod(optionalNonNegativeDecimalSchema("Unit cost"), opUnitCost);
+      if (!cost.ok) {
+        setOpError(cost.firstError);
+        return;
+      }
+      addedUnitCost = cost.data;
+    }
 
     setOpError(null);
     setOpSaving(true);
@@ -532,6 +557,8 @@ export default function PartDetailPage() {
           method: "POST",
           body: JSON.stringify({
             quantity: parsedQty.data,
+            unitCost: addedUnitCost,
+            ...(opType === "add" && suppliedByOwner ? { suppliedByOwner } : {}),
             notes,
           }),
         });
@@ -645,7 +672,9 @@ export default function PartDetailPage() {
           trackable: part.trackable,
           purchaseable: part.purchaseable,
           salable: part.salable,
-          virtual: part.virtual,
+          itemType: part.itemType,
+          serviceDurationMins: part.serviceDurationMins,
+          serviceBufferMins: part.serviceBufferMins,
           metadata: childMetadata,
         }),
       });
@@ -749,17 +778,51 @@ export default function PartDetailPage() {
     return <ErrorState message={error ?? "Item not found"} onRetry={loadAll} />;
   }
 
-  const itemTypeLabel = part.virtual
-    ? "Service / Non-Physical"
+  const isService = part.itemType === "SERVICE";
+
+  function openEditModal() {
+    if (!part) return;
+    setEditForm({
+      ipn: part.ipn,
+      name: part.name,
+      description: part.description ?? "",
+      categoryId: part.categoryId ?? "",
+      unit: part.unit,
+      minimumStock: String(part.minimumStock),
+      costPrice: costPrice !== null ? String(costPrice) : "",
+      sellingPrice: sellingPrice !== null ? String(sellingPrice) : "",
+      taxRate: taxRate !== null ? String(taxRate) : "",
+      currency,
+      barcode: readMetaString(part.metadata, "barcode", ""),
+      active: part.active,
+      assembly: part.assembly,
+      trackable: part.trackable,
+      purchaseable: part.purchaseable,
+      salable: part.salable,
+      virtual: part.virtual,
+      durationMins: String(part.serviceDurationMins ?? 30),
+      bufferMins: String(part.serviceBufferMins ?? 0),
+    });
+    setEditFieldErrors({});
+    setEditError(null);
+    setShowEditModal(true);
+  }
+
+  const itemTypeLabel = isService
+    ? "Service"
     : hasFeature("MANUFACTURING") && part.assembly
       ? "Kit / Bundle"
       : "Standard Item";
 
   const tabs: Array<{ id: DetailTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: "overview", label: "Overview", icon: Package },
-    { id: "locations", label: `Stock & Locations (${stockItems.length})`, icon: MapPin },
-    { id: "activity", label: `Stock History (${trackingHistory.length})`, icon: History },
-    { id: "suppliers", label: `Suppliers (${supplierParts.length})`, icon: Building2 },
+    ...(isService
+      ? []
+      : [
+          { id: "locations" as DetailTab, label: `Stock & Locations (${stockItems.length})`, icon: MapPin },
+          { id: "activity" as DetailTab, label: `Stock History (${trackingHistory.length})`, icon: History },
+          { id: "suppliers" as DetailTab, label: `Suppliers (${supplierParts.length})`, icon: Building2 },
+        ]),
     { id: "specs", label: `Specs (${part.parameters.length})`, icon: SlidersHorizontal },
     ...(hasFeature("MANUFACTURING") && (part.assembly || bomItems.length > 0 || whereUsed.length > 0)
       ? [{ id: "kit" as DetailTab, label: `Kit / Bundle (${bomItems.length})`, icon: Layers }]
@@ -811,7 +874,7 @@ export default function PartDetailPage() {
         subtitle={part.description}
         actions={
           <>
-            {hasPermission("STOCK:CREATE") && (
+            {hasPermission("STOCK:CREATE") && !isService && (
               <Button asChild variant="outline" size="sm">
                 <Link href={`/stock?addStock=true&partId=${part.id}`}>
                   <Plus className="h-4 w-4 text-[var(--status-success-fg)]" />
@@ -841,29 +904,7 @@ export default function PartDetailPage() {
               <Button
                 type="button"
                 size="sm"
-                onClick={() => {
-                  setEditForm({
-                    ipn: part.ipn,
-                    name: part.name,
-                    description: part.description ?? "",
-                    categoryId: part.categoryId ?? "",
-                    unit: part.unit,
-                    minimumStock: String(part.minimumStock),
-                    costPrice: costPrice !== null ? String(costPrice) : "",
-                    sellingPrice: sellingPrice !== null ? String(sellingPrice) : "",
-                    taxRate: taxRate !== null ? String(taxRate) : "",
-                    currency,
-                    barcode: readMetaString(part.metadata, "barcode", ""),
-                    active: part.active,
-                    assembly: part.assembly,
-                    trackable: part.trackable,
-                    purchaseable: part.purchaseable,
-                    salable: part.salable,
-                    virtual: part.virtual,
-                  });
-                  setEditError(null);
-                  setShowEditModal(true);
-                }}
+                onClick={openEditModal}
               >
                 <Edit3 className="h-4 w-4" />
                 <span>Edit Item</span>
@@ -886,7 +927,7 @@ export default function PartDetailPage() {
               {part.unit}).
             </span>
           </div>
-          <Button asChild size="sm" className="bg-[var(--status-warning-fg)] text-white hover:opacity-90">
+          <Button asChild size="sm" className="bg-[var(--status-warning-fg)] text-card hover:opacity-90">
             <Link href="/purchasing">
               <ShoppingCart className="h-3.5 w-3.5" />
               <span>Reorder Stock</span>
@@ -897,8 +938,25 @@ export default function PartDetailPage() {
 
       {/* Summary Strip */}
       <StatGrid
-        columns={4}
-        items={[
+        columns={isService ? 3 : 4}
+        items={isService ? [
+          {
+            label: "Duration",
+            value: part.serviceDurationMins ? `${part.serviceDurationMins} min` : "Not set",
+            mono: true,
+          },
+          {
+            label: "Buffer After",
+            value: `${part.serviceBufferMins} min`,
+            hint: "Time kept free after the service",
+            mono: true,
+          },
+          {
+            label: "Selling Price",
+            value: sellingPrice !== null ? `${currency} ${sellingPrice.toFixed(2)}` : "Not set",
+            mono: true,
+          },
+        ] : [
           {
             label: "In Stock",
             value: `${Number(stockSummary?.inStock ?? 0).toLocaleString()} ${part.unit}`,
@@ -954,29 +1012,7 @@ export default function PartDetailPage() {
               {hasPermission("PART:UPDATE") && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditForm({
-                      ipn: part.ipn,
-                      name: part.name,
-                      description: part.description ?? "",
-                      categoryId: part.categoryId ?? "",
-                      unit: part.unit,
-                      minimumStock: String(part.minimumStock),
-                      costPrice: costPrice !== null ? String(costPrice) : "",
-                      sellingPrice: sellingPrice !== null ? String(sellingPrice) : "",
-                      taxRate: taxRate !== null ? String(taxRate) : "",
-                      currency,
-                      barcode: readMetaString(part.metadata, "barcode", ""),
-                      active: part.active,
-                      assembly: part.assembly,
-                      trackable: part.trackable,
-                      purchaseable: part.purchaseable,
-                      salable: part.salable,
-                      virtual: part.virtual,
-                    });
-                    setEditError(null);
-                    setShowEditModal(true);
-                  }}
+                  onClick={openEditModal}
                   className="text-[12px] font-medium text-[var(--brand-primary)] hover:underline"
                 >
                   Edit pricing →
@@ -1040,7 +1076,7 @@ export default function PartDetailPage() {
                   className="h-[70px] rounded border border-[var(--border-subtle)] bg-white p-1"
                 />
               ) : (
-                <div className="flex h-[70px] w-[180px] items-center justify-center rounded border border-dashed border-[var(--border-strong)] bg-white text-[12px] text-[var(--text-muted)]">
+                <div className="flex h-[70px] w-[180px] items-center justify-center rounded border border-dashed border-[var(--border-strong)] bg-card text-[12px] text-[var(--text-muted)]">
                   Barcode preview
                 </div>
               )}
@@ -1064,9 +1100,13 @@ export default function PartDetailPage() {
             <div className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
               {[
                 { label: "For Sale", enabled: part.salable },
-                { label: "Purchased from Suppliers", enabled: part.purchaseable },
-                { label: "Track Serial Numbers", enabled: part.trackable },
-                ...(hasFeature("MANUFACTURING")
+                ...(isService
+                  ? []
+                  : [
+                      { label: "Purchased from Suppliers", enabled: part.purchaseable },
+                      { label: "Track Serial Numbers", enabled: part.trackable },
+                    ]),
+                ...(hasFeature("MANUFACTURING") && !isService
                   ? [{ label: "Kit / Bundle", enabled: part.assembly }]
                   : []),
               ].map((flag) => (
@@ -1086,6 +1126,7 @@ export default function PartDetailPage() {
           </Card>
 
           {/* Stock by Location Snapshot */}
+          {!isService && (
           <Card>
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Stock by Location</h2>
@@ -1117,6 +1158,7 @@ export default function PartDetailPage() {
               </dl>
             )}
           </Card>
+          )}
         </div>
       )}
 
@@ -1204,6 +1246,8 @@ export default function PartDetailPage() {
                           setOpQty("1");
                           setOpNotes("");
                           setOpError(null);
+                          setOpUnitCost("");
+                          setSuppliedByOwner(false);
                           setStockOp({ type: "add", item });
                         }}
                       >
@@ -1279,6 +1323,8 @@ export default function PartDetailPage() {
                         setOpQty("1");
                         setOpNotes("");
                         setOpError(null);
+                        setOpUnitCost("");
+                        setSuppliedByOwner(false);
                         setStockOp({ type: "add", item });
                       }}
                     >
@@ -2076,6 +2122,17 @@ export default function PartDetailPage() {
           />
         </FormField>
 
+        {stockOp?.type === "add" && <StockSourceField byOwner={suppliedByOwner} onChange={setSuppliedByOwner} />}
+        {stockOp && hasPermission("STOCK:COST") && (
+          <AddedUnitCostField
+            item={stockOp.item}
+            mode={stockOp.type}
+            quantity={opQty}
+            value={opUnitCost}
+            onChange={setOpUnitCost}
+          />
+        )}
+
         <FormField label="Reason / Notes">
           <Input
             type="text"
@@ -2215,6 +2272,37 @@ export default function PartDetailPage() {
               className="font-mono"
             />
           </FormField>
+          {editForm.virtual ? (
+            <>
+              <FormField
+                label="Duration (min)"
+                required
+                error={editFieldErrors.durationMins || editFieldErrors.serviceDurationMins}
+              >
+                <Input
+                  type="number"
+                  min="5"
+                  max="1440"
+                  value={editForm.durationMins}
+                  onChange={(e) => setEditForm({ ...editForm, durationMins: e.target.value })}
+                  className="font-mono"
+                />
+              </FormField>
+              <FormField
+                label="Buffer After (min)"
+                error={editFieldErrors.bufferMins || editFieldErrors.serviceBufferMins}
+              >
+                <Input
+                  type="number"
+                  min="0"
+                  max="240"
+                  value={editForm.bufferMins}
+                  onChange={(e) => setEditForm({ ...editForm, bufferMins: e.target.value })}
+                  className="font-mono"
+                />
+              </FormField>
+            </>
+          ) : (
           <FormField label="Reorder Point" error={editFieldErrors.minimumStock}>
             <Input
               type="number"
@@ -2225,6 +2313,7 @@ export default function PartDetailPage() {
               className="font-mono"
             />
           </FormField>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2265,25 +2354,22 @@ export default function PartDetailPage() {
           {[
             { key: "active", label: "Active" },
             { key: "salable", label: "For Sale" },
-            { key: "purchaseable", label: "Purchased from Suppliers" },
-            { key: "trackable", label: "Track Serial Numbers" },
-            ...(hasFeature("MANUFACTURING")
-              ? [{ key: "assembly", label: "Kit / Bundle" }]
-              : []),
-            { key: "virtual", label: "Non-Physical Service" },
+            ...(editForm.virtual
+              ? []
+              : [
+                  { key: "purchaseable", label: "Purchased from Suppliers" },
+                  { key: "trackable", label: "Track Serial Numbers" },
+                  ...(hasFeature("MANUFACTURING")
+                    ? [{ key: "assembly", label: "Kit / Bundle" }]
+                    : []),
+                ]),
+            // Goods can become a service; the server rejects the reverse.
+            ...(isService ? [] : [{ key: "virtual", label: "Convert to Service (permanent)" }]),
           ].map((opt) => (
             <label key={opt.key} className="flex cursor-pointer items-center gap-2 text-foreground">
               <Checkbox
                 checked={Boolean(editForm[opt.key as keyof typeof editForm])}
-                disabled={opt.key === "purchaseable" && editForm.virtual}
-                onCheckedChange={(v) => {
-                  const checked = Boolean(v);
-                  if (opt.key === "virtual" && checked) {
-                    setEditForm({ ...editForm, virtual: true, purchaseable: false });
-                  } else {
-                    setEditForm({ ...editForm, [opt.key]: checked });
-                  }
-                }}
+                onCheckedChange={(v) => setEditForm({ ...editForm, [opt.key]: Boolean(v) })}
               />
               <span>{opt.label}</span>
             </label>

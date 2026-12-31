@@ -52,6 +52,7 @@ import {
   orderDiscountFieldsSchema,
 } from "@/components/order-discount-fields";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { Plus } from "lucide-react";
 
@@ -66,6 +67,8 @@ function SalesOrdersPageContent() {
       router.replace("/sales/receivables");
     } else if (tab === "returns") {
       router.replace("/sales/returns");
+    } else if (tab === "appointments") {
+      router.replace("/sales/appointments");
     }
   }, [searchParams, router]);
 
@@ -247,7 +250,10 @@ function SalesOrdersPageContent() {
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+        cell: ({ row }) => <OrderStatusBadge
+            status={row.original.status}
+            label={getSalesOrderStatusLabel(row.original.status, me?.businessVertical)}
+          />,
       },
       {
         accessorKey: "paymentStatus",
@@ -279,7 +285,7 @@ function SalesOrdersPageContent() {
         header: "Due Date",
         cell: ({ row }) => (
           <div className="text-xs">
-            <div className={row.original.overdue ? "text-red-600 font-medium" : "text-muted-foreground"}>
+            <div className={row.original.overdue ? "text-[var(--status-danger-fg)] font-medium" : "text-muted-foreground"}>
               {row.original.dueDate ?? "—"}
             </div>
             <div className="text-[10px] text-muted-foreground">{row.original.paymentTerms}</div>
@@ -394,7 +400,10 @@ function SalesOrdersPageContent() {
                     </span>
                     <div className="truncate text-[14px] font-semibold">{so.customerName}</div>
                   </div>
-                  <OrderStatusBadge status={so.status} />
+                  <OrderStatusBadge
+                    status={so.status}
+                    label={getSalesOrderStatusLabel(so.status, me?.businessVertical)}
+                  />
                 </div>
                 {so.description && (
                   <div className="truncate text-[12px] text-muted-foreground">{so.description}</div>

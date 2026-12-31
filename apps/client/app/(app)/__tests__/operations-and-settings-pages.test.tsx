@@ -3,6 +3,7 @@ import React from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithQueryClient } from "@/test-utils/render";
+import { apiFetch } from "@ims/api-client";
 import TransfersPage from "../transfers/page";
 import UsersSettingsPage from "../settings/users/page";
 import HelpPage from "../help/page";
@@ -50,9 +51,29 @@ describe("operations and settings pages", () => {
     await waitFor(() => expect(screen.getAllByText(/Invite/i).length).toBeGreaterThan(0));
   });
 
+  it("resends an invitation only for invited users", async () => {
+    const user = (id: string, status: string) => ({
+      id, status, email: `${id}@acme.test`, fullName: id, roles: [], lastLoginAt: null, createdAt: "",
+    });
+    vi.mocked(apiFetch).mockImplementation(((url: string) =>
+      Promise.resolve(
+        url.includes("/roles")
+          ? []
+          : { content: [user("pending", "INVITED"), user("member", "ACTIVE")], totalElements: 2 }
+      )) as typeof apiFetch);
+
+    renderWithQueryClient(<UsersSettingsPage />);
+    const [button] = await screen.findAllByRole("button", { name: "Resend invitation to pending@acme.test" });
+    expect(screen.queryByRole("button", { name: /member@acme.test/ })).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/settings/users/pending/resend-invite", { method: "POST" })
+    );
+  });
+
   it("renders HelpPage and filters topics", () => {
     renderWithQueryClient(<HelpPage />);
-    expect(screen.getByText("User Guide")).toBeInTheDocument();
+    expect(screen.getByText(/Step-by-step instructions/)).toBeInTheDocument();
     expect(screen.getByText("Parts Catalog & Categories")).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search topics or steps…"), {

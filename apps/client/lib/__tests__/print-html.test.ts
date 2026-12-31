@@ -44,10 +44,10 @@ describe("printA4HtmlElement", () => {
       return el;
     });
 
-    printA4HtmlElement(container, "Invoice - 100", ".num { text-align: right; }");
+    printA4HtmlElement(container, "Invoice - 100 </title><script>", ".num { text-align: right; }");
 
     expect(docMock.open).toHaveBeenCalledTimes(1);
-    expect(docMock.write).toHaveBeenCalledWith(expect.stringContaining("<title>Invoice - 100</title>"));
+    expect(docMock.write).toHaveBeenCalledWith(expect.stringContaining("<title>Invoice - 100 &lt;/title>&lt;script></title>"));
     expect(docMock.write).toHaveBeenCalledWith(expect.stringContaining("<p>Invoice #100</p>"));
     expect(docMock.write).toHaveBeenCalledWith(expect.stringContaining(".num { text-align: right; }"));
     expect(docMock.close).toHaveBeenCalledTimes(1);

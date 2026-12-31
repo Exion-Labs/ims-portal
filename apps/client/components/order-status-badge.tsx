@@ -40,16 +40,19 @@ export function getStatusTone(status: string): BadgeTone {
 
 export function OrderStatusBadge({
   status,
+  label,
   showDot = true,
   className,
 }: {
   status: string;
+  /** Display text when it differs from the stored status. */
+  label?: string;
   showDot?: boolean;
   className?: string;
 }) {
   return (
     <StatusBadge
-      label={status}
+      label={label ?? status}
       tone={getStatusTone(status)}
       showDot={showDot}
       className={className}
