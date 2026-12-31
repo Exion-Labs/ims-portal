@@ -11,3 +11,14 @@ export function mergedUnitCost(items: Pick<StockItemView, "quantity" | "purchase
   }
   return quantity > 0 ? value / quantity : null;
 }
+
+/** A cost applies only to units that are added, and it cannot be averaged with an unknown cost. */
+export function canEnterAddedUnitCost(
+  item: Pick<StockItemView, "quantity" | "purchasePrice">,
+  mode: string,
+  quantity: string
+): boolean {
+  const current = Number(item.quantity);
+  const increases = mode === "add" || (mode === "count" && quantity.trim() !== "" && Number(quantity) > current);
+  return increases && (item.purchasePrice != null || current === 0);
+}

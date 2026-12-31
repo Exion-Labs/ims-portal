@@ -666,12 +666,16 @@ function PartsCatalogPageContent() {
             menuItems={
               hasFeature("IMPORT_EXPORT")
                 ? [
-                    {
-                      key: "import",
-                      label: showImporter ? "Hide Importer" : "Import CSV / XLSX",
-                      icon: <FileSpreadsheet className="h-4 w-4 text-primary" />,
-                      onClick: () => setShowImporter((v) => !v),
-                    },
+                    ...(hasPermission("PART:CREATE") && hasPermission("PART:UPDATE")
+                      ? [
+                          {
+                            key: "import",
+                            label: showImporter ? "Hide Importer" : "Import CSV / XLSX",
+                            icon: <FileSpreadsheet className="h-4 w-4 text-primary" />,
+                            onClick: () => setShowImporter((v) => !v),
+                          },
+                        ]
+                      : []),
                     {
                       key: "export",
                       label: "Export CSV",

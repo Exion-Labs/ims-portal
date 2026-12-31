@@ -71,6 +71,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   COMPLETE: "Complete",
   CANCEL: "Cancel",
   CLOSE_REMAINING: "Close Remaining",
+  ADD_UNITS_COST: "Add Units at a Different Cost",
   MERGE_COST: "Merge Cost",
   CORRECT_COST: "Correct Cost",
   WRITE_DOWN: "Write Down",

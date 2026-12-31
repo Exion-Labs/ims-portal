@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch, type StockItemView } from "@ims/api-client";
 import { renderWithQueryClient } from "@/test-utils/render";
-import { mergedUnitCost } from "@/lib/stock-cost";
+import { canEnterAddedUnitCost, mergedUnitCost } from "@/lib/stock-cost";
 import { StockCostDialog } from "@/components/stock-cost-dialog";
 import StockPage from "../stock/page";
 
@@ -78,6 +78,18 @@ describe("merged unit cost", () => {
     expect(mergedUnitCost([lot, { quantity: 30, purchasePrice: 200 }])).toBe(175);
     expect(mergedUnitCost([lot, { quantity: 10, purchasePrice: 0 }])).toBe(50);
     expect(mergedUnitCost([lot, { quantity: 10, purchasePrice: null }])).toBeNull();
+  });
+});
+
+describe("cost of added units", () => {
+  it("is offered only when the quantity increases and the average can be calculated", () => {
+    expect(canEnterAddedUnitCost(lot, "add", "")).toBe(true);
+    expect(canEnterAddedUnitCost(lot, "count", "11")).toBe(true);
+    expect(canEnterAddedUnitCost(lot, "count", "10")).toBe(false);
+    expect(canEnterAddedUnitCost(lot, "count", "")).toBe(false);
+    expect(canEnterAddedUnitCost(lot, "remove", "1")).toBe(false);
+    expect(canEnterAddedUnitCost({ ...lot, purchasePrice: null }, "add", "1")).toBe(false);
+    expect(canEnterAddedUnitCost({ ...lot, quantity: 0, purchasePrice: null }, "add", "1")).toBe(true);
   });
 });
 

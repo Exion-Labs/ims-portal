@@ -71,9 +71,10 @@ import { ListToolbar, ListToolbarMenuItem } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
+import { AddedUnitCostField } from "@/components/added-unit-cost-field";
 import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
 import { StockCostDialog, type StockCostChange } from "@/components/stock-cost-dialog";
-import { mergedUnitCost } from "@/lib/stock-cost";
+import { canEnterAddedUnitCost, mergedUnitCost } from "@/lib/stock-cost";
 import {
   Boxes,
   CheckCircle2,
@@ -181,6 +182,7 @@ function StockAndLocationsPageContent() {
   const [opTargetLocId, setOpTargetLocId] = useState("");
   const [opSerialsText, setOpSerialsText] = useState("");
   const [opNotes, setOpNotes] = useState("");
+  const [opUnitCost, setOpUnitCost] = useState("");
   const [opError, setOpError] = useState<string | null>(null);
   const [runningOp, setRunningOp] = useState(false);
 
@@ -516,6 +518,16 @@ function StockAndLocationsPageContent() {
       }
     }
 
+    let addedUnitCost: number | null = null;
+    if (modal.type === "adjust" && canEditCost && canEnterAddedUnitCost(modal.item, modal.mode, opQty)) {
+      const cost = validateWithZod(optionalNonNegativeDecimalSchema("Unit cost"), opUnitCost);
+      if (!cost.ok) {
+        setOpError(cost.firstError);
+        return;
+      }
+      addedUnitCost = cost.data;
+    }
+
     setOpError(null);
     setRunningOp(true);
     try {
@@ -533,6 +545,7 @@ function StockAndLocationsPageContent() {
           method: "POST",
           body: JSON.stringify({
             quantity: Number(opQty),
+            unitCost: addedUnitCost,
             notes,
           }),
         });
@@ -840,6 +853,7 @@ function StockAndLocationsPageContent() {
                     setOpQty(String(item.quantity));
                     setOpNotes("");
                     setOpError(null);
+                    setOpUnitCost("");
                     setOpModal({ type: "adjust", item, mode: "count" });
                   }}
                   className="inline-flex h-7 items-center rounded border border-[var(--border-subtle)] bg-card px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
@@ -972,7 +986,7 @@ function StockAndLocationsPageContent() {
 
   const stockMenuItems = useMemo<ListToolbarMenuItem[]>(() => {
     const items: ListToolbarMenuItem[] = [];
-    if (hasFeature("IMPORT_EXPORT")) {
+    if (hasFeature("IMPORT_EXPORT") && hasPermission("STOCK:CREATE")) {
       items.push({
         key: "import",
         label: showImporter ? "Hide Importer" : "Import Stock",
@@ -1005,7 +1019,7 @@ function StockAndLocationsPageContent() {
       disabled: reconciling,
     });
     return items;
-  }, [hasFeature, showImporter, reconciling]);
+  }, [hasFeature, hasPermission, showImporter, reconciling]);
 
   return (
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:gap-6">
@@ -1308,6 +1322,7 @@ function StockAndLocationsPageContent() {
                             setOpQty(String(item.quantity));
                             setOpNotes("");
                             setOpError(null);
+                            setOpUnitCost("");
                             setOpModal({ type: "adjust", item, mode: "count" });
                           }}
                         >
@@ -1758,6 +1773,16 @@ function StockAndLocationsPageContent() {
                     className="font-mono text-[12px]"
                   />
                 </div>
+              )}
+
+              {opModal.type === "adjust" && canEditCost && (
+                <AddedUnitCostField
+                  item={opModal.item}
+                  mode={opModal.mode}
+                  quantity={opQty}
+                  value={opUnitCost}
+                  onChange={setOpUnitCost}
+                />
               )}
 
               {(opModal.type === "transfer" ||
