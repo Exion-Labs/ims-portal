@@ -35,6 +35,7 @@ const FEATURE_LABELS: Record<string, string> = {
   CUSTOM_REPORTS: "Custom Reports",
   WEBHOOKS: "Webhooks",
   REALTIME: "Real-Time Events",
+  ACCOUNTING: "Accounting",
 };
 
 function formatEntitlementKey(key: string, map: Record<string, string>): string {

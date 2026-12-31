@@ -10,8 +10,8 @@ import {
   PartView,
   PurchaseOrderView,
   SalesOrderView,
-  StockItemView,
   StockSummaryView,
+  StockValuationView,
 } from "@ims/api-client";
 import { useEntitlements } from "@/lib/entitlements";
 import {
@@ -113,10 +113,9 @@ export interface DashboardDataContextValue {
   partsErrorMessage?: string;
   refetchParts: () => void;
 
-  stockItems: StockItemView[];
-  stockItemsLoading: boolean;
-  stockItemsError: boolean;
-  stockItemsErrorMessage?: string;
+  stockValuation?: StockValuationView;
+  stockValuationError: boolean;
+  stockValuationErrorMessage?: string;
 
   stockSummariesLoading: boolean;
   stockSummariesError: boolean;
@@ -127,7 +126,6 @@ export interface DashboardDataContextValue {
   appointmentsLoading: boolean;
   appointmentsError: boolean;
 
-  inventoryMetrics: { totalValue: number; totalUnits: number; partsCount: number };
   openSalesMetrics: { count: number; pendingValue: number };
   openPurchaseMetrics: { count: number; inTransit: number; awaitingReceipt: number };
   lowStockAlerts: { items: LowStockAlertItem[]; criticalCount: number; belowMinCount: number };
@@ -172,10 +170,9 @@ export function DashboardDataProvider({
     activeTypes.has("chart.order_volume_30d") ||
     activeTypes.has("panel.recent_orders");
   const needParts =
-    activeTypes.has("kpi.inventory_valuation") ||
     activeTypes.has("kpi.low_stock_alerts") ||
     activeTypes.has("panel.low_stock_list");
-  const needStockItems = activeTypes.has("kpi.inventory_valuation");
+  const needStockValuation = activeTypes.has("kpi.inventory_valuation");
   const needStockSummaries =
     activeTypes.has("kpi.low_stock_alerts") || activeTypes.has("panel.low_stock_list");
   const needAppointmentsKpi = activeTypes.has("kpi.todays_appointments");
@@ -205,10 +202,10 @@ export function DashboardDataProvider({
     enabled: partsEnabled && needParts,
   });
 
-  const stockItemsQ = useQuery({
-    queryKey: ["dashboard", "stock-items"],
-    queryFn: () => fetchAllPages<StockItemView>("/api/v1/stock-items", 200),
-    enabled: stockEnabled && needStockItems,
+  const stockValuationQ = useQuery({
+    queryKey: ["dashboard", "stock-valuation"],
+    queryFn: () => apiFetch<StockValuationView>("/api/v1/stock/valuation"),
+    enabled: stockEnabled && needStockValuation && hasPermission("FINANCE:VIEW"),
   });
 
   const parts = partsQ.data ?? [];
@@ -259,27 +256,12 @@ export function DashboardDataProvider({
 
   const salesOrders = salesQ.data ?? [];
   const purchaseOrders = poQ.data ?? [];
-  const stockItems = stockItemsQ.data ?? [];
   const stockSummaries = stockSummariesQ.data;
 
   const todaysAppointments = useMemo(() => {
     const all = appointmentsQ.data ?? [];
     return all.filter((a) => toLocalDateISO(new Date(a.scheduledAt)) === todayISO);
   }, [appointmentsQ.data, todayISO]);
-
-  const inventoryMetrics = useMemo(() => {
-    let totalValue = 0;
-    let totalUnits = 0;
-    for (const item of stockItems) {
-      totalUnits += item.quantity ?? 0;
-      totalValue += (item.quantity ?? 0) * (item.purchasePrice ?? 0);
-    }
-    return {
-      totalValue,
-      totalUnits,
-      partsCount: me?.usage?.MAX_PARTS ?? parts.length,
-    };
-  }, [stockItems, me?.usage?.MAX_PARTS, parts.length]);
 
   const openSalesMetrics = useMemo(() => {
     const open = salesOrders.filter((o) => OPEN_SO_STATUSES.has(o.status));
@@ -437,10 +419,9 @@ export function DashboardDataProvider({
     partsError: partsQ.isError,
     partsErrorMessage: partsQ.error?.message,
     refetchParts: () => void partsQ.refetch(),
-    stockItems,
-    stockItemsLoading: stockItemsQ.isLoading,
-    stockItemsError: stockItemsQ.isError,
-    stockItemsErrorMessage: stockItemsQ.error?.message,
+    stockValuation: stockValuationQ.data,
+    stockValuationError: stockValuationQ.isError,
+    stockValuationErrorMessage: stockValuationQ.error?.message,
     stockSummariesLoading: stockSummariesQ.isLoading,
     stockSummariesError: stockSummariesQ.isError,
     stockSummariesErrorMessage: stockSummariesQ.error?.message,
@@ -451,7 +432,6 @@ export function DashboardDataProvider({
     todaysAppointments,
     appointmentsLoading: appointmentsQ.isLoading,
     appointmentsError: appointmentsQ.isError,
-    inventoryMetrics,
     openSalesMetrics,
     openPurchaseMetrics,
     lowStockAlerts,

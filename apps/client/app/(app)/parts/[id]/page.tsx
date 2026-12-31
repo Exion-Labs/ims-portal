@@ -59,6 +59,9 @@ import {
 import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
+import { canEnterAddedUnitCost } from "@/lib/stock-cost";
+import { StockSourceField } from "@/components/stock-source-field";
+import { AddedUnitCostField } from "@/components/added-unit-cost-field";
 import { usePartIpnAvailability } from "@/lib/use-sku-availability";
 import { EditModeHint } from "@/components/edit-mode-hint";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -227,6 +230,8 @@ export default function PartDetailPage() {
   const [opQty, setOpQty] = useState("1");
   const [opLocationId, setOpLocationId] = useState("");
   const [opNotes, setOpNotes] = useState("");
+  const [opUnitCost, setOpUnitCost] = useState("");
+  const [suppliedByOwner, setSuppliedByOwner] = useState(false);
   const [opError, setOpError] = useState<string | null>(null);
   const [opSaving, setOpSaving] = useState(false);
 
@@ -524,6 +529,15 @@ export default function PartDetailPage() {
       setOpError(parsedQty.firstError);
       return;
     }
+    let addedUnitCost: number | null = null;
+    if (hasPermission("STOCK:COST") && canEnterAddedUnitCost(stockOp.item, opType, opQty)) {
+      const cost = validateWithZod(optionalNonNegativeDecimalSchema("Unit cost"), opUnitCost);
+      if (!cost.ok) {
+        setOpError(cost.firstError);
+        return;
+      }
+      addedUnitCost = cost.data;
+    }
 
     setOpError(null);
     setOpSaving(true);
@@ -543,6 +557,8 @@ export default function PartDetailPage() {
           method: "POST",
           body: JSON.stringify({
             quantity: parsedQty.data,
+            unitCost: addedUnitCost,
+            ...(opType === "add" && suppliedByOwner ? { suppliedByOwner } : {}),
             notes,
           }),
         });
@@ -1230,6 +1246,8 @@ export default function PartDetailPage() {
                           setOpQty("1");
                           setOpNotes("");
                           setOpError(null);
+                          setOpUnitCost("");
+                          setSuppliedByOwner(false);
                           setStockOp({ type: "add", item });
                         }}
                       >
@@ -1305,6 +1323,8 @@ export default function PartDetailPage() {
                         setOpQty("1");
                         setOpNotes("");
                         setOpError(null);
+                        setOpUnitCost("");
+                        setSuppliedByOwner(false);
                         setStockOp({ type: "add", item });
                       }}
                     >
@@ -2101,6 +2121,17 @@ export default function PartDetailPage() {
             className="font-mono"
           />
         </FormField>
+
+        {stockOp?.type === "add" && <StockSourceField byOwner={suppliedByOwner} onChange={setSuppliedByOwner} />}
+        {stockOp && hasPermission("STOCK:COST") && (
+          <AddedUnitCostField
+            item={stockOp.item}
+            mode={stockOp.type}
+            quantity={opQty}
+            value={opUnitCost}
+            onChange={setOpUnitCost}
+          />
+        )}
 
         <FormField label="Reason / Notes">
           <Input

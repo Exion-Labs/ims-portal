@@ -33,6 +33,8 @@ import {
   toastApiError,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { useRecordTitle } from "@/lib/record-title";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { RtvDebitNoteDialog } from "@/components/rtv-debit-note-dialog";
@@ -103,6 +105,8 @@ export default function PurchaseReturnDetailPage() {
   const [settleMethod, setSettleMethod] = useState("BANK_TRANSFER");
   const [settleRef, setSettleRef] = useState("");
   const [settleNotes, setSettleNotes] = useState("");
+  const settleAccount = useMoneyAccount(settleMethod, settleType === "SUPPLIER_REFUND");
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
 
   const fetchWarehouseStock = useMemo(() => fetchStockItemOptions({ inWarehouseOnly: true }), []);
 
@@ -434,6 +438,7 @@ export default function PurchaseReturnDetailPage() {
                   setSettleMethod(rtv.resolutionType === "CREDIT_NOTE" ? "CREDIT_NOTE" : "BANK_TRANSFER");
                   setSettleRef("");
                   setSettleNotes("");
+                  settleAccount.reset();
                   setShowSettlementModal(true);
                 }}
               >
@@ -525,14 +530,11 @@ export default function PurchaseReturnDetailPage() {
                         variant="ghost"
                         disabled={busy}
                         onClick={() =>
-                          runAction(
-                            () =>
-                              apiFetch(`/api/v1/purchase-return-orders/${rtvId}/settlements/${s.id}/void`, {
-                                method: "POST",
-                                body: JSON.stringify({ reason: "Voided by operator" }),
-                              }),
-                            "Settlement voided"
-                          )
+                          setVoidTarget({
+                            url: `/api/v1/purchase-return-orders/${rtvId}/settlements/${s.id}/void`,
+                            title: `Settlement of ${s.currency} ${Number(s.amount).toFixed(2)}`,
+                            movesMoney: s.settlementType === "SUPPLIER_REFUND",
+                          })
                         }
                       >
                         Void
@@ -624,7 +626,7 @@ export default function PurchaseReturnDetailPage() {
             <FormField label="Qty" required>
               <Input type="number" step="any" min="0.0001" required value={lineQty} onChange={(e) => setLineQty(e.target.value)} />
             </FormField>
-            <FormField label={`Unit Debit (${rtv.currency})`}>
+            <FormField label={`Unit Debit (${rtv.currency})`} hint="Leave blank to use the purchase price. Required if there is none.">
               <Input
                 type="number"
                 step="any"
@@ -792,6 +794,8 @@ export default function PurchaseReturnDetailPage() {
           </FormField>
         </FormModal>
 
+        <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadData} />
+
         {/* Record Supplier Settlement Modal */}
         <FormModal
           open={showSettlementModal}
@@ -800,6 +804,7 @@ export default function PurchaseReturnDetailPage() {
           maxWidthClass="sm:max-w-md"
           busy={busy}
           submitLabel="Record Settlement"
+          submitDisabled={settleAccount.missing}
           onSubmit={(e) => {
             e.preventDefault();
             void runAction(async () => {
@@ -811,6 +816,7 @@ export default function PurchaseReturnDetailPage() {
                   paymentMethod: settleMethod,
                   reference: settleRef.trim() || null,
                   notes: settleNotes.trim() || null,
+                  ...settleAccount.body,
                 }),
               });
               setShowSettlementModal(false);
@@ -823,6 +829,7 @@ export default function PurchaseReturnDetailPage() {
               onValueChange={(v) => {
                 const next = v as "SUPPLIER_REFUND" | "SUPPLIER_CREDIT_NOTE" | "PO_BALANCE_OFFSET";
                 setSettleType(next);
+                if (next === "SUPPLIER_REFUND") setSettleMethod("BANK_TRANSFER");
                 if (next === "SUPPLIER_CREDIT_NOTE") setSettleMethod("CREDIT_NOTE");
                 if (next === "PO_BALANCE_OFFSET") {
                   setSettleMethod("PO_OFFSET");
@@ -873,6 +880,7 @@ export default function PurchaseReturnDetailPage() {
               </Select>
             </FormField>
           </div>
+          {settleAccount.field}
           <FormField label="Reference / Credit Note #">
             <Input value={settleRef} onChange={(e) => setSettleRef(e.target.value)} />
           </FormField>

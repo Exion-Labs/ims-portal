@@ -22,6 +22,7 @@ import {
   FormModal,
   formatMoneyInput,
   Input,
+  optionalNonNegativeDecimalSchema,
   PageSkeleton,
   ResponsiveSubTable,
   Select,
@@ -32,8 +33,12 @@ import {
   StatGrid,
   toast,
   toastApiError,
+  validateWithZod,
 } from "@ims/ui";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { useMoneyAccount } from "@/components/finance/money-account-field";
+import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
+import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
 import { useRecordTitle } from "@/lib/record-title";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { ReturnCreditNoteDialog } from "@/components/return-credit-note-dialog";
@@ -59,6 +64,8 @@ import {
   Trash2,
   Truck,
 } from "lucide-react";
+
+const isMoneySettlement = (type: string) => type === "CUSTOMER_REFUND" || type === "CUSTOMER_PAYMENT";
 
 export default function ReturnOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -96,6 +103,8 @@ export default function ReturnOrderDetailPage() {
   const [receiveLocId, setReceiveLocId] = useState("");
   const [receiveOutcome, setReceiveOutcome] = useState("QUARANTINED");
   const [receiveNotes, setReceiveNotes] = useState("");
+  const [receiveUnitCost, setReceiveUnitCost] = useState("");
+  const [receiveError, setReceiveError] = useState<string | null>(null);
 
   // Replacement Sales Order Modal
   const [showReplacementModal, setShowReplacementModal] = useState(false);
@@ -112,6 +121,8 @@ export default function ReturnOrderDetailPage() {
   const [settlementMethod, setSettlementMethod] = useState("CASH");
   const [settlementRef, setSettlementRef] = useState("");
   const [settlementNotes, setSettlementNotes] = useState("");
+  const settlementAccount = useMoneyAccount(settlementMethod, isMoneySettlement(settlementType));
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
 
   // 1-Click Create RTV Modal
   const [rtvSourceLine, setRtvSourceLine] = useState<ReturnOrderLineView | null>(null);
@@ -166,6 +177,12 @@ export default function ReturnOrderDetailPage() {
   if (error || !rma) return <ErrorState message={error ?? "Return order not found"} onRetry={loadData} />;
 
   const canUpdate = hasPermission("ORDER:UPDATE");
+  // Goods sold on an order keep the cost of the original shipment.
+  const canEnterReturnCost =
+    receiveTarget !== null &&
+    !receiveTarget.stockItemId &&
+    !receiveTarget.salesOrderLineItemId &&
+    hasPermission("STOCK:COST");
   const canCreatePurchasing = hasPermission("ORDER:CREATE") && hasFeature("PURCHASING");
   const remaining = Number(rma.remainingBalance ?? 0);
   const isRefundDue = remaining < 0;
@@ -183,6 +200,7 @@ export default function ReturnOrderDetailPage() {
     }
     setSettlementRef("");
     setSettlementNotes("");
+    settlementAccount.reset();
     setShowSettlementModal(true);
   }
 
@@ -407,21 +425,19 @@ export default function ReturnOrderDetailPage() {
                   header: "",
                   align: "right",
                   cell: (s) =>
-                    canUpdate && !s.voided && rma.status !== "CANCELLED" ? (
+                    // The credit of an exchange follows the return and the replacement order.
+                    canUpdate && !s.voided && rma.status !== "CANCELLED" && s.settlementType !== "REPLACEMENT_ORDER_CREDIT" ? (
                       <Button
                         type="button"
                         size="xs"
                         variant="ghost"
                         disabled={busy}
                         onClick={() =>
-                          runAction(
-                            () =>
-                              apiFetch(`/api/v1/return-orders/${rmaId}/settlements/${s.id}/void`, {
-                                method: "POST",
-                                body: JSON.stringify({ reason: "Voided by operator" }),
-                              }),
-                            "Settlement voided"
-                          )
+                          setVoidTarget({
+                            url: `/api/v1/return-orders/${rmaId}/settlements/${s.id}/void`,
+                            title: `Settlement of ${s.currency} ${Number(s.amount).toFixed(2)}`,
+                            movesMoney: isMoneySettlement(s.settlementType),
+                          })
                         }
                       >
                         Void
@@ -580,6 +596,8 @@ export default function ReturnOrderDetailPage() {
                             setReceiveLocId(locations.find((l) => !l.structural)?.id ?? "");
                             setReceiveOutcome("QUARANTINED");
                             setReceiveNotes("");
+                            setReceiveUnitCost("");
+                            setReceiveError(null);
                           }}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" /> Receive
@@ -638,6 +656,8 @@ export default function ReturnOrderDetailPage() {
                         setReceiveLocId(locations.find((l) => !l.structural)?.id ?? "");
                         setReceiveOutcome("QUARANTINED");
                         setReceiveNotes("");
+                        setReceiveUnitCost("");
+                        setReceiveError(null);
                       }}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" /> Receive
@@ -762,7 +782,7 @@ export default function ReturnOrderDetailPage() {
             <FormField label="Quantity" required>
               <Input type="number" step="any" min="0.0001" required value={lineQty} onChange={(e) => setLineQty(e.target.value)} />
             </FormField>
-            <FormField label={`Unit Credit (${rma.currency})`} hint="Leave blank to auto-fill from SO">
+            <FormField label={`Unit Credit (${rma.currency})`} hint="Leave blank to use the sales order price. Required if there is none; enter 0 for no credit.">
               <Input
                 type="number"
                 step="any"
@@ -826,9 +846,16 @@ export default function ReturnOrderDetailPage() {
           busy={busy}
           submitDisabled={!receiveLocId}
           submitLabel="Confirm Disposition"
+          error={receiveError}
           onSubmit={(e) => {
             e.preventDefault();
             if (!receiveTarget) return;
+            const cost = validateWithZod(optionalNonNegativeDecimalSchema("Unit cost"), receiveUnitCost);
+            if (!cost.ok) {
+              setReceiveError(cost.firstError);
+              return;
+            }
+            setReceiveError(null);
             void runAction(async () => {
               await apiFetch(`/api/v1/return-orders/${rmaId}/lines/${receiveTarget.id}/receive`, {
                 method: "POST",
@@ -836,6 +863,7 @@ export default function ReturnOrderDetailPage() {
                   quarantineLocationId: receiveLocId || null,
                   outcome: receiveOutcome,
                   notes: receiveNotes.trim() || null,
+                  ...(canEnterReturnCost ? { unitCost: cost.data } : {}),
                 }),
               });
               setReceiveTarget(null);
@@ -868,6 +896,23 @@ export default function ReturnOrderDetailPage() {
               }))}
             />
           </FormField>
+          {canEnterReturnCost && (
+            <div className="space-y-1">
+              <FormField label="Unit Cost">
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  aria-label="Unit Cost"
+                  value={receiveUnitCost}
+                  onChange={(e) => setReceiveUnitCost(e.target.value)}
+                  placeholder="Unknown"
+                  className="font-mono"
+                />
+              </FormField>
+              <LastPurchaseCostHint partId={receiveTarget.partId} />
+            </div>
+          )}
           <FormField label="Inspection Notes">
             <Input value={receiveNotes} onChange={(e) => setReceiveNotes(e.target.value)} />
           </FormField>
@@ -939,6 +984,8 @@ export default function ReturnOrderDetailPage() {
           )}
         </FormModal>
 
+        <VoidPaymentDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={loadData} />
+
         {/* Record Settlement Modal */}
         <FormModal
           open={showSettlementModal}
@@ -947,6 +994,7 @@ export default function ReturnOrderDetailPage() {
           maxWidthClass="sm:max-w-md"
           busy={busy}
           submitLabel="Record Settlement"
+          submitDisabled={settlementAccount.missing}
           onSubmit={(e) => {
             e.preventDefault();
             void runAction(async () => {
@@ -958,6 +1006,7 @@ export default function ReturnOrderDetailPage() {
                   paymentMethod: settlementMethod,
                   reference: settlementRef.trim() || null,
                   notes: settlementNotes.trim() || null,
+                  ...settlementAccount.body,
                 }),
               });
               setShowSettlementModal(false);
@@ -971,6 +1020,7 @@ export default function ReturnOrderDetailPage() {
                 onValueChange={(v) => {
                   const next = v as "CUSTOMER_REFUND" | "STORE_CREDIT" | "INVOICE_BALANCE_OFFSET";
                   setSettlementType(next);
+                  if (next === "CUSTOMER_REFUND") setSettlementMethod("CASH");
                   if (next === "STORE_CREDIT") setSettlementMethod("STORE_CREDIT");
                   if (next === "INVOICE_BALANCE_OFFSET") {
                     setSettlementMethod("INVOICE_OFFSET");
@@ -1023,6 +1073,7 @@ export default function ReturnOrderDetailPage() {
               </Select>
             </FormField>
           </div>
+          {settlementAccount.field}
           <FormField label="Reference / Receipt #">
             <Input value={settlementRef} onChange={(e) => setSettlementRef(e.target.value)} />
           </FormField>

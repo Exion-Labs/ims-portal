@@ -28,7 +28,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Review KPIs & 30-Day Order Volume",
         description:
-          "Use the top KPI cards to check Total Inventory Value (in LKR), Open Sales Orders, Open Purchase Orders, and Low Stock Alerts.",
+          "Use the top KPI cards to check Total Inventory Value, Open Sales Orders, Open Purchase Orders, and Low Stock Alerts. The inventory value covers the stock that you own. If it is marked Incomplete, click the message to list the stock without a cost.",
       },
       {
         title: "Search",
@@ -97,12 +97,22 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Add or Adjust Stock",
         description:
-          "Click '+ New Stock Item' to record initial stock, or use 'Count / +/-' on an existing row to record a physical stock count or adjustment.",
+          "Click '+ New Stock Item' to record initial stock, or use 'Count / +/-' on an existing row to record a physical stock count or adjustment. Units that you add keep the cost of the lot. With the STOCK:COST permission you can enter a different cost for them, which gives the lot a weighted average cost.",
       },
       {
         title: "Transfer, Split, or Change Status",
         description:
           "Use 'Transfer' on a row to move full or partial stock to another bin, or open the '⋯' menu on a row to Change Status, Split Lot, or Serialize trackable items.",
+      },
+      {
+        title: "Enter or Correct a Unit Cost",
+        description:
+          "With the STOCK:COST permission, choose 'Items Without a Cost' in the cost filter to list stock with an unknown cost, then open the '⋯' menu on a row and select 'Enter Cost'. Use 'Correct Cost' when a cost was entered incorrectly and 'Write Down' when the stock has lost value. Each change requires a reason and is recorded in the audit log.",
+      },
+      {
+        title: "Merge Lots",
+        description:
+          "Select two or more lots of the same item and status, then click 'Merge'. The new unit cost is the average weighted by quantity, so the total stock value does not change. Lots that are allocated or have an unknown cost cannot be merged.",
       },
       {
         title: "Inspect Audit History",
@@ -259,7 +269,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Receive & Issue Credit Note",
         description:
-          "Click 'Receive', select a Receiving Location, and choose an outcome (RESTOCK, QUARANTINED, DAMAGED, or REJECTED); record settlements or print the Return Credit Note if needed.",
+          "Click 'Receive', select a Receiving Location, and choose an outcome (RESTOCK, QUARANTINED, DAMAGED, or REJECTED). For a counter return with no order, enter the Unit Cost if you know it; otherwise leave it blank. Then record settlements or print the Return Credit Note if needed.",
       },
     ],
   },
@@ -337,7 +347,72 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Check Out a Visit",
         description:
-          "Select Checkout to bill the booked services, add products, apply a discount, and record payment in one step. Registered clients may leave a balance on their account. Walk-in guests pay in full. To correct a bill that contains only services, undo the service delivery and void the payments on the sales order, cancel it, and then reopen the appointment. Cancelling does not put sold products back in stock, so record a return for products.",
+          "Select Checkout to bill the booked services, add products, apply a discount, and record payment in one step. Registered clients may leave a balance on their account. Walk-in guests pay in full. To correct a bill that contains only services, undo the service delivery and void the payments on the sales order, cancel it, and then reopen the appointment. An order with sold products cannot be cancelled, so record a return for the products.",
+      },
+    ],
+  },
+  {
+    id: "finance",
+    title: "Finance, Expenses & Reports",
+    category: "Finance",
+    summary: "Record expenses and bank entries, and read the profit and loss, the balance sheet, and the other financial reports.",
+    routePrefixes: ["/finance", "/purchasing/payables"],
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
+    steps: [
+      {
+        title: "Read a Report",
+        description:
+          "Open Reports, select a report, and choose the period. In the profit and loss you can compare with an earlier period. Click the name of an expense, or of an account in the balance sheet, to see the entries behind the amount. Print the report, save it as a PDF from the print window, or download it for Excel.",
+      },
+      {
+        title: "Record an Expense",
+        description:
+          "In Expenses, click Record Expense and select a category, the amount, and the account that paid it. Choose Pay later if it is not paid yet, and click Pay when you pay it. Goods for sale are entered as purchase orders, not as expenses.",
+      },
+      {
+        title: "Record Cash & Bank Entries",
+        description:
+          "In Cash & Bank, click Record Entry for a transfer between accounts, a cleared customer check, owner money, a loan, or other income. Payments from orders and expenses are added to the accounts automatically.",
+      },
+      {
+        title: "Correct a Mistake",
+        description:
+          "Click Void on the entry and give a reason, then enter it again. A voided entry stays in the list and in the audit log.",
+      },
+      {
+        title: "Pay Suppliers on Time",
+        description: "Payables lists what you owe by supplier, with the due date of each order. Click an order to record the payment.",
+      },
+    ],
+    tips: [
+      "Owner money, loans, and transfers are not income or expenses, so they do not change the profit. Only the interest on a loan does.",
+      "The profit and loss shows a warning when goods were sold without a known cost. Enter the cost of the stock to correct it.",
+    ],
+  },
+  {
+    id: "finance-settings",
+    title: "Finance Setup",
+    category: "Settings",
+    summary: "Enter the opening balances, start the books, and close the periods that you have checked.",
+    routePrefixes: ["/settings/finance"],
+    feature: "ACCOUNTING",
+    permission: "FINANCE:VIEW",
+    steps: [
+      {
+        title: "Enter the Opening Balances",
+        description:
+          "Select Add Account for the cash drawer and for each bank account. Then enter the balance of each account, the loans you still owe, and the value of equipment. Leave a field blank until you know the amount, and enter 0 when there is none. Stock, customer balances, and supplier balances come from your records.",
+      },
+      {
+        title: "Review and Start the Books",
+        description:
+          "Click Save and Review, finish anything listed there, and compare each amount with your own records. Then start the books. This cannot be undone.",
+      },
+      {
+        title: "Close a Checked Period",
+        description:
+          "After you check the figures of a month, change the closed date to the last day of that month. Entries can no longer be dated in it. Opening a closed period again needs a reason.",
       },
     ],
   },
@@ -363,6 +438,11 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         title: "Reference Formats & Audit Log",
         description:
           "Customize PO/SO/RMA numbering prefixes under Reference Formats, and review every field-level change in the immutable Audit Log.",
+      },
+      {
+        title: "Data Review",
+        description:
+          "With the FINANCE:VIEW permission, open Data Review to list records saved under earlier rules, such as orders cancelled after shipping, prices saved as zero, and merged stock lots. Click 'Review' on a row, choose a decision, and enter a reason. Nothing changes until you decide.",
       },
       {
         title: "Theme & Dark Mode",

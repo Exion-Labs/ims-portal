@@ -114,9 +114,13 @@ vi.mock("@ims/api-client", async (importOriginal) => {
           ],
         });
       }
-      if (url.includes("/stock-items")) {
+      if (url.includes("/stock/valuation")) {
         return Promise.resolve({
-          content: [{ id: "si-1", quantity: 12, purchasePrice: 100 }],
+          currency: "USD",
+          totalValue: 1234.56,
+          totalUnits: 12,
+          lotCount: 3,
+          lotsWithoutCost: 1,
         });
       }
       if (url.includes("/stock/summaries")) {
@@ -193,6 +197,11 @@ describe("client app pages and audit detail drawer", () => {
     expect(screen.getByText("Apex Automation Inc.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("STM32G474RET6 MCU")).toBeInTheDocument());
     expect(screen.getByText("Critical")).toBeInTheDocument();
+    expect(await screen.findByText("$1,234.56")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Incomplete: 1 without a cost" })).toHaveAttribute(
+      "href",
+      "/stock?cost=missing"
+    );
   });
 
   it("renders AuditLogPage filters, fetched rows, and updates filters", async () => {

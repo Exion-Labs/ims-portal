@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   apiFetch,
   type AppointmentCheckoutResult,
@@ -25,10 +25,13 @@ import {
   type ComboboxOption,
 } from "@ims/ui";
 import { Plus, X } from "lucide-react";
+import { MoneyAccountSelect, usePaymentAccounts } from "@/components/finance/money-account-field";
 import { OrderDiscountFields } from "@/components/order-discount-fields";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { fetchCompanyOptions, fetchPartOptions, type PartOptionMeta, resolveCompanyOption } from "@/lib/async-pickers";
 import { useEntitlements } from "@/lib/entitlements";
+import { MONEY_METHODS, movesMoney } from "@/lib/finance";
+import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { computeCheckoutTotals, type CheckoutRow } from "./checkout-helpers";
 
 type BillTo = "walkin" | "save" | "existing";
@@ -38,15 +41,9 @@ interface PaymentRow {
   method: string;
   /** Null follows the remaining balance until staff type an amount. */
   amount: string | null;
+  /** Unset follows the usual account of the method until staff select another. */
+  accountId?: string;
 }
-
-const PAYMENT_METHODS = [
-  { value: "CASH", label: "Cash" },
-  { value: "CARD", label: "Card" },
-  { value: "BANK_TRANSFER", label: "Bank Transfer" },
-  { value: "CHECK", label: "Check" },
-  { value: "OTHER", label: "Other" },
-];
 
 let nextKey = 0;
 const newKey = () => `row-${nextKey++}`;
@@ -74,6 +71,7 @@ export function AppointmentCheckoutDialog({
 }) {
   const { me, hasPermission } = useEntitlements();
   const currency = me?.baseCurrency ?? "LKR";
+  const { booksStarted, usualAccount } = usePaymentAccounts();
 
   const [rows, setRows] = useState<CheckoutRow[]>([]);
   const [discountType, setDiscountType] = useState<OrderDiscountType>("NONE");
@@ -85,7 +83,12 @@ export function AppointmentCheckoutDialog({
   const [busy, setBusy] = useState(false);
   const [invoice, setInvoice] = useState<SalesOrderView | null>(null);
 
+  const { getKey, reset: resetKey } = useIdempotencyKey();
+  /** The last request sent. Null makes the next submit use a new idempotency key. */
+  const lastBody = useRef<string | null>(null);
+
   useEffect(() => {
+    lastBody.current = null;
     if (!appointment) return;
     setRows(rowsFromAppointment(appointment));
     setDiscountType("NONE");
@@ -116,6 +119,8 @@ export function AppointmentCheckoutDialog({
   const paymentAmount = (p: PaymentRow) =>
     p.amount == null ? (p.key === followingKey ? remaining : 0) : Number(p.amount) || 0;
   const paid = payments.reduce((sum, p) => sum + paymentAmount(p), 0);
+  const needsAccount = (p: PaymentRow) => booksStarted && movesMoney(p.method);
+  const accountOf = (p: PaymentRow) => p.accountId ?? usualAccount(p.method);
   const balance = Math.round((total - paid) * 100) / 100;
 
   const invalidRow = rows.some(
@@ -138,7 +143,9 @@ export function AppointmentCheckoutDialog({
                 ? "A walk-in guest must pay in full."
                 : isGuest && billTo === "existing" && !customerId
                   ? "Select the client to bill."
-                  : null;
+                  : payments.some((p) => paymentAmount(p) > 0 && needsAccount(p) && !accountOf(p))
+                    ? "Select the cash or bank account of each payment."
+                    : null;
 
   function addItem(kind: CheckoutRow["kind"], option?: ComboboxOption) {
     const meta = option?.meta as PartOptionMeta | undefined;
@@ -187,6 +194,27 @@ export function AppointmentCheckoutDialog({
         .filter((r) => r.kind === kind)
         .map((r) => ({ partId: r.partId, quantity: Number(r.quantity), unitPrice: Number(r.unitPrice) }));
 
+    const body = JSON.stringify({
+      customerId: isGuest && billTo === "existing" ? customerId : null,
+      saveAsClient: isGuest && billTo === "save",
+      services: toLines("SERVICE"),
+      goods: toLines("GOODS"),
+      discountType,
+      discountValue: discountType === "NONE" ? 0 : Number(discountValue) || 0,
+      payments: payments
+        .map((p) => ({
+          method: p.method,
+          amount: paymentAmount(p),
+          ...(needsAccount(p) ? { moneyAccountId: accountOf(p) } : {}),
+        }))
+        .filter((p) => p.amount > 0),
+    });
+    // The server replays a repeated key, and refuses it when the request differs.
+    if (lastBody.current !== body) {
+      resetKey();
+      lastBody.current = body;
+    }
+
     setError(null);
     setBusy(true);
     try {
@@ -194,19 +222,11 @@ export function AppointmentCheckoutDialog({
         `/api/v1/appointments/${appointment.id}/checkout`,
         {
           method: "POST",
-          body: JSON.stringify({
-            customerId: isGuest && billTo === "existing" ? customerId : null,
-            saveAsClient: isGuest && billTo === "save",
-            services: toLines("SERVICE"),
-            goods: toLines("GOODS"),
-            discountType,
-            discountValue: discountType === "NONE" ? 0 : Number(discountValue) || 0,
-            payments: payments
-              .map((p) => ({ method: p.method, amount: paymentAmount(p) }))
-              .filter((p) => p.amount > 0),
-          }),
+          body,
+          idempotencyKey: getKey(),
         }
       );
+      lastBody.current = null;
       toast.success("Checkout complete", { description: result.order.reference });
       onCheckedOut(result.appointment);
       onOpenChange(false);
@@ -339,18 +359,26 @@ export function AppointmentCheckoutDialog({
         <FormField label="Payment">
           <div className="space-y-2">
             {payments.map((p, index) => (
-              <div key={p.key} className="flex items-center gap-2">
-                <Select value={p.method} onValueChange={(method) => updatePayment(p.key, { method })}>
-                  <SelectTrigger className="flex-1" aria-label={`Payment method ${index + 1}`}>
+              <div key={p.key} className="flex flex-wrap items-center gap-2">
+                <Select value={p.method} onValueChange={(method) => updatePayment(p.key, { method, accountId: undefined })}>
+                  <SelectTrigger className="min-w-[130px] flex-1" aria-label={`Payment method ${index + 1}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {PAYMENT_METHODS.map((m) => (
+                    {MONEY_METHODS.map((m) => (
                       <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
                     ))}
                     {!isWalkInBill && <SelectItem value="AUTO_CREDIT">Client Credit</SelectItem>}
                   </SelectContent>
                 </Select>
+                {needsAccount(p) && (
+                  <MoneyAccountSelect
+                    className="min-w-[130px] flex-1"
+                    label={`Payment account ${index + 1}`}
+                    value={accountOf(p)}
+                    onChange={(accountId) => updatePayment(p.key, { accountId })}
+                  />
+                )}
                 <Input
                   type="number"
                   min="0"

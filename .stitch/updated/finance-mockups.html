@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" data-theme="forklift">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMS Finance and Reports mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* Token values are copied from packages/ui/src/themes.css (forklift, light and dark). */
+:root{color-scheme:light;--background:#F4F5F6;--foreground:#15181B;--card:#FFF;--primary:#FFCB05;--primary-foreground:#15181B;--muted:#ECEEF0;--muted-foreground:#464D54;--accent:#FFF1B8;--link:#0B5C94;--border:#DDE0E3;--border-strong:#C3C8CD;--input:#7C848C;--ring:#0B5C94;--brand-tint:#E1F0FA;--ok-bg:#DCFCE7;--ok:#166534;--warn-bg:#FEF3C7;--warn:#92400E;--bad-bg:#FEE2E2;--bad:#991B1B;--sb:#1E2226;--sb-fg:#FFF;--sb-muted:#C2C8CE;--sb-hover:#2B3036;--sb-border:#343A40;--sb-ring:#FFCB05}
+.dark{color-scheme:dark;--background:#121416;--foreground:#F3F4F5;--card:#1B1E21;--muted:#2C3136;--muted-foreground:#B4BBC2;--accent:#3D3410;--link:#7CC0F0;--border:#353B41;--border-strong:#4A525A;--input:#727C86;--ring:#FFCB05;--brand-tint:#0C2F45;--ok-bg:#052E16;--ok:#4ADE80;--warn-bg:#451A03;--warn:#FBBF24;--bad-bg:#450A0A;--bad:#F87171;--sb:#0C0E0F;--sb-muted:#B4BBC2;--sb-hover:#1B1E21;--sb-border:#2A2F34}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font:400 13px/20px Overpass,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.mono{font-family:"Overpass Mono",ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mock{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 14px;background:var(--brand-tint);border-bottom:1px solid var(--border);min-height:44px}
+.mock label{display:flex;gap:6px;align-items:center}
+.mock select{height:30px;border:1px solid var(--input);border-radius:6px;background:var(--card);padding:0 6px;max-width:100%}
+.app{display:flex;height:calc(100vh - 44px)}
+.side{width:240px;flex:none;background:var(--sb);color:var(--sb-fg);display:flex;flex-direction:column;--ring:var(--sb-ring)}
+.brand{display:flex;gap:10px;align-items:center;height:56px;padding:0 14px}
+.logo{width:30px;height:30px;border-radius:7px;background:#FFCB05;color:#15181B;display:grid;place-items:center;font-weight:600;font-size:12px}
+.brand b{display:block;font-size:14px;line-height:18px;font-weight:600}.brand small{color:var(--sb-muted);font-size:12px;line-height:16px;display:block}
+.search{margin:2px 10px 8px;height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--sb-border);border-radius:8px;background:var(--sb-hover);color:var(--sb-muted)}
+.navs{flex:1;overflow:auto;padding:4px 10px 12px;scrollbar-width:thin;scrollbar-color:var(--sb-border) transparent}
+.grp{margin-top:14px}.grp>span{display:block;padding:0 10px 4px;font-size:12px;line-height:16px;font-weight:500;color:var(--sb-muted)}
+.nl{display:flex;width:100%;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--sb-fg);font-weight:500;text-align:left}
+.nl:hover{background:var(--sb-hover)}.nl.on{background:#FFCB05;color:#15181B;font-weight:600}
+.nl i{margin-left:auto;font-style:normal;font-size:11px;padding:0 6px;border:1px solid currentColor;border-radius:9px;line-height:16px}
+.foot{border-top:1px solid var(--sb-border);padding:8px 10px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--border)}
+.top h1{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .crumb{color:var(--muted-foreground);border:0;background:none;padding:0}.top .crumb:hover{color:var(--link);text-decoration:underline}
+.sp{flex:1}
+.page{flex:1;overflow:auto;padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.btn{height:36px;padding:0 13px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);font-weight:500;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.btn:hover{background:var(--muted)}.btn.p{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);font-weight:600}.btn.s{height:30px;padding:0 10px}
+.fld{height:36px;border:1px solid var(--input);border-radius:8px;background:var(--card);padding:0 10px;max-width:100%}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;height:34px;padding:0 12px;font-weight:500;color:var(--muted-foreground)}.seg button[aria-pressed=true]{background:var(--accent);color:var(--foreground);font-weight:600}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--border);margin-bottom:14px;overflow:auto}
+.tabs button{border:0;background:none;padding:8px 0;white-space:nowrap;color:var(--muted-foreground);font-weight:500;border-bottom:2px solid transparent}.tabs button[aria-selected=true]{color:var(--link);border-color:var(--link);font-weight:600}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.scroll{overflow-x:auto}
+.stats{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.stats div{flex:1 1 150px;padding:12px 16px;border-right:1px solid var(--border)}.stats div:last-child{border-right:0}
+.stats span{display:block;font-size:12px;line-height:16px;color:var(--muted-foreground)}.stats b{font-size:16px;line-height:24px;font-weight:600}
+table{width:100%;border-collapse:collapse}
+th{background:var(--muted);text-align:left;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:8px 16px;white-space:nowrap}
+td{padding:9px 16px;border-top:1px solid var(--border)}
+.n{text-align:right;white-space:nowrap}
+tr.sec td{font-weight:600;padding-top:15px}tr.sub td{font-weight:600;background:var(--background)}tr.tot td{font-weight:700;background:var(--muted);font-size:14px}
+tr.ln td:first-child{padding-left:32px}
+.neg{color:var(--bad)}.pos{color:var(--ok)}.mut{color:var(--muted-foreground)}
+.bd{display:inline-block;border-radius:9px;padding:0 8px;font-size:12px;line-height:18px;font-weight:500;white-space:nowrap}.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}.neu{background:var(--muted);color:var(--muted-foreground)}
+.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;align-items:start}
+.hub h2{margin:0;padding:13px 16px 9px;font-size:15px;font-weight:600}
+.rp{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--border);background:none;padding:10px 16px}
+.rp:hover{background:var(--background)}.rp b{font-weight:600;color:var(--link)}.rp span{display:block;color:var(--muted-foreground)}.rp .bd{float:right;margin-left:8px;display:inline-block}
+.rp[disabled]{cursor:default}.rp[disabled] b{color:var(--foreground)}
+.note{margin:12px 0 0;color:var(--muted-foreground);max-width:78ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.acc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-bottom:16px}.acc .card{padding:13px 16px}.acc b{display:block;font-size:20px;line-height:28px;font-weight:600}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);padding:0;width:min(500px,94vw)}dialog::backdrop{background:#0008}
+dialog h2{margin:0;padding:16px 20px;font-size:16px;font-weight:600;border-bottom:1px solid var(--border)}
+.form{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:13px}.form label{display:grid;gap:4px;font-weight:500}.form .w{grid-column:1/-1}.form .fld{width:100%}
+.acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border)}
+.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;gap:12px;padding:13px 16px;border-top:1px solid var(--border)}.steps li:first-child{border:0}
+.num{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--muted);font-weight:600;font-size:12px}.num.d{background:var(--ok-bg);color:var(--ok)}.num.c{background:var(--primary);color:#15181B}
+.steps p{margin:2px 0 0;color:var(--muted-foreground)}
+.bot,.sheet{display:none}
+@media(max-width:1023px){
+ .side{display:none}.app{height:auto;min-height:calc(100vh - 44px)}.page{padding:12px 12px 90px;overflow:visible}.top{padding:0 12px}
+ .bot{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--border);z-index:3}
+ .bot button{height:60px;border:0;background:none;display:grid;place-items:center;align-content:center;gap:3px;font-size:12px;color:var(--muted-foreground)}.bot .on{color:var(--link);font-weight:600}
+ .sheet.open{display:block;position:fixed;inset:auto 0 60px;max-height:75vh;overflow:auto;background:var(--sb);color:var(--sb-fg);border-radius:14px 14px 0 0;padding:12px;z-index:4}.sheet .nl{height:44px}
+ td,th{padding-left:12px;padding-right:12px}
+}
+</style>
+</head>
+<body>
+<div class="mock"><b>Mockup, sample figures</b>
+ <label>Sidebar as seen by
+  <select id="who"><option value="s1">Owner, first release</option><option value="full">Owner, with later additions</option><option value="staff">Staff without finance access</option></select></label>
+ <button class="btn s" id="mode">Dark mode</button>
+</div>
+<div class="app">
+ <aside class="side"><div class="brand"><div class="logo">DT</div><div><b>Demo Trading</b><small>LKR</small></div></div>
+  <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search</div>
+  <nav class="navs" aria-label="Workspace Navigation"></nav>
+  <div class="foot"><button class="nl" data-go="setup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.9 2.9M16.2 16.2l2.9 2.9M2 12h4M18 12h4M4.9 19.1l2.9-2.9M16.2 7.8l2.9-2.9"/></svg>Settings</button></div>
+ </aside>
+ <div class="main"><header class="top" id="top"></header><main class="page" id="page"></main></div>
+</div>
+<div class="sheet"><div class="navs"></div></div>
+<nav class="bot" aria-label="Mobile Navigation"><button>Home</button><button>Items</button><button>Stock</button><button>Sales</button><button id="more" class="on">More</button></nav>
+
+<dialog id="exp" aria-labelledby="expT"><h2 id="expT">Record expense</h2>
+ <div class="form"><div class="w seg" style="justify-self:start"><button aria-pressed="true" data-pay="now">Paid now</button><button aria-pressed="false" data-pay="later">Pay later</button></div>
+  <label>Date<input class="fld" type="date" value="2026-12-31"></label><label>Amount (LKR)<input class="fld mono" inputmode="decimal" placeholder="0.00"></label>
+  <label class="w">Category<select class="fld"><option>Transport and fuel</option><option>Salaries</option><option>Rent</option><option>Electricity and water</option><option>Packing materials</option><option>Bank charges</option></select></label>
+  <label class="w" id="pn">Paid from<select class="fld"><option>Cash in hand</option><option>Bank: main account</option></select></label>
+  <label class="w" id="pl" hidden>Owed to<select class="fld"><option>Select a supplier</option></select></label>
+  <label class="w">Note (optional)<input class="fld"></label></div>
+ <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn p" data-close>Save expense</button></div></dialog>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const f=n=>(n<0?"("+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2})+")":n.toLocaleString("en-US",{minimumFractionDigits:2}));
+const sum=a=>a.reduce((x,y)=>x+y,0), pct=(a,b)=>(a/b*100).toFixed(1)+"%";
+const ic={d:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',b:'<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',c:'<circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l3 12h11l2-8H6"/>',w:'<path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/>',r:'<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/>',m:'<path d="M3 21h18M5 21V10M19 21V10M9 21V10M15 21V10M2 10l10-7 10 7z"/>',e:'<path d="M5 2v20l3-2 2 2 2-2 2 2 2-2 3 2V2l-3 2-2-2-2 2-2-2-2 2z"/><path d="M9 9h6M9 14h6"/>',u:'<path d="M3 21V5l9-3v19M12 9h9v12H3"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg>`;
+function nav(){
+ const w=$("#who").value;
+ const G=[["",[["Dashboard","d"]]],["Inventory",[["Parts Catalog","b"],["Stock & Locations","b"],["Stock Transfers","b"]]],
+ ["Purchasing",[["Purchase Orders","c"],...(w=="staff"?[]:[["Payables (AP)","w","payables",1]]),["Supplier Returns (RTV)","c"]]],
+ ["Sales",[["Sales Orders","b"],["Receivables (AR)","w"],["Customer Returns (RMA)","b"]]]];
+ if(w!="staff")G.push(["Finance",[["Reports","r","hub",1],["Cash & Bank","m","cash",1],["Expenses","e","expenses",1]]]);
+ G.push(["Production & Partners",[["Companies & Partners","u"]]]);
+ const act={pnl:"hub",bs:"hub",cf:"hub",items:"hub"}[cur]||cur;
+ $$(".navs").forEach(n=>n.innerHTML=G.map(([g,it])=>`<div class="${g?"grp":""}">${g?`<span>${g}</span>`:""}${it.map(([l,i,go,nw])=>`<button class="nl ${go&&go==act?"on":""}" ${go?`data-go="${go}"`:""}>${svg(i)}${l}${nw?"<i>New</i>":""}</button>`).join("")}</div>`).join(""));
+}
+// Profit and loss: [plain label, accountant label, current, prior]
+const sales=[["Goods sold","4000 Merchandise sales",4820500,4310000],["Discounts given","4090 Sales discounts",-182400,-150200],["Customer returns","4095 Sales returns",-96250,-71800]];
+const cost=[["Cost of goods sold","5000 Cost of goods sold",3042600,2760300],["Freight and customs on purchases","5100 Purchase costs",68400,52000],["Stock lost or written off","5200 Inventory losses",21350,12700]];
+const exp=[["Salaries","6000 Salaries and wages",385000,385000],["Rent","6100 Rent",120000,120000],["Transport and fuel","6200 Transport",74600,68200],["Electricity and water","6300 Utilities",41250,39800],["Packing materials","6400 Packing materials",18900,15400],["Bank charges","6900 Bank charges",6450,5600]];
+const T=(a,i)=>sum(a.map(x=>x[i]));let lens=0;
+const net=i=>T(sales,i),gp=i=>net(i)-T(cost,i),np=i=>gp(i)-T(exp,i);
+const lensSeg=()=>`<div class="seg" role="group" aria-label="Labels"><button data-lens="0" aria-pressed="${!lens}">Plain labels</button><button data-lens="1" aria-pressed="${!!lens}">Account codes</button></div>`;
+const xp=`<span class="sp"></span><button class="btn">Export Excel</button><button class="btn">Print PDF</button>`;
+const period=`<select class="fld" aria-label="Period"><option>December 2026</option><option>November 2026</option><option>This quarter</option><option>This year</option><option>Season: Maha 2026/27</option><option>Custom range</option></select>`;
+const row=(c,l,a,b)=>`<tr class="${c}"><td>${l}</td><td class="n mono">${f(a)}</td><td class="n mono mut">${b==null?"":f(b)}</td></tr>`;
+const V={
+hub:["Reports",()=>{const s1=false;
+ const R=(go,t,d,stage)=>`<button class="rp" ${go?`data-go="${go}"`:"disabled"}>${stage?`<span class="bd neu">${stage}</span>`:""}<b>${t}</b><span>${d}</span></button>`;
+ const g=(h,x)=>`<section class="card"><h2>${h}</h2>${x}</section>`;
+ const L=x=>s1?"":x;const op=[g("Sales",R("items","Gross profit by item","Net sales, cost and margin for each item")+L(R("","Sales register","Every shipped order in the period")+R("","Sales by customer","Net sales, margin and returns per customer"))),
+ g("Stock",R("","Stock value","Quantity and cost on hand, by item and location")+L(R("","Stock movements","Opening, in, out and closing quantity"))+R("","Items without a cost","Lots to price before profit is reliable")),
+ g("Owed to and by the business",R("","Receivables aging","What customers owe, by days overdue")+R("","Payables aging","What is owed to suppliers, by days overdue")+L(R("","Payments received and made","Listed by date and payment method")))];
+ const fs=g("Financial statements",s1?R("pnl","Profit and loss","Sales, costs, expenses and profit for any period"):R("pnl","Profit and loss","Sales, costs, expenses and profit for a period or season")+R("bs","Balance sheet","What the business owns and owes on a date")+R("cf","Cash flow","Where cash came from and where it went")+R("","Trial balance","Account totals for the accountant"));
+ return `<div class="hub">${fs+op.join("")}</div>`}],
+pnl:["Profit and loss",()=>`<div class="bar">${period}<select class="fld" aria-label="Compare"><option>Compare: previous month</option><option>Compare: season by season</option><option>No comparison</option></select>${lensSeg()}${xp}</div>
+ <div class="card"><div class="stats"><div><span>Net sales</span><b class="mono">${f(net(2))}</b></div><div><span>Gross profit</span><b class="mono">${f(gp(2))}</b> <span>${pct(gp(2),net(2))} of net sales</span></div><div><span>Expenses</span><b class="mono">${f(T(exp,2))}</b></div><div><span>Net profit</span><b class="mono pos">${f(np(2))}</b> <span>${pct(np(2),net(2))} of net sales</span></div></div>
+ <div class="scroll"><table><thead><tr><th>LKR</th><th class="n">December 2026</th><th class="n">November 2026</th></tr></thead><tbody>
+ <tr class="sec"><td colspan="3">Sales</td></tr>${sales.map(x=>row("ln",x[lens],x[2],x[3])).join("")}${row("sub","Net sales",net(2),net(3))}
+ <tr class="sec"><td colspan="3">Cost of sales</td></tr>${cost.map(x=>row("ln",x[lens],x[2],x[3])).join("")}${row("sub","Gross profit",gp(2),gp(3))}
+ <tr class="sec"><td colspan="3">Expenses</td></tr>${exp.map(x=>row("ln",x[lens],x[2],x[3])).join("")}${row("sub","Total expenses",T(exp,2),T(exp,3))}${row("tot","Net profit",np(2),np(3))}</tbody></table></div></div>
+ <p class="note">Selecting a line opens the orders, expenses or adjustments behind it.</p>`,"hub"],
+bs:["Balance sheet",()=>{const A=[["Cash and bank","1000 Cash and bank",1973600],["Checks not yet cleared","1050 Checks in clearing",410000],["Customers owe us","1100 Accounts receivable",1284300],["Stock at cost","1200 Inventory",5367900],["Paid to suppliers in advance","1300 Supplier advances",120000],["Equipment","1500 Equipment",85000]],
+ L=[["Owed to suppliers and unpaid bills","2000 Accounts payable",1876250],["Customer deposits","2100 Customer advances",214000],["Customer store credit","2150 Customer credits",38500]],
+ E=[["Opening balance","3000 Opening balance equity",5600000],["Taken out by the owner","3200 Owner drawings",-150000],["Profit since the books started","3900 Current earnings",269750+np(3)+np(2)]];
+ const s=a=>sum(a.map(x=>x[2])),r=(c,l,a)=>`<tr class="${c}"><td>${l}</td><td class="n mono">${f(a)}</td></tr>`,ok=Math.abs(s(A)-s(L)-s(E))<.005;
+ const t=(h,b)=>`<div class="card"><table><thead><tr><th>${h}</th><th class="n">LKR</th></tr></thead><tbody>${b}</tbody></table></div>`;
+ return `<div class="bar"><label>As of <input class="fld" type="date" value="2026-12-31"></label>${lensSeg()}<span class="bd ${ok?"ok":"bad"}">${ok?"Balanced":"Out of balance"}</span>${xp}</div>
+ <div class="two">${t(lens?"Assets":"What the business owns",A.map(x=>r("",x[lens],x[2])).join("")+r("tot",lens?"Total assets":"Total owned",s(A)))}
+ ${t(lens?"Liabilities and equity":"What it owes, and what is left for the owner",L.map(x=>r("",x[lens],x[2])).join("")+r("sub",lens?"Total liabilities":"Total owed",s(L))+E.map(x=>r("",x[lens],x[2])).join("")+r("sub",lens?"Total equity":"Owner's share",s(E))+r("tot","Total",s(L)+s(E)))}</div>`},"hub"],
+cf:["Cash flow",()=>{const O=[["Received from customers",4102750],["Refunds from suppliers",35000],["Paid to suppliers",-3214600],["Expenses paid",-604950],["Refunds to customers",-28000]],I=[["Equipment purchased",-85000]],F=[["Taken out by the owner",-150000]],s=a=>sum(a.map(x=>x[1])),op=1918400,ch=s(O)+s(I)+s(F);
+ const r=(c,l,a)=>`<tr class="${c}"><td>${l}</td><td class="n mono">${f(a)}</td></tr>`,b=(h,a,t)=>`<tr class="sec"><td colspan="2">${h}</td></tr>${a.map(x=>r("ln",...x)).join("")}${r("sub",t,s(a))}`;
+ return `<div class="bar">${period}${xp}</div><div class="card"><div class="stats"><div><span>Cash and bank at start</span><b class="mono">${f(op)}</b></div><div><span>Change in the period</span><b class="mono">${f(ch)}</b></div><div><span>Cash and bank at end</span><b class="mono">${f(op+ch)}</b></div><div><span>Net profit, for comparison</span><b class="mono">${f(np(2))}</b></div></div>
+ <table><thead><tr><th>LKR</th><th class="n">December 2026</th></tr></thead><tbody>${b("Day-to-day business",O,"Net from day-to-day business")}${b("Equipment",I,"Net from equipment")}${b("Owner and loans",F,"Net from owner and loans")}${r("tot","Change in cash and bank",ch)}</tbody></table></div>
+ <p class="note">Profit and cash differ because credit sales count as profit before the customer pays, and stock purchases use cash before the stock is sold.</p>`},"hub"],
+items:["Gross profit by item",()=>{const X=[["Brake pad set",1012600,668300],["Hydraulic filter",846000,541400],["Clutch plate, 12 in",738250,524150],["Radiator hose kit",512400,317700],["Engine oil, 20 L",468000,402500],["All other items",964600,588550]],a=T(X,1),c=T(X,2);
+ return `<div class="bar">${period}<select class="fld" aria-label="Category"><option>All categories</option></select>${xp}</div><div class="card"><div class="stats"><div><span>Net sales</span><b class="mono">${f(a)}</b></div><div><span>Cost of goods sold</span><b class="mono">${f(c)}</b></div><div><span>Gross profit</span><b class="mono">${f(a-c)}</b></div><div><span>Margin</span><b class="mono">${pct(a-c,a)}</b></div></div>
+ <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Net sales</th><th class="n">Cost</th><th class="n">Gross profit</th><th class="n">Margin</th></tr></thead><tbody>${X.map(x=>`<tr><td>${x[0]}</td><td class="n mono">${f(x[1])}</td><td class="n mono">${f(x[2])}</td><td class="n mono">${f(x[1]-x[2])}</td><td class="n mono">${pct(x[1]-x[2],x[1])}</td></tr>`).join("")}</tbody></table></div></div>
+ <p class="note"><span class="bd warn">3 items sold without a cost</span> Their profit is overstated until a cost is entered. <a href="#">Review items</a></p>`},"hub"],
+payables:["Payables (AP)",()=>{const X=[["Lanka Auto Parts",742000,510000,232000,0],["Island Hydraulics",618250,618250,0,0],["Metro Lubricants",474750,212000,180000,82750],["Electricity bill",41250,41250,0,0]];
+ return `<div class="bar"><input class="fld" placeholder="Search supplier..." aria-label="Search supplier"><label><input type="checkbox"> Overdue only</label>${$("#who").value=="s1"?"":'<span class="sp"></span><button class="btn p">Pay supplier</button>'}</div><div class="card"><div class="stats">${["Total payable","Not yet due","1 to 30 days overdue","31+ days overdue"].map((l,i)=>`<div><span>${l}</span><b class="mono">${f(T(X,i+1))}</b></div>`).join("")}</div><div class="scroll"><table><thead><tr><th>Supplier</th><th class="n">Payable</th><th class="n">Not yet due</th><th class="n">1 to 30 days</th><th class="n">31+ days</th><th></th></tr></thead><tbody>${X.map(x=>`<tr><td><a href="#">${x[0]}</a></td>${x.slice(1).map(v=>`<td class="n mono">${f(v)}</td>`).join("")}<td class="n"><button class="btn s">Pay</button></td></tr>`).join("")}</tbody></table></div></div>`}],
+cash:["Cash & Bank",()=>{const M=[["Dec 31","Received from Perera Motors","RCPT-0218","Bank: main account",185000],["Dec 31","Fuel for delivery van","EXP-0094","Cash in hand",-8400],["Dec 30","Paid Lanka Auto Parts","PO-0157","Bank: main account",-320000],["Dec 30","Cash deposited to bank","TRF-0021","Cash in hand",-150000],["Dec 30","Cash deposited to bank","TRF-0021","Bank: main account",150000]];
+ const C=[["004512","Silva Tractors","Jan 5, 2027",260000,"neu","Post-dated"],["118204","Perera Motors","Dec 30, 2026",150000,"warn","Ready to deposit"]];
+ return `<div class="acc">${[["Cash in hand",286350],["Bank: main account",1687250],["Checks not yet cleared",410000]].map(a=>`<div class="card"><span class="mut">${a[0]}</span><b class="mono">${f(a[1])}</b></div>`).join("")}</div>
+ <div class="tabs" role="tablist"><button role="tab" aria-selected="${tab==0}" data-tab="0">Movements</button>${$("#who").value=="s1"?"":`<button role="tab" aria-selected="${tab==1}" data-tab="1">Checks (2)</button>`}</div>
+ <div class="bar"><select class="fld" aria-label="Account"><option>All accounts</option></select><span class="sp"></span><button class="btn">Owner money in or out</button><button class="btn p">Transfer money</button></div>
+ <div class="card scroll"><table>${tab==0?`<thead><tr><th>Date</th><th>Description</th><th>Reference</th><th>Account</th><th class="n">Amount</th></tr></thead><tbody>${M.map(m=>`<tr><td class="mut">${m[0]}</td><td>${m[1]}</td><td><a href="#">${m[2]}</a></td><td>${m[3]}</td><td class="n mono">${f(m[4])}</td></tr>`).join("")}`:`<thead><tr><th>Check</th><th>Customer</th><th>Check date</th><th class="n">Amount</th><th>Status</th><th></th></tr></thead><tbody>${C.map(c=>`<tr><td class="mono">${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td class="n mono">${f(c[3])}</td><td><span class="bd ${c[4]}">${c[5]}</span></td><td class="n">${c[4]=="warn"?'<button class="btn s">Mark cleared</button> <button class="btn s">Returned unpaid</button>':""}</td></tr>`).join("")}`}</tbody></table></div>`}],
+expenses:["Expenses",()=>{const X=[["EXP-0094","Dec 31","Transport and fuel","Cash in hand",8400,1],["EXP-0093","Dec 30","Electricity and water","Electricity bill, due Jan 14",41250,0],["EXP-0092","Dec 28","Salaries","Bank: main account",385000,1],["EXP-0091","Dec 26","Packing materials","Cash in hand",6300,1],["EXP-0090","Dec 1","Rent","Bank: main account",120000,1]];
+ return `<div class="bar"><input class="fld" placeholder="Search expenses..." aria-label="Search expenses">${period}<select class="fld" aria-label="Category"><option>All categories</option></select><span class="sp"></span><button class="btn p" id="rec">Record expense</button></div><div class="card"><div class="stats"><div><span>December total</span><b class="mono">${f(T(exp,2))}</b></div><div><span>Paid</span><b class="mono">${f(T(exp,2)-41250)}</b></div><div><span>Still to pay</span><b class="mono">${f(41250)}</b></div></div><div class="scroll"><table><thead><tr><th>Reference</th><th>Date</th><th>Category</th><th>Paid from or owed to</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody>${X.map(x=>`<tr><td><a href="#">${x[0]}</a></td><td class="mut">${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td><td class="n mono">${f(x[4])}</td><td><span class="bd ${x[5]?"ok":"warn"}">${x[5]?"Paid":"To pay"}</span></td></tr>`).join("")}</tbody></table></div></div>`}],
+setup:["Settings: Finance",()=>`<div class="tabs" role="tablist"><button aria-selected="true">Opening balances</button><button aria-selected="false">Seasons</button>${$("#who").value=="s1"?"":'<button aria-selected="false">Lock past dates</button><button aria-selected="false">Chart of accounts</button>'}</div><div class="card"><ol class="steps">
+ ${[["d","✓","Start date","January 1, 2027. Earlier transactions stay in history and are not posted."],["d","✓","Cash and bank balances","Cash in hand and one bank account entered."],["c","3","Stock without a cost","3 lots have no cost. Enter the cost of each one. Enter zero only if the stock was free.",1],["","4","Customer and supplier balances","Review what each partner owes or is owed on the start date."],["","5","Review and start the books","Check that the opening balances match, then start. This cannot be undone."]].map(s=>`<li><span class="num ${s[0]}">${s[1]}</span><div><b>${s[2]}</b><p>${s[3]}</p>${s[4]?'<button class="btn p s" style="margin-top:8px">Enter costs</button>':""}</div></li>`).join("")}</ol></div>`]
+};
+let cur="hub",tab=0;
+function go(k){cur=k;const v=V[k];$("#top").innerHTML=(v[2]?`<button class="crumb" data-go="hub">Reports</button><span class="mut">/</span>`:"")+`<h1>${v[0]}</h1>`;$("#page").innerHTML=v[1]();nav();$(".sheet").classList.remove("open");history.replaceState(null,"","#"+k)}
+document.addEventListener("click",e=>{const b=e.target.closest("button,a");if(!b)return;if(b.tagName=="A")e.preventDefault();const d=b.dataset;
+ if(d.go)go(d.go);else if(d.lens!=null){lens=+d.lens;go(cur)}else if(d.tab!=null){tab=+d.tab;go(cur)}else if(b.id=="rec")$("#exp").showModal();else if("close" in d)$("#exp").close();
+ else if(d.pay){$$("[data-pay]").forEach(x=>x.setAttribute("aria-pressed",x==b));$("#pn").hidden=d.pay!="now";$("#pl").hidden=d.pay=="now"}
+ else if(b.id=="more")$(".sheet").classList.toggle("open");else if(b.id=="mode"){const k=document.documentElement.classList.toggle("dark");b.textContent=k?"Light mode":"Dark mode"}});
+$("#who").onchange=e=>{const w=e.target.value;tab=0;go("hub");if(w=="staff"){$("#top").innerHTML="<h1>Sales Orders</h1>";$("#page").innerHTML='<p class="note">Staff without the FINANCE:VIEW permission do not see the Finance group or Payables. Receivables stays visible so that they can take customer payments.</p>'}};
+go(V[location.hash.slice(1)]?location.hash.slice(1):"hub");
+</script>
+</body></html>

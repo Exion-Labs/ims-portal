@@ -263,7 +263,7 @@ export default function CompaniesPage() {
 
   const companyMenuItems = useMemo<ListToolbarMenuItem[]>(() => {
     const items: ListToolbarMenuItem[] = [];
-    if (hasFeature("IMPORT_EXPORT")) {
+    if (hasFeature("IMPORT_EXPORT") && hasPermission("COMPANY:CREATE") && hasPermission("COMPANY:UPDATE")) {
       items.push({
         key: "import",
         label: showImporter ? "Hide Importer" : "Import Supplier SKUs",
@@ -272,7 +272,7 @@ export default function CompaniesPage() {
       });
     }
     return items;
-  }, [hasFeature, showImporter]);
+  }, [hasFeature, hasPermission, showImporter]);
 
   return (
     <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
