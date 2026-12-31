@@ -13,8 +13,12 @@ import {
   StockSummaryView,
   StockValuationView,
 } from "@ims/api-client";
-import { getLocalDayBoundsISO, getTodayLocalISO } from "@/components/appointments/appointment-helpers";
 import { useEntitlements } from "@/lib/entitlements";
+import {
+  getLocalDayBoundsISO,
+  getTodayLocalISO,
+  toLocalDateISO,
+} from "@/components/appointments/appointment-helpers";
 
 const OPEN_SO_STATUSES = new Set(["PENDING", "IN_PROGRESS"]);
 const OPEN_PO_STATUSES = new Set(["PENDING", "PLACED", "IN_PROGRESS"]);
@@ -227,9 +231,25 @@ export function DashboardDataProvider({
   const todayISO = getTodayLocalISO();
   const appointmentsQ = useQuery({
     queryKey: ["dashboard", "appointments-today", todayISO],
-    queryFn: () => {
-      const params = new URLSearchParams(getLocalDayBoundsISO(todayISO));
-      return fetchAllPages<AppointmentView>(`/api/v1/appointments?${params.toString()}`);
+    queryFn: async () => {
+      const { from, to } = getLocalDayBoundsISO(todayISO);
+      const items: AppointmentView[] = [];
+      let totalPages = 1;
+      for (let page = 0; page < totalPages; page++) {
+        const params = new URLSearchParams({
+          from,
+          to,
+          page: String(page),
+          size: "200",
+          sort: "scheduledAt,asc",
+        });
+        const res = await apiFetch<PageResponse<AppointmentView>>(
+          `/api/v1/appointments?${params.toString()}`
+        );
+        items.push(...(res?.content ?? []));
+        totalPages = res?.totalPages ?? 1;
+      }
+      return items;
     },
     enabled: appointmentsEnabled && needAppointmentsKpi,
   });
@@ -237,7 +257,11 @@ export function DashboardDataProvider({
   const salesOrders = salesQ.data ?? [];
   const purchaseOrders = poQ.data ?? [];
   const stockSummaries = stockSummariesQ.data;
-  const todaysAppointments = appointmentsQ.data ?? [];
+
+  const todaysAppointments = useMemo(() => {
+    const all = appointmentsQ.data ?? [];
+    return all.filter((a) => toLocalDateISO(new Date(a.scheduledAt)) === todayISO);
+  }, [appointmentsQ.data, todayISO]);
 
   const openSalesMetrics = useMemo(() => {
     const open = salesOrders.filter((o) => OPEN_SO_STATUSES.has(o.status));
