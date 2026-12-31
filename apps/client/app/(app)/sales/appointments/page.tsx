@@ -162,6 +162,109 @@ function AppointmentsPageContent() {
     setShowModal(true);
   }
 
+  // Mobile cards have their own Checkout button and edit link, so those two are left out there.
+  const renderActions = useCallback(
+    (apt: AppointmentView, onCard = false) => {
+      const isTerminal = apt.status === "COMPLETED" || apt.status === "CANCELLED";
+      const isBusy = busyId === apt.id;
+      const showCheckout = canCheckout(apt);
+      return (
+        <>
+          {!isTerminal && canUpdate && apt.status === "SCHEDULED" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => void handleStatusChange(apt, "ARRIVED")}
+              title="Mark Client Attended"
+            >
+              <UserCheck className="h-3.5 w-3.5" /> Attended
+            </Button>
+          )}
+          {showCheckout && !onCard && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => setCheckoutApt(apt)}
+              title="Bill and complete this visit"
+            >
+              <Receipt className="h-3.5 w-3.5" /> Checkout
+            </Button>
+          )}
+          {!isTerminal && canUpdate && !showCheckout && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => setConfirmTerminal({ apt, nextStatus: "COMPLETED" })}
+              title="Complete & lock appointment"
+            >
+              <Check className="h-3.5 w-3.5" /> Done
+            </Button>
+          )}
+          {!isTerminal && canUpdate && !onCard && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => openEditModal(apt)}
+              title="Edit appointment"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {!isTerminal && canUpdate && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => setConfirmTerminal({ apt, nextStatus: "CANCELLED" })}
+              title="Cancel appointment"
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <XCircle className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {!isTerminal && canUpdate && showCheckout && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="ghost" disabled={isBusy} aria-label="More actions">
+                  <MoreVertical className="h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => setConfirmTerminal({ apt, nextStatus: "COMPLETED" })}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Complete without bill</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {isTerminal && canReopen && !apt.billed && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => setReopenApt(apt)}
+              title="Reopen locked appointment (Admin)"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reopen
+            </Button>
+          )}
+        </>
+      );
+    },
+    [busyId, canCheckout, canReopen, canUpdate, handleStatusChange]
+  );
+
   const columns = useMemo<ColumnDef<AppointmentView, unknown>[]>(
     () => [
       {
@@ -294,108 +397,12 @@ function AppointmentsPageContent() {
         id: "actions",
         header: "",
         enableSorting: false,
-        cell: ({ row }) => {
-          const apt = row.original;
-          const isTerminal = apt.status === "COMPLETED" || apt.status === "CANCELLED";
-          const isBusy = busyId === apt.id;
-          const showCheckout = canCheckout(apt);
-          return (
-            <div className="flex items-center justify-end gap-1">
-              {!isTerminal && canUpdate && apt.status === "SCHEDULED" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={() => void handleStatusChange(apt, "ARRIVED")}
-                  title="Mark Client Attended"
-                >
-                  <UserCheck className="h-3.5 w-3.5" /> Attended
-                </Button>
-              )}
-              {showCheckout && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => setCheckoutApt(apt)}
-                  title="Bill and complete this visit"
-                >
-                  <Receipt className="h-3.5 w-3.5" /> Checkout
-                </Button>
-              )}
-              {!isTerminal && canUpdate && !showCheckout && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={() => setConfirmTerminal({ apt, nextStatus: "COMPLETED" })}
-                  title="Complete & lock appointment"
-                >
-                  <Check className="h-3.5 w-3.5" /> Done
-                </Button>
-              )}
-              {!isTerminal && canUpdate && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={isBusy}
-                  onClick={() => openEditModal(apt)}
-                  title="Edit appointment"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-              )}
-              {!isTerminal && canUpdate && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={isBusy}
-                  onClick={() => setConfirmTerminal({ apt, nextStatus: "CANCELLED" })}
-                  title="Cancel appointment"
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                </Button>
-              )}
-              {!isTerminal && canUpdate && showCheckout && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" size="sm" variant="ghost" disabled={isBusy} aria-label="More actions">
-                      <MoreVertical className="h-3.5 w-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onSelect={() => setConfirmTerminal({ apt, nextStatus: "COMPLETED" })}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      <span>Complete without bill</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {isTerminal && canReopen && !apt.billed && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={() => setReopenApt(apt)}
-                  title="Reopen locked appointment (Admin)"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Reopen
-                </Button>
-              )}
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <div className="flex items-center justify-end gap-1">{renderActions(row.original)}</div>
+        ),
       },
     ],
-    [busyId, canCheckout, canReopen, canUpdate, handleStatusChange]
+    [canUpdate, renderActions]
   );
 
   const items = aptPage?.content ?? [];
@@ -549,10 +556,19 @@ function AppointmentsPageContent() {
                     <span>{apt.assignedLead ?? apt.location ?? ""}</span>
                   </div>
                   {canCheckout(apt) && (
-                    <Button type="button" size="sm" className="w-full" onClick={() => setCheckoutApt(apt)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full"
+                      disabled={busyId === apt.id}
+                      onClick={() => setCheckoutApt(apt)}
+                    >
                       <Receipt className="h-3.5 w-3.5" /> Checkout
                     </Button>
                   )}
+                  <div className="flex flex-wrap items-center justify-end gap-1 empty:hidden">
+                    {renderActions(apt, true)}
+                  </div>
                 </div>
               );
             }}
