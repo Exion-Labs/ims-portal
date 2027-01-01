@@ -59,6 +59,7 @@ import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { dueDateForTerms, PaymentTermsFields } from "@/components/payment-terms-fields";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
@@ -1532,6 +1533,7 @@ export default function SalesOrderDetailPage() {
           title="Update Payment Terms"
           busy={busy}
           submitLabel="Save Terms"
+          submitDisabled={termsValue === "CUSTOM" && !termsDueDate}
           onSubmit={(e) => {
             e.preventDefault();
             setShowTermsModal(false);
@@ -1541,30 +1543,19 @@ export default function SalesOrderDetailPage() {
                   method: "PATCH",
                   body: JSON.stringify({
                     paymentTerms: termsValue,
-                    dueDate: termsDueDate || null,
+                    dueDate: dueDateForTerms(termsValue, termsDueDate),
                   }),
                 }),
               "Payment terms updated"
             );
           }}
         >
-          <FormField label="Payment Terms" required>
-            <Select value={termsValue} onValueChange={(v) => setTermsValue(v as PaymentTerms)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
-                <SelectItem value="NET_15">Net 15</SelectItem>
-                <SelectItem value="NET_30">Net 30</SelectItem>
-                <SelectItem value="NET_60">Net 60</SelectItem>
-                <SelectItem value="CUSTOM">Custom Due Date</SelectItem>
-              </SelectContent>
-            </Select>
-          </FormField>
-          <FormField label="Due Date">
-            <Input type="date" value={termsDueDate} onChange={(e) => setTermsDueDate(e.target.value)} />
-          </FormField>
+          <PaymentTermsFields
+            terms={termsValue}
+            dueDate={termsDueDate}
+            onTermsChange={setTermsValue}
+            onDueDateChange={setTermsDueDate}
+          />
         </FormModal>
       </div>
     </FeatureGate>

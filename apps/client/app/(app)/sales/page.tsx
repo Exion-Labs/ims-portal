@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -45,6 +45,7 @@ import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
 import { PaymentFilterSelect } from "@/components/payment-filter-select";
+import { dueDateForTerms, PaymentTermsFields } from "@/components/payment-terms-fields";
 import {
   isValidOrderDiscountPercent,
   ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
@@ -105,6 +106,15 @@ function SalesOrdersPageContent() {
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [navigatingToOrder, setNavigatingToOrder] = useState(false);
 
+  // Customer whose terms are already set, by default or by hand. A later reload must not replace them.
+  const termsSetForCustomer = useRef<string | null>(null);
+
+  function selectCustomer(customerId: string) {
+    if (customerId === form.customerId) return;
+    termsSetForCustomer.current = null;
+    setForm((prev) => ({ ...prev, customerId, paymentTerms: "DUE_ON_RECEIPT", dueDate: "" }));
+  }
+
   function openCreateModal() {
     setFormError(null);
     setCurrencyOverridden(false);
@@ -125,9 +135,11 @@ function SalesOrdersPageContent() {
       .then((summary) => {
         if (!active) return;
         setSelectedCustomerSummary(summary);
+        const applyDefaultTerms = termsSetForCustomer.current !== form.customerId;
+        termsSetForCustomer.current = form.customerId;
         setForm((prev) => ({
           ...prev,
-          ...(summary.defaultPaymentTerms
+          ...(applyDefaultTerms && summary.defaultPaymentTerms
             ? { paymentTerms: summary.defaultPaymentTerms as PaymentTerms }
             : {}),
           ...(!currencyOverridden
@@ -186,7 +198,12 @@ function SalesOrdersPageContent() {
       paymentTerms: z.enum(["DUE_ON_RECEIPT", "NET_15", "NET_30", "NET_60", "CUSTOM"]),
       dueDate: z.string().transform((v) => v || null),
       ...orderDiscountFieldsSchema,
-    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
+    })
+      .refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS)
+      .refine((v) => v.paymentTerms !== "CUSTOM" || v.dueDate, {
+        message: "Due date is required for custom terms",
+        path: ["dueDate"],
+      });
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormError(parsed.firstError);
@@ -198,7 +215,10 @@ function SalesOrdersPageContent() {
     try {
       const created = await apiFetch<SalesOrderView>("/api/v1/sales-orders", {
         method: "POST",
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          dueDate: dueDateForTerms(parsed.data.paymentTerms, parsed.data.dueDate),
+        }),
       });
       setShowCreate(false);
       setNavigatingToOrder(true);
@@ -435,7 +455,7 @@ function SalesOrdersPageContent() {
               value={form.customerId}
               fetchOptions={fetchCustomers}
               resolveSelected={resolveCompanyOption}
-              onValueChange={(val) => setForm({ ...form, customerId: val })}
+              onValueChange={selectCustomer}
               placeholder="Select customer…"
               searchPlaceholder="Search customers…"
             />
@@ -461,32 +481,15 @@ function SalesOrdersPageContent() {
               </AlertDescription>
             </Alert>
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Payment Terms">
-              <Select
-                value={form.paymentTerms}
-                onValueChange={(val) => setForm({ ...form, paymentTerms: val as PaymentTerms })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
-                  <SelectItem value="NET_15">Net 15</SelectItem>
-                  <SelectItem value="NET_30">Net 30</SelectItem>
-                  <SelectItem value="NET_60">Net 60</SelectItem>
-                  <SelectItem value="CUSTOM">Custom Due Date</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Due Date">
-              <Input
-                type="date"
-                value={form.dueDate}
-                onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
-              />
-            </FormField>
-          </div>
+          <PaymentTermsFields
+            terms={form.paymentTerms}
+            dueDate={form.dueDate}
+            onTermsChange={(paymentTerms) => {
+              termsSetForCustomer.current = form.customerId;
+              setForm((prev) => ({ ...prev, paymentTerms }));
+            }}
+            onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
+          />
           <FormField label="Customer PO Ref">
             <Input
               value={form.customerReference}
