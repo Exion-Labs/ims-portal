@@ -300,6 +300,9 @@ describe("settings pages", () => {
       });
 
       expect(screen.getByLabelText(/Base Currency/i)).toBeDisabled();
+      expect(screen.getByLabelText(/Business Type/i)).toBeDisabled();
+      expect(screen.getByLabelText(/Business Type/i)).toHaveValue("Spare Parts & Trade");
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
       expect(saveBtn).toBeEnabled();
       fireEvent.click(saveBtn);
 
@@ -311,8 +314,6 @@ describe("settings pages", () => {
             body: JSON.stringify({
               name: "Acme Global",
               timezone: "UTC",
-              businessVertical: "TRADE_SPAREPARTS",
-              applyDashboardPreset: false,
             }),
           })
         );

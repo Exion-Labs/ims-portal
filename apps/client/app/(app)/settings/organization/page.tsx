@@ -7,17 +7,11 @@ import {
   AlertDescription,
   Button,
   Card,
-  Checkbox,
   Combobox,
   FormField,
   getApiFieldErrors,
   ianaTimezoneSchema,
   Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   toast,
   toastApiError,
   trimmedRequired,
@@ -25,6 +19,7 @@ import {
   z,
 } from "@ims/ui";
 import { useEntitlements } from "@/lib/entitlements";
+import { getVerticalDisplayName } from "@/lib/vertical-labels";
 import { useQuery } from "@tanstack/react-query";
 
 const orgSchema = z.object({
@@ -36,8 +31,6 @@ export default function OrganizationSettingsPage() {
   const { me, refetch } = useEntitlements();
   const [name, setName] = useState("");
   const [timezone, setTimezone] = useState("UTC");
-  const [businessVertical, setBusinessVertical] = useState("TRADE_SPAREPARTS");
-  const [applyDashboardPreset, setApplyDashboardPreset] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -64,20 +57,12 @@ export default function OrganizationSettingsPage() {
     if (me) {
       setName(me.tenantName);
       setTimezone(me.timezone);
-      setBusinessVertical(me.businessVertical ?? "TRADE_SPAREPARTS");
-      setApplyDashboardPreset(false);
     }
   }, [me]);
 
-  const verticalChanged =
-    Boolean(me) && businessVertical !== (me?.businessVertical ?? "TRADE_SPAREPARTS");
-
   const isDirty =
     Boolean(me) &&
-    (name.trim() !== me!.tenantName ||
-      timezone !== me!.timezone ||
-      verticalChanged ||
-      applyDashboardPreset);
+    (name.trim() !== me!.tenantName || timezone !== me!.timezone);
 
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
@@ -93,11 +78,7 @@ export default function OrganizationSettingsPage() {
     try {
       await apiFetch("/api/v1/settings/organization", {
         method: "PATCH",
-        body: JSON.stringify({
-          ...parsed.data,
-          businessVertical,
-          applyDashboardPreset,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       refetch();
       refetchKv();
@@ -183,39 +164,18 @@ export default function OrganizationSettingsPage() {
             </FormField>
 
             <FormField
-              label="Business Type"
-              hint="Controls default dashboard preset and terminology."
+              label="Business Type (Read-only)"
+              htmlFor="org-business-type"
+              hint="Set when this tenant was provisioned. Controls default dashboard preset and terminology."
             >
-              <Select
-                value={businessVertical}
-                onValueChange={(val) => {
-                  setBusinessVertical(val);
-                  setSavedBanner(false);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="TRADE_SPAREPARTS">Spare Parts &amp; Trade</SelectItem>
-                  <SelectItem value="SALON">Salon &amp; Wellness</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            <div className="flex items-center gap-2 pt-6">
-              <Checkbox
-                id="apply-dashboard-preset"
-                checked={applyDashboardPreset}
-                onCheckedChange={(checked) => setApplyDashboardPreset(checked === true)}
+              <Input
+                id="org-business-type"
+                type="text"
+                disabled
+                value={me ? getVerticalDisplayName(me.businessVertical) : ""}
+                className="bg-background text-muted-foreground"
               />
-              <label
-                htmlFor="apply-dashboard-preset"
-                className="cursor-pointer text-[13px] text-foreground"
-              >
-                Also reset organization dashboard to this business type&apos;s preset
-              </label>
-            </div>
+            </FormField>
           </div>
 
           <div className="mt-6 flex justify-end">
