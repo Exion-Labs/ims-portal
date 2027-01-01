@@ -66,15 +66,17 @@ export function SalesInvoiceDialog({
   const primaryContact =
     contacts.find((c) => c.primaryContact) ?? contacts[0] ?? null;
 
-  const latestShipped =
-    order.shipments.find((s) => s.shipped && s.invoiceNumber) ??
-    order.shipments.find((s) => s.shipped) ??
-    order.shipments[0] ??
-    null;
+  const isMemo = shop?.billStyle === "CASH_CREDIT_MEMO";
+  const shipped = order.shipments.filter((s) => s.shipped);
+  // The memo lists the whole order, so it uses a shipment's number and date only when that one shipment completed it.
+  const memoShipment = order.status === "SHIPPED" && shipped.length === 1 ? shipped[0]! : null;
+  const latestShipped = isMemo
+    ? memoShipment
+    : (shipped.find((s) => s.invoiceNumber) ?? shipped[0] ?? order.shipments[0] ?? null);
 
   const invoiceNumber = latestShipped?.invoiceNumber || order.reference;
   const invoiceDate =
-    latestShipped?.shipmentDate || order.shipmentDate || order.orderDate || order.createdAt.slice(0, 10);
+    latestShipped?.shipmentDate || (isMemo ? null : order.shipmentDate) || order.orderDate || order.createdAt.slice(0, 10);
   const isFinalInvoice = order.status === "SHIPPED" || Boolean(latestShipped?.invoiceNumber);
 
   const hasLineDiscounts = order.lines.some((l) => Number(l.discountPercent ?? 0) > 0);
@@ -96,7 +98,7 @@ export function SalesInvoiceDialog({
       shareTitle={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber}`}
       shareText={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber} for ${customerLabel(order)} (${order.currency} ${formatMoney(grandTotal)})`}
     >
-      {shop?.billStyle === "CASH_CREDIT_MEMO" ? (
+      {isMemo ? (
         <CashCreditMemo
           order={order}
           shop={shop}

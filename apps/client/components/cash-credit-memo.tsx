@@ -66,6 +66,7 @@ export function CashCreditMemo({ order, shop, sellerName, address, invoiceNumber
         address.line1,
         address.line2,
         [address.city, address.stateRegion, address.postalCode].filter(Boolean).join(", "),
+        address.country,
       ].filter(Boolean)
     : [];
 

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CashCreditMemo } from "../cash-credit-memo";
+import { SalesInvoiceDialog } from "../sales-invoice-dialog";
 import { amountInWords } from "@/lib/amount-in-words";
 
 const line = (id: string, over = {}) => ({
@@ -42,12 +43,38 @@ describe("CashCreditMemo", () => {
   });
 });
 
+describe("SalesInvoiceDialog with the memo style", () => {
+  const shipment = (n: number) => ({ id: `s${n}`, shipped: true, invoiceNumber: `INV-${n}`, shipmentDate: `2026-11-0${n}` });
+
+  it.each([
+    ["SHIPPED", [shipment(1)], "INV-1", "01-11-2026"],
+    ["IN_PROGRESS", [shipment(1)], "SO-7", "31-10-2026"],
+    ["SHIPPED", [shipment(1), shipment(2)], "SO-7", "31-10-2026"],
+  ])("a %s order with shipments %j is numbered %s", (status, shipments, number, date) => {
+    render(
+      <SalesInvoiceDialog
+        open
+        onOpenChange={() => {}}
+        sellerName="Sample Motors"
+        shop={{ billStyle: "CASH_CREDIT_MEMO" }}
+        order={{
+          id: "o", reference: "SO-7", status, shipments, currency: "LKR", customerName: "Buyer", lines: [line("1")],
+          orderDate: "2026-10-31", createdAt: "2026-10-31T00:00:00Z", totalAmount: 100,
+        } as never}
+      />
+    );
+    expect(screen.getByText(`: ${number}`)).toBeInTheDocument();
+    expect(screen.getByText(`: ${date}`)).toBeInTheDocument();
+  });
+});
+
 describe("amountInWords", () => {
   it.each([
     [0, "Zero Only"],
     [0.05, "Zero and Cents Five Only"],
     [1000000, "One Million Only"],
     [1000013.999, "One Million Fourteen Only"],
+    [1e18, "One Quintillion Only"],
     [20110, "Twenty Thousand One Hundred Ten Only"],
   ])("writes %d", (amount, words) => expect(amountInWords(amount)).toBe(words));
 });

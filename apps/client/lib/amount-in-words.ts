@@ -3,7 +3,10 @@ const SMALL = [
   "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen",
 ];
 const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-const SCALES = ["", " Thousand", " Million", " Billion", " Trillion", " Quadrillion"];
+const SCALES = [
+  "", " Thousand", " Million", " Billion", " Trillion", " Quadrillion", " Quintillion", " Sextillion", " Septillion",
+  " Octillion",
+];
 
 function belowThousand(value: number): string {
   if (value >= 100) {
