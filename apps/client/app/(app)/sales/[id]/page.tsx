@@ -490,7 +490,7 @@ export default function SalesOrderDetailPage() {
               },
               {
                 key: "unitPrice",
-                header: "Unit Price",
+                header: "Selling Price",
                 align: "right",
                 cell: (line) => (
                   <div className="font-mono">
@@ -1008,7 +1008,7 @@ export default function SalesOrderDetailPage() {
                     onChange={(e) => setEditLineQty(e.target.value)}
                   />
                 </FormField>
-                <FormField label={`Unit Price (${so.currency})`}>
+                <FormField label={`Selling Price (${so.currency})`}>
                   <Input
                     type="number"
                     step="any"
@@ -1337,7 +1337,7 @@ export default function SalesOrderDetailPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Unit Price</Label>
+                  <Label>Selling Price</Label>
                   <Input
                     type="number"
                     step="any"
