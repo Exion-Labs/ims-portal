@@ -1206,7 +1206,7 @@ function StockAndLocationsPageContent() {
             onSearchChange={setSearchQuery}
             searchPlaceholder="Search batch, serial, or barcode…"
             filters={
-              <>
+              <div className="flex gap-2">
                 <Select
                   value={statusFilter || "__all__"}
                   onValueChange={(val) => {
@@ -1245,7 +1245,7 @@ function StockAndLocationsPageContent() {
                     </SelectContent>
                   </Select>
                 )}
-              </>
+              </div>
             }
             menuItems={stockMenuItems}
             hideActionsOnMobile
