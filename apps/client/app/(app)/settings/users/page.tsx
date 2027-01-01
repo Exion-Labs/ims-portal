@@ -14,8 +14,10 @@ import {
   AlertDescription,
   Button,
   Card,
+  Checkbox,
   DataTable,
   FormField,
+  FormModal,
   getApiFieldErrors,
   Input,
   Select,
@@ -33,6 +35,7 @@ import {
   z,
 } from "@ims/ui";
 import { UserPlus } from "lucide-react";
+import { useEntitlements } from "@/lib/entitlements";
 
 const inviteSchema = z.object({
   fullName: trimmedRequired("Full Name", 200),
@@ -41,12 +44,17 @@ const inviteSchema = z.object({
 });
 
 export default function UsersSettingsPage() {
+  const { me, hasPermission } = useEntitlements();
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [inviting, setInviting] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [roleUser, setRoleUser] = useState<UserWithRolesView | null>(null);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [savingRoles, setSavingRoles] = useState(false);
+  const [rolesError, setRolesError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedQuery = useDebouncedValue(searchQuery, 250);
@@ -133,6 +141,59 @@ export default function UsersSettingsPage() {
     }
   }
 
+  function openRoleEditor(user: UserWithRolesView) {
+    setRoleUser(user);
+    setRoleIds(user.roles.map((r) => r.id));
+    setRolesError(null);
+  }
+
+  async function handleSaveRoles(e: React.FormEvent) {
+    e.preventDefault();
+    if (!roleUser || roleIds.length === 0) return;
+    setSavingRoles(true);
+    setRolesError(null);
+    try {
+      await apiFetch<UserWithRolesView>(`/api/v1/settings/users/${roleUser.id}/roles`, {
+        method: "PUT",
+        body: JSON.stringify({ roleIds }),
+      });
+      toast.success("Roles updated", { description: roleUser.email });
+      setRoleUser(null);
+      refetch();
+    } catch (err: any) {
+      setRolesError(err.message ?? "Failed to update roles");
+    } finally {
+      setSavingRoles(false);
+    }
+  }
+
+  const rolesUnchanged =
+    roleIds.length === roleUser?.roles.length &&
+    roleUser.roles.every((r) => roleIds.includes(r.id));
+
+  // The API also rejects changes to your own roles, so an admin cannot lock themselves out.
+  const changeRoleButton = (user: UserWithRolesView) => {
+    if (!hasPermission("ADMIN:UPDATE")) return null;
+    if (user.id === me?.userId) {
+      return (
+        <span className="text-[12px] text-[var(--text-muted)]">
+          You cannot change your own role
+        </span>
+      );
+    }
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={`Change role for ${user.email}`}
+        onClick={() => openRoleEditor(user)}
+      >
+        Change role
+      </Button>
+    );
+  };
+
   const resendButton = (user: UserWithRolesView) =>
     user.status === "INVITED" ? (
       <Button
@@ -196,7 +257,12 @@ export default function UsersSettingsPage() {
     {
       id: "actions",
       header: "",
-      cell: ({ row }) => resendButton(row.original),
+      cell: ({ row }) => (
+        <div className="flex flex-wrap justify-end gap-2">
+          {resendButton(row.original)}
+          {changeRoleButton(row.original)}
+        </div>
+      ),
     },
   ];
 
@@ -318,10 +384,56 @@ export default function UsersSettingsPage() {
                 {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : "Never signed in"}
               </span>
             </div>
-            {resendButton(u)}
+            <div className="flex flex-wrap gap-2">
+              {resendButton(u)}
+              {changeRoleButton(u)}
+            </div>
           </div>
         )}
       />
+
+      <FormModal
+        open={Boolean(roleUser)}
+        onOpenChange={(open) => !open && setRoleUser(null)}
+        title="Change Role"
+        description={roleUser ? `Select one or more roles for ${roleUser.fullName}.` : undefined}
+        error={rolesError}
+        size="md"
+        busy={savingRoles}
+        submitLabel={savingRoles ? "Saving…" : "Save Roles"}
+        submitDisabled={roleIds.length === 0 || rolesUnchanged}
+        onSubmit={handleSaveRoles}
+      >
+        {(roles ?? []).map((r) => (
+          <div key={r.id} className="flex items-start gap-2">
+            <Checkbox
+              id={`user-role-${r.id}`}
+              checked={roleIds.includes(r.id)}
+              onCheckedChange={(checked) =>
+                setRoleIds((prev) =>
+                  checked === true ? [...prev, r.id] : prev.filter((id) => id !== r.id)
+                )
+              }
+            />
+            <div className="min-w-0">
+              <label
+                htmlFor={`user-role-${r.id}`}
+                className="cursor-pointer text-[13px] font-medium text-foreground"
+              >
+                {r.name}
+              </label>
+              {r.description && (
+                <p className="text-[12px] text-muted-foreground">{r.description}</p>
+              )}
+            </div>
+          </div>
+        ))}
+        {roleIds.length === 0 && (
+          <p role="alert" className="text-[11px] font-medium text-[var(--status-danger-fg)]">
+            Select at least one role.
+          </p>
+        )}
+      </FormModal>
     </div>
   );
 }

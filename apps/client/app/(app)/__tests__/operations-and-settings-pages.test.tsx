@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/entitlements", () => ({
   useEntitlements: () => ({
-    me: { baseCurrency: "USD", timezone: "UTC", usage: {}, limits: {} },
+    me: { userId: "self", baseCurrency: "USD", timezone: "UTC", usage: {}, limits: {} },
     hasFeature: () => true,
     hasPermission: () => true,
     refetch: vi.fn(),
@@ -65,11 +65,47 @@ describe("operations and settings pages", () => {
 
     renderWithQueryClient(<UsersSettingsPage />);
     const [button] = await screen.findAllByRole("button", { name: "Resend invitation to pending@acme.test" });
-    expect(screen.queryByRole("button", { name: /member@acme.test/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resend invitation to member@acme.test" })).not.toBeInTheDocument();
     fireEvent.click(button);
     await waitFor(() =>
       expect(apiFetch).toHaveBeenCalledWith("/api/v1/settings/users/pending/resend-invite", { method: "POST" })
     );
+  });
+
+  it("changes another user's role but not your own", async () => {
+    const buyer = { id: "r1", name: "Buyer" };
+    const user = (id: string) => ({
+      id, status: "ACTIVE", email: `${id}@acme.test`, fullName: id, roles: [buyer], lastLoginAt: null, createdAt: "",
+    });
+    vi.mocked(apiFetch).mockImplementation(((url: string) =>
+      Promise.resolve(
+        url.endsWith("/settings/roles")
+          ? [buyer, { id: "r2", name: "Manager" }]
+          : { content: [user("self"), user("member")], totalElements: 2 }
+      )) as typeof apiFetch);
+
+    renderWithQueryClient(<UsersSettingsPage />);
+    const [button] = await screen.findAllByRole("button", { name: "Change role for member@acme.test" });
+    expect(screen.queryByRole("button", { name: "Change role for self@acme.test" })).not.toBeInTheDocument();
+    expect(screen.getByText("You cannot change your own role")).toBeInTheDocument();
+    fireEvent.click(button);
+
+    const save = await screen.findByRole("button", { name: "Save Roles" });
+    expect(screen.getByRole("checkbox", { name: "Buyer" })).toBeChecked();
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Buyer" }));
+    expect(screen.getByText("Select at least one role.")).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Manager" }));
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/settings/users/member/roles", {
+        method: "PUT",
+        body: JSON.stringify({ roleIds: ["r2"] }),
+      })
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("renders HelpPage and filters topics", () => {
