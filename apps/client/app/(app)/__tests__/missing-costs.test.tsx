@@ -90,7 +90,9 @@ describe("Enter Missing Costs", () => {
   it("saves the selected costs with one reason and returns to the stock list", async () => {
     renderWithQueryClient(<MissingCostsPage />);
     expect(await screen.findByText("1 part selected")).toBeInTheDocument();
-    expect(screen.getByText("plus 2 pcs sold", { exact: false })).toBeInTheDocument();
+    const row = within(screen.getByRole("row", { name: /GOOD/ }));
+    expect(row.getAllByRole("cell").slice(2, 5).map((c) => c.textContent)).toEqual(["10 pcs", "2 pcs", "2"]);
+    expect(screen.getByText(/Sold stock is listed because/)).toBeInTheDocument();
     expect(screen.getByText("LKR 1,000.00")).toBeInTheDocument();
 
     openTab(/No Cost Price \(1\)/);
@@ -102,7 +104,7 @@ describe("Enter Missing Costs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save Costs" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText("Save the cost of 3 stock items?")).toBeInTheDocument();
+    expect(dialog.getByText("Save the cost of 3 stock lots?")).toBeInTheDocument();
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Opening stock" } });
     fireEvent.click(dialog.getByRole("button", { name: "Save Costs" }));
 
@@ -155,11 +157,15 @@ describe("Enter Missing Costs", () => {
   });
 });
 
-it("the notice counts stock items and is hidden when none are missing a cost", async () => {
+it("the notice counts parts and stock lots, and is hidden when none are missing a cost", async () => {
   const first = renderWithQueryClient(<MissingCostsNotice />);
-  expect(await screen.findByText("6 stock items have no cost.")).toBeInTheDocument();
+  expect(await screen.findByText("5 parts have no cost (6 stock lots, including sold stock).")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Enter Missing Costs" })).toHaveAttribute("href", "/stock/missing-costs");
   first.unmount();
+  mockedFetch.mockResolvedValue([part("one")] as never);
+  const single = renderWithQueryClient(<MissingCostsNotice />);
+  expect(await screen.findByText("1 part has no cost (1 stock lot).")).toBeInTheDocument();
+  single.unmount();
   mockedFetch.mockResolvedValue([] as never);
   const second = renderWithQueryClient(<MissingCostsNotice />);
   await waitFor(() => expect(second.queryClient.isFetching()).toBe(0));

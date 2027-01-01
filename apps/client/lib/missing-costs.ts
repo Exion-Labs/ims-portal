@@ -4,6 +4,8 @@ import { formatMoney, nonNegativeDecimalSchema, validateWithZod } from "@ims/ui"
 export const MISSING_COSTS_URL = "/api/v1/stock/missing-costs";
 export const MISSING_COSTS_KEY = ["stock", "missing-costs"];
 
+export const countOf = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
 export type MissingCostGroup = "ready" | "check" | "none";
 
 /** What the user changed on a part. Everything else comes from the catalog. */
@@ -61,7 +63,7 @@ export function missingCostRow(part: MissingCostPartView, edit: MissingCostEdit,
 export function missingCostTotals(rows: MissingCostRow[]) {
   return {
     parts: rows.length,
-    stockItems: rows.reduce((sum, r) => sum + r.part.stockItemIds.length, 0),
+    stockLots: rows.reduce((sum, r) => sum + r.part.stockItemIds.length, 0),
     value: rows.reduce((sum, r) => sum + r.part.unitsInStock * (r.value ?? 0), 0),
   };
 }

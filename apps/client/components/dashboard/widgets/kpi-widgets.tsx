@@ -75,6 +75,25 @@ function KpiSparkline({
   );
 }
 
+/** Shows how many of the owned stock lots have a cost, and so count toward the inventory value. */
+function CostCoverageBar({ withCost, total }: { withCost: number; total: number }) {
+  const label = `${withCost} of ${total} stock lots have a cost`;
+  return (
+    <div
+      role="progressbar"
+      aria-label="Stock lots with a cost"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={withCost}
+      aria-valuetext={label}
+      title={label}
+      className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-amber-500/25"
+    >
+      <div className="h-full rounded-full bg-emerald-600" style={{ width: `${(withCost / total) * 100}%` }} />
+    </div>
+  );
+}
+
 export function InventoryValuationKpi({ title }: { title?: string }) {
   const d = useDashboardData();
   const valuation = d.stockValuation;
@@ -104,25 +123,30 @@ export function InventoryValuationKpi({ title }: { title?: string }) {
           <div className="mt-0.5 text-[12px] text-muted-foreground">Loading inventory…</div>
         </div>
       ) : (
-        <div className="flex items-end justify-between gap-2">
-          <div className="min-w-0">
-            <div className="truncate font-mono text-[20px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
-              {formatCurrency(valuation.totalValue, valuation.currency)}
-            </div>
-            {valuation.lotsWithoutCost > 0 ? (
-              <Link
-                href="/stock?cost=missing"
-                className="mt-1 block truncate text-[12px] font-medium text-amber-700 hover:underline dark:text-amber-400"
-              >
-                Incomplete: {valuation.lotsWithoutCost} without a cost
-              </Link>
-            ) : (
-              <div className="mt-1 truncate text-[12px] text-muted-foreground">
-                {valuation.totalUnits.toLocaleString("en-US")} units in {valuation.lotCount} stock lots
-              </div>
-            )}
+        <div>
+          <div className="truncate font-mono text-[20px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">
+            {formatCurrency(valuation.totalValue, valuation.currency)}
           </div>
-          <KpiSparkline values={d.combinedOrderSpark} color="#047857" gradientId="kpi-spark-inv" />
+          {valuation.lotsWithoutCost > 0 ? (
+            <>
+              <div className="mt-1 flex items-baseline justify-between gap-2 text-[12px]">
+                <Link
+                  href="/stock?cost=missing"
+                  className="truncate font-medium text-amber-700 hover:underline dark:text-amber-400"
+                >
+                  Incomplete: {valuation.lotsWithoutCost} without a cost
+                </Link>
+                <span className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
+                  {valuation.lotCount - valuation.lotsWithoutCost} of {valuation.lotCount}
+                </span>
+              </div>
+              <CostCoverageBar withCost={valuation.lotCount - valuation.lotsWithoutCost} total={valuation.lotCount} />
+            </>
+          ) : (
+            <div className="mt-1 truncate text-[12px] text-muted-foreground">
+              {valuation.totalUnits.toLocaleString("en-US")} units in {valuation.lotCount} stock lots
+            </div>
+          )}
         </div>
       )}
     </div>

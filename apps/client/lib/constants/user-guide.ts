@@ -28,7 +28,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Review KPIs & 30-Day Order Volume",
         description:
-          "Use the top KPI cards to check Total Inventory Value, Open Sales Orders, Open Purchase Orders, and Low Stock Alerts. The inventory value covers the stock that you own. If it is marked Incomplete, click the message to list the stock without a cost.",
+          "Use the top KPI cards to check Total Inventory Value, Open Sales Orders, Open Purchase Orders, and Low Stock Alerts. The inventory value covers the stock that you own. If it is marked Incomplete, the bar shows how many stock lots have a cost. Click the message to list the stock without a cost.",
       },
       {
         title: "Search",
@@ -107,7 +107,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Enter or Correct a Unit Cost",
         description:
-          "With the STOCK:COST permission, click 'Enter Missing Costs' in the notice above the list to enter the cost of many stock items at once. The screen suggests the Cost Price of each item. To enter the cost of a single lot, open the '⋯' menu on its row and select 'Enter Cost'. Use 'Correct Cost' when a cost was entered incorrectly and 'Write Down' when the stock has lost value. Each change requires a reason and is recorded in the audit log.",
+          "With the STOCK:COST permission, click 'Enter Missing Costs' in the notice above the list to enter the cost of many stock items at once. The screen has one row for each part and suggests its Cost Price. Sold stock without a cost is included, because the profit on those sales depends on it. To enter the cost of a single lot, open the '⋯' menu on its row and select 'Enter Cost'. Use 'Correct Cost' when a cost was entered incorrectly and 'Write Down' when the stock has lost value. Each change requires a reason and is recorded in the audit log.",
       },
       {
         title: "Merge Lots",

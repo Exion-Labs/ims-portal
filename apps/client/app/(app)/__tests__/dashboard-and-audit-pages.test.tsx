@@ -200,6 +200,7 @@ describe("client app pages and audit detail drawer", () => {
     await waitFor(() => expect(screen.getByText("STM32G474RET6 MCU")).toBeInTheDocument());
     expect(screen.getByText("Critical")).toBeInTheDocument();
     expect(await screen.findByText("$1,234.56")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Stock lots with a cost" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Incomplete: 1 without a cost" })).toHaveAttribute(
       "href",
       "/stock?cost=missing"

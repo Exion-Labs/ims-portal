@@ -28,6 +28,7 @@ import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import {
   MISSING_COSTS_KEY,
   MISSING_COSTS_URL,
+  countOf,
   missingCostRow,
   missingCostTotals,
   type MissingCostEdit,
@@ -37,8 +38,6 @@ import {
 import { useRecordTitle } from "@/lib/record-title";
 
 const PAGE_SIZE = 25;
-
-const countOf = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 const GROUPS: { id: MissingCostGroup; label: string; help: string }[] = [
   {
@@ -148,20 +147,10 @@ function MissingCosts() {
       {row.warning && <div className="max-w-[46ch] text-[12px] text-[var(--status-warning-fg)]">{row.warning}</div>}
     </div>
   );
-  const quantity = (row: MissingCostRow) => {
-    const notes = [
-      row.part.stockItemIds.length > 1 && `${row.part.stockItemIds.length} stock items`,
-      row.part.unitsSold > 0 && `plus ${row.part.unitsSold} ${row.part.partUnit} sold`,
-    ].filter(Boolean);
-    return (
-      <div className="text-right">
-        <div className="font-mono tabular-nums">
-          {row.part.unitsInStock} {row.part.partUnit}
-        </div>
-        {notes.length > 0 && <div className="text-[12px] text-muted-foreground">{notes.join(", ")}</div>}
-      </div>
-    );
-  };
+  const units = (row: MissingCostRow, quantity: number) => (quantity === 0 ? "0" : `${quantity} ${row.part.partUnit}`);
+  const inStock = (row: MissingCostRow) => units(row, row.part.unitsInStock);
+  const sold = (row: MissingCostRow) => units(row, row.part.unitsSold);
+  const stockLots = (row: MissingCostRow) => row.part.stockItemIds.length;
   const sellingPrice = (row: MissingCostRow) =>
     row.part.sellingPrice == null
       ? "Not set"
@@ -209,6 +198,11 @@ function MissingCosts() {
         {GROUPS.find((g) => g.id === group)?.help}
         {group === "none" && hasPermission("PART:UPDATE") && " The cost is also saved as the Cost Price of the part."}
       </p>
+      {rows.some((r) => r.part.unitsSold > 0) && (
+        <p className="max-w-[78ch] text-[13px] text-muted-foreground">
+          Sold stock is listed because the profit on those sales depends on its cost. It is not part of the stock value.
+        </p>
+      )}
       <Input
         value={search}
         onChange={(e) => {
@@ -242,7 +236,9 @@ function MissingCosts() {
             cell: checkbox,
           },
           { key: "part", header: "Part", cell: partCell },
-          { key: "quantity", header: "Quantity", align: "right", cell: quantity },
+          { key: "inStock", header: "In Stock", align: "right", cell: inStock, cellClassName: "font-mono tabular-nums" },
+          { key: "sold", header: "Sold", align: "right", cell: sold, cellClassName: "font-mono tabular-nums" },
+          { key: "lots", header: "Stock Lots", align: "right", cell: stockLots, cellClassName: "font-mono tabular-nums" },
           { key: "selling", header: "Selling Price", align: "right", cell: sellingPrice, cellClassName: "font-mono text-muted-foreground" },
           { key: "cost", header: `Cost per Unit (${currency})`, align: "right", cell: costInput },
           { key: "value", header: "Total Value", align: "right", cell: totalValue, cellClassName: "font-mono tabular-nums" },
@@ -254,7 +250,9 @@ function MissingCosts() {
               {partCell(row)}
             </div>
             {[
-              ["Quantity", quantity(row)],
+              ["In Stock", inStock(row)],
+              ["Sold", sold(row)],
+              ["Stock Lots", stockLots(row)],
               ["Selling Price", sellingPrice(row)],
               [`Cost per Unit (${currency})`, costInput(row)],
               ["Total Value", totalValue(row)],
@@ -271,7 +269,7 @@ function MissingCosts() {
         <div>
           <div>
             <span className="font-semibold">{countOf(totals.parts, "part")} selected</span>{" "}
-            <span className="text-muted-foreground">({countOf(totals.stockItems, "stock item")})</span>
+            <span className="text-muted-foreground">({countOf(totals.stockLots, "stock lot")})</span>
           </div>
           <div className="text-muted-foreground">
             {remaining === 0 ? "Every part has a cost" : `${countOf(remaining, "part")} will stay without a cost`}
@@ -335,7 +333,7 @@ function ConfirmDialog({
           costs: chosen.map((r) => ({ partId: r.part.partId, unitCost: r.value, stockItemIds: r.part.stockItemIds })),
         }),
       });
-      toast.success(`Cost saved for ${countOf(result.saved, "stock item")}`, {
+      toast.success(`Cost saved for ${countOf(result.saved, "stock lot")}`, {
         description:
           result.skipped > 0
             ? `${result.skipped} skipped because they changed after you opened the list.`
@@ -354,7 +352,7 @@ function ConfirmDialog({
     <FormModal
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`Save the cost of ${countOf(totals.stockItems, "stock item")}?`}
+      title={`Save the cost of ${countOf(totals.stockLots, "stock lot")}?`}
       size="md"
       error={error}
       cancelLabel="Go Back"
@@ -364,9 +362,9 @@ function ConfirmDialog({
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[13px]">
         {[
           ["Parts", totals.parts],
-          ["Stock items", totals.stockItems],
+          ["Stock lots", totals.stockLots],
           ["Total stock value", `${currency} ${formatMoney(totals.value)}`],
-          ["Left without a cost", countOf(missingCostTotals(left).stockItems, "stock item")],
+          ["Left without a cost", countOf(missingCostTotals(left).stockLots, "stock lot")],
         ].map(([label, value]) => (
           <React.Fragment key={label}>
             <dt className="text-muted-foreground">{label}</dt>
@@ -378,8 +376,8 @@ function ConfirmDialog({
         <Input required maxLength={500} aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
       <p className="text-[12px] text-muted-foreground">
-        Only items without a cost are changed. Each change is recorded in the audit log. To correct a cost later, use
-        Correct Cost on the stock item.
+        Only stock lots without a cost are changed. Each change is recorded in the audit log. To correct a cost later, use
+        Correct Cost on the stock lot.
       </p>
     </FormModal>
   );
