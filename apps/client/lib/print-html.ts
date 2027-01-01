@@ -7,6 +7,8 @@ export function printA4HtmlElement(
   const html = element.innerHTML;
   // The title can contain names that users typed.
   const title = documentTitle.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  // Browsers print the page URL, title and date in the page margin. A zero margin leaves no room for
+  // them, so .print-frame supplies the 16mm spacing: its thead and tfoot repeat on every page.
   const iframe = document.createElement("iframe");
   iframe.style.position = "fixed";
   iframe.style.right = "0";
@@ -29,7 +31,7 @@ export function printA4HtmlElement(
     <meta charset="utf-8" />
     <title>${title}</title>
     <style>
-      @page { size: A4; margin: 16mm; }
+      @page { size: A4; margin: 0; }
       * { box-sizing: border-box; }
       body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 0; font-size: 13px; line-height: 1.45; }
       table { width: 100%; border-collapse: collapse; margin-top: 16px; }
@@ -46,10 +48,19 @@ export function printA4HtmlElement(
       .doc-totals-row { display: flex; justify-content: space-between; padding: 3px 0; }
       .doc-totals-grand { border-top: 2px solid #111827; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; display: flex; justify-content: space-between; }
       .doc-footer { margin-top: 28px; border-top: 1px solid #e5e7eb; padding-top: 12px; font-size: 12px; color: #6b7280; display: flex; justify-content: space-between; }
+      .print-frame { margin: 0; table-layout: fixed; }
+      .print-frame > * > tr > td { border: 0; padding: 0 16mm; }
+      .print-frame > thead > tr > td, .print-frame > tfoot > tr > td { height: 16mm; }
       ${extraCss}
     </style>
   </head>
-  <body>${html}</body>
+  <body>
+    <table class="print-frame" role="presentation">
+      <thead><tr><td></td></tr></thead>
+      <tfoot><tr><td></td></tr></tfoot>
+      <tbody><tr><td>${html}</td></tr></tbody>
+    </table>
+  </body>
 </html>`);
   doc.close();
   iframe.contentWindow?.focus();
