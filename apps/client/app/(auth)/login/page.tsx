@@ -148,20 +148,20 @@ export default function LoginPage() {
               }}
               className="break-all text-left text-primary hover:underline"
             >
-              PRO Tenant: admin@acme-robotics.dev / Password123!
+              Spare Parts &amp; Trade: admin@acme-robotics.dev / Password123!
             </button>
             <button
               type="button"
               onClick={() => {
-                setEmail("admin@nordic-labs.dev");
+                setEmail("admin@luxe-salon.dev");
                 setPassword("Password123!");
                 setError(null);
                 setFieldErrors({});
-                toast.info("Demo credentials filled", { description: "admin@nordic-labs.dev" });
+                toast.info("Demo credentials filled", { description: "admin@luxe-salon.dev" });
               }}
               className="break-all text-left text-primary hover:underline"
             >
-              STARTER Tenant: admin@nordic-labs.dev / Password123!
+              Salon &amp; Wellness: admin@luxe-salon.dev / Password123!
             </button>
           </div>
         </div>
