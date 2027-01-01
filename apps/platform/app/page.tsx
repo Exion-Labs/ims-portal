@@ -101,6 +101,8 @@ const registerTenantSchema = z
     baseCurrency: isoCurrencySchema,
     businessVertical: trimmedRequired("Business Type", 32),
     timezone: ianaTimezoneSchema,
+    address: trimmedRequired("Address", 500),
+    phone: trimmedRequired("Phone Number", 80),
     adminFullName: trimmedRequired("Administrator Name", 200),
     adminEmail: strictEmailSchema,
     adminPassword: passwordSchema,
@@ -167,6 +169,8 @@ export default function PlatformConsolePage() {
       typeof Intl !== "undefined"
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
         : "UTC",
+    address: "",
+    phone: "",
     adminFullName: "",
     adminEmail: "",
     adminPassword: "",
@@ -349,6 +353,8 @@ export default function PlatformConsolePage() {
           planCode: "PRO",
           businessVertical: parsed.data.businessVertical,
           timezone: parsed.data.timezone,
+          address: parsed.data.address,
+          phone: parsed.data.phone,
           adminFullName: parsed.data.adminFullName,
           adminEmail: parsed.data.adminEmail,
           adminPassword: parsed.data.adminPassword,
@@ -373,7 +379,9 @@ export default function PlatformConsolePage() {
           typeof Intl !== "undefined"
             ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
             : "UTC",
-        adminFullName: "",
+        address: "",
+    phone: "",
+    adminFullName: "",
         adminEmail: "",
         adminPassword: "",
         confirmPassword: "",
@@ -1289,6 +1297,46 @@ export default function PlatformConsolePage() {
             />
           </FormField>
         </div>
+
+        <FormField
+          label="Address"
+          htmlFor="reg-address"
+          required
+          hint="Printed on customer bills"
+          error={registerFieldErrors.address}
+        >
+          <Textarea
+            id="reg-address"
+            rows={2}
+            maxLength={500}
+            required
+            value={tenantForm.address}
+            onChange={(e) => {
+              setRegisterFieldErrors((p) => ({ ...p, address: "" }));
+              setTenantForm({ ...tenantForm, address: e.target.value });
+            }}
+          />
+        </FormField>
+
+        <FormField
+          label="Phone Number"
+          htmlFor="reg-phone"
+          required
+          hint="Printed on customer bills"
+          error={registerFieldErrors.phone}
+        >
+          <Input
+            id="reg-phone"
+            type="text"
+            maxLength={80}
+            required
+            value={tenantForm.phone}
+            onChange={(e) => {
+              setRegisterFieldErrors((p) => ({ ...p, phone: "" }));
+              setTenantForm({ ...tenantForm, phone: e.target.value });
+            }}
+          />
+        </FormField>
 
         <FormField
           label="Administrator Name"

@@ -296,6 +296,8 @@ describe("PlatformPage", () => {
     await user.click(screen.getByRole("button", { name: /Register Tenant/i }));
     await waitFor(() => expect(screen.getByLabelText(/Organization Name/i)).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/Organization Name/i), { target: { value: "Beta Labs" } });
+    fireEvent.change(screen.getByLabelText(/^Address/i), { target: { value: "1 Main Road, Kandy" } });
+    fireEvent.change(screen.getByLabelText(/^Phone Number/i), { target: { value: "077 1234567" } });
     fireEvent.change(screen.getByLabelText(/Administrator Name/i), { target: { value: "Beta Admin" } });
     fireEvent.change(screen.getByLabelText(/Administrator Email/i), { target: { value: "admin@beta.dev" } });
     fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: "Password123!" } });

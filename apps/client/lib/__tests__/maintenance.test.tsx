@@ -94,7 +94,8 @@ describe("maintenance", () => {
     expect(screen.getByLabelText("Notes")).toHaveValue("half typed");
 
     current = status("NONE");
-    fireEvent.click(screen.getByRole("button", { name: "Check now" }));
+    // The text is in the page before the dialog opens, and its buttons are not accessible until then.
+    fireEvent.click(await screen.findByRole("button", { name: "Check now" }));
     await screen.findByText("Maintenance is complete.");
     expect(screen.queryByText("The system is unavailable during maintenance")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Notes")).toHaveValue("half typed");
@@ -133,7 +134,8 @@ describe("maintenance", () => {
     await screen.findByText("The system is unavailable during maintenance");
 
     current = status("NONE");
-    fireEvent.click(screen.getByRole("button", { name: "Check now" }));
+    // The text is in the page before the dialog opens, and its buttons are not accessible until then.
+    fireEvent.click(await screen.findByRole("button", { name: "Check now" }));
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
     Object.defineProperty(window, "location", { configurable: true, value: original });
   });

@@ -1476,6 +1476,7 @@ export default function SalesOrderDetailPage() {
           order={so}
           sellerName={me?.tenantName ?? "IMS Store"}
           businessVertical={me?.businessVertical}
+          shop={me}
         />
 
         {/* Dialog: Order-Level Discount */}
