@@ -107,7 +107,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Enter or Correct a Unit Cost",
         description:
-          "With the STOCK:COST permission, choose 'Items Without a Cost' in the cost filter to list stock with an unknown cost, then open the '⋯' menu on a row and select 'Enter Cost'. Use 'Correct Cost' when a cost was entered incorrectly and 'Write Down' when the stock has lost value. Each change requires a reason and is recorded in the audit log.",
+          "With the STOCK:COST permission, click 'Enter Missing Costs' in the notice above the list to enter the cost of many stock items at once. The screen suggests the Cost Price of each item. To enter the cost of a single lot, open the '⋯' menu on its row and select 'Enter Cost'. Use 'Correct Cost' when a cost was entered incorrectly and 'Write Down' when the stock has lost value. Each change requires a reason and is recorded in the audit log.",
       },
       {
         title: "Merge Lots",

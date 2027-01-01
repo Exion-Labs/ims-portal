@@ -75,6 +75,7 @@ import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { StockSourceField } from "@/components/stock-source-field";
 import { AddedUnitCostField } from "@/components/added-unit-cost-field";
 import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
+import { MissingCostsNotice } from "@/components/missing-costs-notice";
 import { StockCostDialog, type StockCostChange } from "@/components/stock-cost-dialog";
 import { canEnterAddedUnitCost, mergedUnitCost } from "@/lib/stock-cost";
 import {
@@ -1072,6 +1073,8 @@ function StockAndLocationsPageContent() {
           </Button>
         </Alert>
       )}
+
+      {canEditCost && <MissingCostsNotice />}
 
       {showImporter && (
         <Dialog open={showImporter} onOpenChange={setShowImporter}>

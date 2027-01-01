@@ -10,6 +10,7 @@ const PAGES: Record<string, { label: string; savesState?: boolean }> = {
   "/": { label: "Dashboard" },
   "/parts": { label: "Items", savesState: true },
   "/stock": { label: "Stock & Locations", savesState: true },
+  "/stock/missing-costs": { label: "Enter Missing Costs" },
   "/transfers": { label: "Stock Transfers", savesState: true },
   "/companies": { label: "Companies", savesState: true },
   "/manufacturing": { label: "Manufacturing", savesState: true },

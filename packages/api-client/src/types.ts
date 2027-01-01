@@ -797,6 +797,30 @@ export interface DataReviewItemView {
   canResolve: boolean;
 }
 
+/** The stock items of one part that have no cost. */
+export interface MissingCostPartView {
+  partId: string;
+  partIpn: string;
+  partName: string;
+  partUnit: string;
+  /** Units that count toward the stock value. */
+  unitsInStock: number;
+  /** Units already shipped to customers. */
+  unitsSold: number;
+  stockItemIds: string[];
+  costPrice?: number | null;
+  sellingPrice?: number | null;
+  /** Currency of the catalog prices. */
+  priceCurrency: string;
+}
+
+export interface EnterMissingCostsResult {
+  saved: number;
+  /** Stock items that changed after the list was loaded, for example because they now have a cost. */
+  skipped: number;
+  partPricesSaved: number;
+}
+
 export interface StockValuationView {
   currency: string;
   /** Value of owned lots with a known cost. */
