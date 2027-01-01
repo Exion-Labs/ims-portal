@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "./components/ui/table";
+import { RowNumber } from "./row-number-checkbox";
 import { cn, useIsMobileBreakpoint } from "./utils";
 
 export interface SubTableColumn<T> {
@@ -41,6 +42,7 @@ export function ResponsiveSubTable<T>({
   onLoadMore,
   isLoadingMore = false,
   scrollable = true,
+  showRowNumbers = false,
 }: {
   data: T[];
   getRowKey: (row: T) => string;
@@ -57,6 +59,8 @@ export function ResponsiveSubTable<T>({
   onLoadMore?: () => void;
   isLoadingMore?: boolean;
   scrollable?: boolean;
+  /** Numbers the rows in their given order, continuing across pages. */
+  showRowNumbers?: boolean;
 }) {
   const isMobile = useIsMobileBreakpoint(767);
 
@@ -125,6 +129,11 @@ export function ResponsiveSubTable<T>({
               }
             >
               <TableRow className="hover:bg-transparent">
+                {showRowNumbers && (
+                  <TableHead className="w-px">
+                    <span className="inline-block min-w-6 text-center">#</span>
+                  </TableHead>
+                )}
                 {columns.map((col) => (
                   <TableHead
                     key={col.key}
@@ -136,8 +145,13 @@ export function ResponsiveSubTable<T>({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((row) => (
+              {data.map((row, position) => (
                 <TableRow key={getRowKey(row)}>
+                  {showRowNumbers && (
+                    <TableCell>
+                      <RowNumber value={(pageIndex ?? 0) * pageSize + position + 1} />
+                    </TableCell>
+                  )}
                   {columns.map((col) => (
                     <TableCell
                       key={col.key}

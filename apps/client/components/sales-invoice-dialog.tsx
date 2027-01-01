@@ -9,6 +9,7 @@ import {
   SalesOrderView,
 } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
+import { dueLabel, termsLabel } from "@/lib/payment-terms";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 
@@ -113,8 +114,8 @@ export function SalesInvoiceDialog({
               </div>
             )}
             <div>Date: {invoiceDate}</div>
-            <div>Terms: {order.paymentTerms ?? "DUE_ON_RECEIPT"}</div>
-            {order.dueDate && <div>Due Date: {order.dueDate}</div>}
+            <div>Terms: {termsLabel(order.paymentTerms)}</div>
+            {dueLabel(order) && <div>Payment Due: {dueLabel(order)}</div>}
           </div>
         </div>
       </div>

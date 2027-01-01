@@ -157,7 +157,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create a Purchase Order",
         description:
-          "Click '+ New Purchase Order', select the Supplier, optional Default Receiving Bin, Target Delivery Date, and any Order Discount, then submit.",
+          "Click '+ New Purchase Order', select the Supplier, choose 'Pay now' or 'On credit', and enter the optional Default Receiving Bin, Target Delivery Date, and any Order Discount, then submit.",
       },
       {
         title: "Add Line Items & Issue Order",
@@ -167,7 +167,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Receive Stock into Warehouse",
         description:
-          "Click 'Receive' on any open PO line, confirm the quantity of packs and destination bin, and optionally enter a batch code. Stock is added automatically.",
+          "Click 'Receive' on any open PO line, confirm the quantity of packs, destination bin, and the date on which the goods arrived, and optionally enter a batch code. Stock is added automatically, and credit days count from the latest receiving date.",
       },
       {
         title: "Record Supplier Payments",
@@ -212,12 +212,17 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create a Sales Order",
         description:
-          "Click '+ New Sales Order', choose the Customer, Payment Terms, optional Due Date, and any Order Discount.",
+          "Click '+ New Sales Order', choose the Customer, and select 'Pay now' or 'On credit' with 15, 30, or 60 days or a chosen date. Credit days count from the latest delivery. 'Pay now' leaves the order unpaid until you record the payment.",
       },
       {
         title: "Add Lines & Allocate Stock",
         description:
           "On the Sales Order detail page, add salable items and allocate available warehouse stock to each line.",
+      },
+      {
+        title: "Issue the Order Within the Credit Limit",
+        description:
+          "Click 'Issue Order'. If the unpaid balance would take the customer above the credit limit, record a payment or have a user with the ORDER:CREDIT_APPROVE permission approve the order with a reason. The limit is checked again when the order total increases, when a shipment is completed, and when services are delivered.",
       },
       {
         title: "Ship & Print Invoice",

@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiFetch, type AppointmentView } from "@ims/api-client";
+import { apiFetch, ApiError, type AppointmentView } from "@ims/api-client";
 import { AppointmentCheckoutDialog } from "@/components/appointments/checkout-dialog";
 import { renderWithQueryClient } from "@/test-utils/render";
 import { computeCheckoutTotals, useCheckoutAccess } from "@/components/appointments/checkout-helpers";
@@ -102,6 +102,32 @@ describe("appointment checkout", () => {
       }
       return Promise.resolve({ content: [goods], number: 0, totalPages: 1 });
     }) as typeof apiFetch);
+  });
+
+  it("asks for an approval when the balance exceeds the credit limit", async () => {
+    permissions.push("ORDER:CREDIT_APPROVE");
+    const base = api.getMockImplementation()!;
+    api.mockImplementation(((url: string, init?: RequestInit) => {
+      if (url.endsWith("/checkout") && !JSON.parse(String(init!.body)).creditApprovalReason) {
+        return Promise.reject(
+          new ApiError(422, "CREDIT_LIMIT_EXCEEDED", "Above the limit", undefined, undefined, {
+            currency: "LKR", creditLimit: 1000, creditUsed: 800, orderBalance: 500, exceededBy: 300, approvalAmount: 500,
+          })
+        );
+      }
+      return base(url, init);
+    }) as typeof apiFetch);
+    const onCheckedOut = open(client);
+    type("Payment amount 1", "3000");
+    fireEvent.click(submit());
+    expect(await screen.findByText(/LKR 300.00 above the credit limit/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and Continue" })).toBeDisabled();
+    type("Reason for approval", "Regular client");
+    fireEvent.click(screen.getByRole("button", { name: "Approve and Continue" }));
+    await waitFor(() => expect(onCheckedOut).toHaveBeenCalled());
+    const calls = api.mock.calls.filter(([u]) => String(u).endsWith("/checkout"));
+    expect(JSON.parse(String(calls[1][1]!.body))).toMatchObject({ creditApprovalReason: "Regular client" });
+    expect(calls[1][1]!.idempotencyKey).not.toBe(calls[0][1]!.idempotencyKey);
   });
 
   it("sends the account of each payment once the books have started", async () => {

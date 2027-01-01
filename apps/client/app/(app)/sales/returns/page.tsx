@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   PageResponse,
@@ -35,12 +35,13 @@ import {
   resolveCompanyOption,
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Plus } from "lucide-react";
 
-export default function CustomerReturnsPage() {
+function CustomerReturnsPageContent() {
   const router = useRouter();
   const { me, hasPermission } = useEntitlements();
 
@@ -48,11 +49,36 @@ export default function CustomerReturnsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/sales/returns",
+    sortable: [
+      "reference",
+      "customerName",
+      "description",
+      "status",
+      "resolutionType",
+      "returnCreditTotal",
+      "targetDate",
+    ],
+    filters: {
+      status: oneOf(["PENDING", "IN_PROGRESS", "COMPLETE", "CANCELLED"]),
+    },
+    ready: !loading && rmaPage !== null,
+  });
+  const statusFilter = filters.status;
+  const startRequest = useLatestRequest();
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
 
@@ -91,6 +117,7 @@ export default function CustomerReturnsPage() {
   );
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -104,13 +131,15 @@ export default function CustomerReturnsPage() {
       const returns = await apiFetch<PageResponse<ReturnOrderView>>(
         `/api/v1/return-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(returns.totalElements)) return;
       setRmaPage(returns);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load return orders");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -234,18 +263,14 @@ export default function CustomerReturnsPage() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search RMA reference or customer…"
           hideActionsOnMobile
           filters={
             <Select
               value={statusFilter || "__all__"}
               onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
+                setFilters({ status: val === "__all__" ? "" : val });
               }}
             >
               <SelectTrigger className="w-full sm:w-[150px]">
@@ -274,6 +299,7 @@ export default function CustomerReturnsPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             columns={rmaColumns}
             data={rmaItems}
@@ -290,17 +316,11 @@ export default function CustomerReturnsPage() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={rmaPage?.totalElements ?? rmaItems.length}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(rma) => (
               <Link href={`/sales/returns/${rma.id}`} className="block space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
@@ -390,5 +410,13 @@ export default function CustomerReturnsPage() {
         </FormModal>
       </div>
     </FeatureGate>
+  );
+}
+
+export default function CustomerReturnsPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading returns...</div>}>
+      <CustomerReturnsPageContent />
+    </React.Suspense>
   );
 }

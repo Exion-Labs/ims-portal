@@ -65,6 +65,7 @@ export function RtvDebitNoteDialog({
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr className="border-b border-zinc-300 text-xs uppercase text-zinc-500">
+            <th className="py-2 pr-2 text-left">#</th>
             <th className="py-2 text-left">Item</th>
             <th className="py-2 text-left">Serial / Lot</th>
             <th className="py-2 text-right">Qty</th>
@@ -74,8 +75,9 @@ export function RtvDebitNoteDialog({
           </tr>
         </thead>
         <tbody>
-          {rtv.lines.map((line) => (
+          {rtv.lines.map((line, idx) => (
             <tr key={line.id} className="border-b border-zinc-100">
+              <td className="py-2 pr-2 text-zinc-500">{idx + 1}</td>
               <td className="py-2">
                 <div className="font-medium">
                   {line.partIpn ? `${line.partIpn} · ` : ""}

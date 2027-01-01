@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { apiFetch, CustomerStatementView } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
+import { dueLabel } from "@/lib/payment-terms";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 
 const STATEMENT_EXTRA_CSS = `
@@ -143,7 +144,7 @@ export function CustomerStatementDialog({
                   <tr key={inv.salesOrderId}>
                     <td className="py-2 font-mono font-medium">{inv.reference}</td>
                     <td className="py-2">{inv.orderDate ?? "—"}</td>
-                    <td className="py-2">{inv.dueDate ?? "—"}</td>
+                    <td className="py-2">{dueLabel(inv) ?? "—"}</td>
                     <td className="num py-2 text-right font-mono">
                       {inv.daysOverdue > 0 ? `${inv.daysOverdue}d` : "Current"}
                     </td>

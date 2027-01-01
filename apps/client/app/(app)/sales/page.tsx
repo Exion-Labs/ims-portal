@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   CustomerFinancialSummaryView,
@@ -41,11 +41,13 @@ import {
   resolveCompanyOption,
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
 import { PaymentFilterSelect } from "@/components/payment-filter-select";
-import { dueDateForTerms, PaymentTermsFields } from "@/components/payment-terms-fields";
+import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
 import {
   isValidOrderDiscountPercent,
   ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
@@ -77,12 +79,38 @@ function SalesOrdersPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/sales",
+    sortable: [
+      "reference",
+      "customerName",
+      "description",
+      "status",
+      "paymentStatus",
+      "totalAmount",
+      "dueDate",
+    ],
+    filters: {
+      status: oneOf(["PENDING", "IN_PROGRESS", "SHIPPED", "CANCELLED"]),
+      payment: oneOf(["UNPAID", "PARTIALLY_PAID", "PAID", "OVERDUE"]),
+    },
+    ready: !loading && soPage !== null,
+  });
+  const statusFilter = filters.status;
+  const paymentFilter = filters.payment;
+  const startRequest = useLatestRequest();
 
   const [selectedCustomerSummary, setSelectedCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
 
@@ -156,6 +184,7 @@ function SalesOrdersPageContent() {
   }, [showCreate, form.customerId, currencyOverridden, me?.baseCurrency]);
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -170,13 +199,15 @@ function SalesOrdersPageContent() {
       const orders = await apiFetch<PageResponse<SalesOrderView>>(
         `/api/v1/sales-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(orders.totalElements)) return;
       setSoPage(orders);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load sales orders");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -201,7 +232,7 @@ function SalesOrdersPageContent() {
     })
       .refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS)
       .refine((v) => v.paymentTerms !== "CUSTOM" || v.dueDate, {
-        message: "Due date is required for custom terms",
+        message: "Choose the date on which payment is due",
         path: ["dueDate"],
       });
     const parsed = validateWithZod(schema, form);
@@ -306,9 +337,9 @@ function SalesOrdersPageContent() {
         cell: ({ row }) => (
           <div className="text-xs">
             <div className={row.original.overdue ? "text-[var(--status-danger-fg)] font-medium" : "text-muted-foreground"}>
-              {row.original.dueDate ?? "—"}
+              {dueLabel(row.original) ?? "—"}
             </div>
-            <div className="text-[10px] text-muted-foreground">{row.original.paymentTerms}</div>
+            <div className="text-[10px] text-muted-foreground">{termsLabel(row.original.paymentTerms)}</div>
           </div>
         ),
       },
@@ -330,10 +361,7 @@ function SalesOrdersPageContent() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search SO reference or customer PO..."
           hideActionsOnMobile
           filters={
@@ -341,8 +369,7 @@ function SalesOrdersPageContent() {
               <Select
                 value={statusFilter || "__all__"}
                 onValueChange={(val) => {
-                  setStatusFilter(val === "__all__" ? "" : val);
-                  setPageIndex(0);
+                  setFilters({ status: val === "__all__" ? "" : val });
                 }}
               >
                 <SelectTrigger className="w-full sm:w-[150px]">
@@ -359,8 +386,7 @@ function SalesOrdersPageContent() {
               <PaymentFilterSelect
                 value={paymentFilter}
                 onChange={(val) => {
-                  setPaymentFilter(val);
-                  setPageIndex(0);
+                  setFilters({ payment: val });
                 }}
               />
             </div>
@@ -379,6 +405,7 @@ function SalesOrdersPageContent() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             headerStats={[
               { label: "Total", value: soPage?.totalElements ?? 0 },
@@ -400,17 +427,11 @@ function SalesOrdersPageContent() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={soPage?.totalElements ?? items.length}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(so) => (
               <Link href={`/sales/${so.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -460,7 +481,7 @@ function SalesOrdersPageContent() {
               searchPlaceholder="Search customers…"
             />
           </FormField>
-          {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.creditLimitExceeded || selectedCustomerSummary.overdueOrderCount > 0) && (
+          {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.overdueOrderCount > 0) && (
             <Alert variant={selectedCustomerSummary.creditHold ? "destructive" : "default"}>
               <AlertDescription className="text-xs">
                 {selectedCustomerSummary.creditHold ? (
@@ -470,18 +491,18 @@ function SalesOrdersPageContent() {
                   </>
                 ) : (
                   <>
-                    <strong>Credit Warning:</strong> Open AR is {selectedCustomerSummary.defaultCurrency}{" "}
-                    {Number(selectedCustomerSummary.openReceivableInCustomerCurrency).toFixed(2)}
-                    {selectedCustomerSummary.creditLimit != null &&
-                      ` (Credit Limit: ${selectedCustomerSummary.defaultCurrency} ${Number(selectedCustomerSummary.creditLimit).toFixed(2)})`}
-                    {selectedCustomerSummary.overdueOrderCount > 0 &&
-                      ` · ${selectedCustomerSummary.overdueOrderCount} overdue invoice(s)`}
+                    <strong>Overdue Payments:</strong> This customer has{" "}
+                    {selectedCustomerSummary.overdueOrderCount} overdue invoice(s) worth{" "}
+                    {selectedCustomerSummary.defaultCurrency}{" "}
+                    {formatMoney(selectedCustomerSummary.overdueReceivableInCustomerCurrency)}.
                   </>
                 )}
               </AlertDescription>
             </Alert>
           )}
           <PaymentTermsFields
+            side="sale"
+            customer={selectedCustomerSummary}
             terms={form.paymentTerms}
             dueDate={form.dueDate}
             onTermsChange={(paymentTerms) => {

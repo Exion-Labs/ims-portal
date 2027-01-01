@@ -75,6 +75,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   REPLAY: "Replay",
   PLACE: "Place",
   ISSUE: "Issue",
+  APPROVE_CREDIT: "Approve Credit Above Limit",
   RECEIVE: "Receive",
   COMPLETE: "Complete",
   CANCEL: "Cancel",

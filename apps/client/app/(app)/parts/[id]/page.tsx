@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   apiFetch,
@@ -56,6 +56,8 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { replaceUrlParams } from "@/lib/use-list-url-state";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
@@ -70,7 +72,6 @@ import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { fetchPartOptions, resolvePartOption } from "@/lib/async-pickers";
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRightLeft,
   Building2,
   DollarSign,
@@ -181,7 +182,9 @@ export default function PartDetailPage() {
   const [bomQuantity, setBomQuantity] = useState("1");
   const [bomError, setBomError] = useState<string | null>(null);
   const [savingBom, setSavingBom] = useState(false);
-  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  // The requested tab loads its data even while it is hidden, because some tabs appear only when they have data.
+  const requestedTab = (useSearchParams().get("tab") ?? "overview") as DetailTab;
+  const setActiveTab = (tab: DetailTab) => replaceUrlParams({ tab: tab === "overview" ? null : tab });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -344,13 +347,13 @@ export default function PartDetailPage() {
       } else {
         setParentPart(null);
       }
-      await loadTabData(activeTab);
+      await loadTabData(requestedTab);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load item details");
     } finally {
       setLoading(false);
     }
-  }, [partId, activeTab, loadTabData]);
+  }, [partId, requestedTab, loadTabData]);
 
   useEffect(() => {
     loadAll();
@@ -359,9 +362,9 @@ export default function PartDetailPage() {
 
   useEffect(() => {
     if (!part) return;
-    loadTabData(activeTab);
+    loadTabData(requestedTab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, stockPageIndex, trackingPageIndex, spPageIndex, bomPageIndex, wuPageIndex, varPageIndex]);
+  }, [requestedTab, stockPageIndex, trackingPageIndex, spPageIndex, bomPageIndex, wuPageIndex, varPageIndex]);
 
   const costPrice = useMemo(() => readMetaNumber(part?.metadata, "costPrice"), [part]);
   const sellingPrice = useMemo(() => readMetaNumber(part?.metadata, "sellingPrice"), [part]);
@@ -831,19 +834,13 @@ export default function PartDetailPage() {
     { id: "notes", label: `Notes & Files (${notes.length + attachments.length})`, icon: Paperclip },
   ];
 
+  const activeTab = tabs.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";
+
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb & Action Bar */}
       <DetailPageHeader
-        backLink={
-          <Link
-            href="/parts"
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Items</span>
-          </Link>
-        }
+        backLink={<BackToListLink href="/parts">Back to Items</BackToListLink>}
         code={part.ipn}
         title={part.name}
         badges={

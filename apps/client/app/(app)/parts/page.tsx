@@ -2,9 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   CategoryView,
@@ -50,6 +49,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { idFilter, oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { usePartIpnAvailability } from "@/lib/use-sku-availability";
@@ -82,8 +82,6 @@ function emptyPartForm(itemType: ItemType = "GOODS", categoryId = "") {
 }
 
 function PartsCatalogPageContent() {
-  const searchParams = useSearchParams();
-  const initialCatId = searchParams.get("categoryId");
   const { me, hasFeature, hasPermission, refetch } = useEntitlements();
   const { editMode } = useEditMode();
   const queryClient = useQueryClient();
@@ -95,16 +93,33 @@ function PartsCatalogPageContent() {
   const [error, setError] = useState<string | null>(null);
 
   // Filters
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(initialCatId);
-  const [includeSubcategories, setIncludeSubcategories] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [quickFilter, setQuickFilter] = useState<
-    "all" | "services" | "goods" | "salable" | "purchaseable" | "trackable" | "low_stock"
-  >("all");
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/parts",
+    sortable: ["ipn", "name", "categoryPathString"],
+    filters: {
+      filter: oneOf(["all", "services", "goods", "salable", "purchaseable", "trackable", "low_stock"], "all"),
+      categoryId: idFilter,
+      subcategories: oneOf(["yes", "no"], "yes"),
+    },
+    ready: !loading && partsPage !== null,
+  });
+  const quickFilter = filters.filter;
+  const selectedCategoryId = filters.categoryId || null;
+  const includeSubcategories = filters.subcategories === "yes";
+  const startRequest = useLatestRequest();
 
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedParts, setSelectedParts] = useState<PartView[]>([]);
   const [selectionResetKey, setSelectionResetKey] = useState(0);
   const [showImporter, setShowImporter] = useState(false);
@@ -142,6 +157,7 @@ function PartsCatalogPageContent() {
   }, []);
 
   const loadParts = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -164,6 +180,7 @@ function PartsCatalogPageContent() {
       }
 
       const res = await apiFetch<PageResponse<PartView>>(`/api/v1/parts?${params.toString()}`);
+      if (!isCurrent() || clampPage(res.totalElements)) return;
       setPartsPage(res);
       if (res.content.length > 0) {
         try {
@@ -174,17 +191,18 @@ function PartsCatalogPageContent() {
               body: JSON.stringify({ partIds: res.content.map((p) => p.id) }),
             }
           );
-          setStockSummaries(summaries);
+          if (isCurrent()) setStockSummaries(summaries);
         } catch {
           setStockSummaries({});
         }
       }
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load items");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, selectedCategoryId, includeSubcategories, quickFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, selectedCategoryId, includeSubcategories, quickFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadMetadata();
@@ -384,7 +402,7 @@ function PartsCatalogPageContent() {
         method: "DELETE",
       });
       if (selectedCategoryId === category.id) {
-        setSelectedCategoryId(null);
+        setFilters({ categoryId: "" });
       }
       toast.success("Category deleted", { description: category.name });
       await Promise.all([loadMetadata(), loadParts()]);
@@ -569,14 +587,12 @@ function PartsCatalogPageContent() {
             nodes={categoryTreeNodes}
             selectedId={selectedCategoryId}
             onSelect={(id) => {
-              setSelectedCategoryId(id);
-              setPageIndex(0);
+              setFilters({ categoryId: id ?? "" });
             }}
             includeSubtree={includeSubcategories}
             includeSubtreeLabel="Include subcategories"
             onToggleIncludeSubtree={(checked) => {
-              setIncludeSubcategories(checked);
-              setPageIndex(0);
+              setFilters({ subcategories: checked ? "yes" : "no" });
             }}
             canCreate={hasPermission("PART:CREATE")}
             canEdit={editMode}
@@ -640,10 +656,7 @@ function PartsCatalogPageContent() {
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-9 lg:h-full lg:min-h-0">
           <ListToolbar
             searchQuery={searchQuery}
-            onSearchChange={(val) => {
-              setSearchQuery(val);
-              setPageIndex(0);
-            }}
+            onSearchChange={setSearchQuery}
             searchPlaceholder="Search SKU or item…"
             filters={
               <FilterChipGroup
@@ -658,8 +671,7 @@ function PartsCatalogPageContent() {
                 ]}
                 isSelected={(id) => quickFilter === id}
                 onToggle={(id) => {
-                  setQuickFilter(id as typeof quickFilter);
-                  setPageIndex(0);
+                  setFilters({ filter: id });
                 }}
               />
             }
@@ -701,6 +713,7 @@ function PartsCatalogPageContent() {
             <ErrorState message={error} onRetry={loadParts} />
           ) : (
             <DataTable
+              showRowNumbers
               fillHeight
               columns={columns}
               data={displayedParts}
@@ -720,17 +733,11 @@ function PartsCatalogPageContent() {
               selectionResetKey={selectionResetKey}
               pageIndex={pageIndex}
               pageSize={pageSize}
-              onPageSizeChange={(next) => {
-                setPageSize(next);
-                setPageIndex(0);
-              }}
+              onPageSizeChange={setPageSize}
               totalCount={partsPage?.totalElements}
               onPageChange={setPageIndex}
               sorting={sorting}
-              onSortingChange={(next) => {
-                setSorting(next);
-                setPageIndex(0);
-              }}
+              onSortingChange={setSorting}
               renderMobileCard={(p) => {
                 const summary = stockSummaries[p.id];
                 const inStock = Number(summary?.inStock ?? 0);

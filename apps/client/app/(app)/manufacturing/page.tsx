@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   BuildOrderView,
@@ -35,12 +35,13 @@ import {
   resolveLocationOption,
   resolvePartOption,
 } from "@/lib/async-pickers";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 
-export default function ManufacturingPage() {
+function ManufacturingPageContent() {
   const router = useRouter();
   const { hasPermission } = useEntitlements();
 
@@ -48,11 +49,28 @@ export default function ManufacturingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/manufacturing",
+    sortable: ["reference", "title", "status", "destinationLocationPath", "targetDate"],
+    filters: {
+      status: oneOf(["PENDING", "PRODUCTION", "COMPLETE", "CANCELLED"]),
+    },
+    ready: !loading && buildPage !== null,
+  });
+  const statusFilter = filters.status;
+  const startRequest = useLatestRequest();
 
   const fetchAssemblyParts = useMemo(() => fetchPartOptions({ assembly: true }), []);
 
@@ -71,6 +89,7 @@ export default function ManufacturingPage() {
   const [creatingBuild, setCreatingBuild] = useState(false);
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -86,13 +105,15 @@ export default function ManufacturingPage() {
       const builds = await apiFetch<PageResponse<BuildOrderView>>(
         `/api/v1/builds?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(builds.totalElements)) return;
       setBuildPage(builds);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load build orders");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -215,18 +236,14 @@ export default function ManufacturingPage() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search BO reference, title, or assembly..."
           hideActionsOnMobile
           filters={
             <Select
               value={statusFilter || "__all__"}
               onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
+                setFilters({ status: val === "__all__" ? "" : val });
               }}
             >
               <SelectTrigger className="w-[160px]">
@@ -255,6 +272,7 @@ export default function ManufacturingPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             headerStats={[
               { label: "Total", value: buildPage?.totalElements ?? 0 },
@@ -275,17 +293,11 @@ export default function ManufacturingPage() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={buildPage?.totalElements ?? items.length}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(b) => (
               <Link href={`/manufacturing/${b.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -403,5 +415,13 @@ export default function ManufacturingPage() {
         </FormModal>
       </div>
     </FeatureGate>
+  );
+}
+
+export default function ManufacturingPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading build orders...</div>}>
+      <ManufacturingPageContent />
+    </React.Suspense>
   );
 }

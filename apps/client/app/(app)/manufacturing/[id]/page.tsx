@@ -30,13 +30,13 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useOrderAction } from "@/lib/use-order-action";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import {
-  ArrowLeft,
   CheckCircle2,
   Factory,
   Layers,
@@ -203,14 +203,7 @@ export default function BuildOrderDetailPage() {
     <FeatureGate feature="MANUFACTURING" fallback="not-in-plan">
       <div className="space-y-6">
         <DetailPageHeader
-          backLink={
-            <Link
-              href="/manufacturing"
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Manufacturing
-            </Link>
-          }
+          backLink={<BackToListLink href="/manufacturing">Back to Manufacturing</BackToListLink>}
           icon={<Factory className="h-5 w-5 text-primary" />}
           code={build.reference}
           title={build.title || build.partName}

@@ -35,6 +35,7 @@ import {
   toastApiError,
   validateWithZod,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
@@ -53,7 +54,6 @@ import {
   resolveStockItemOption,
 } from "@/lib/async-pickers";
 import {
-  ArrowLeft,
   ArrowRightLeft,
   CheckCircle2,
   CreditCard,
@@ -208,14 +208,7 @@ export default function ReturnOrderDetailPage() {
     <FeatureGate feature="RETURNS" fallback="not-in-plan">
       <div className="space-y-6">
         <DetailPageHeader
-          backLink={
-            <Link
-              href="/sales?tab=returns"
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Returns (RMA)
-            </Link>
-          }
+          backLink={<BackToListLink href="/sales/returns">Back to Returns (RMA)</BackToListLink>}
           icon={<RotateCcw className="h-5 w-5 text-primary" />}
           code={rma.reference}
           title={rma.customerName}
@@ -483,6 +476,7 @@ export default function ReturnOrderDetailPage() {
           </div>
 
           <ResponsiveSubTable
+            showRowNumbers
             data={rma.lines}
             getRowKey={(line) => line.id}
             emptyTitle="No return lines yet."
