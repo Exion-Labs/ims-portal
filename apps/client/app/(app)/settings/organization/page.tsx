@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { apiFetch, TenantSettingView } from "@ims/api-client";
+import { apiFetch, BillStyle, TenantSettingView } from "@ims/api-client";
 import {
   Alert,
   AlertDescription,
@@ -12,6 +12,12 @@ import {
   getApiFieldErrors,
   ianaTimezoneSchema,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
   toast,
   toastApiError,
   trimmedRequired,
@@ -25,12 +31,19 @@ import { useQuery } from "@tanstack/react-query";
 const orgSchema = z.object({
   name: trimmedRequired("Organization Name", 200),
   timezone: ianaTimezoneSchema,
+  address: z.string().trim().max(500, "Address must be at most 500 characters"),
+  phone: z.string().trim().max(80, "Phone Number must be at most 80 characters"),
+  billTerms: z.string().trim().max(2000, "Terms & Conditions must be at most 2000 characters"),
+  billStyle: z.enum(["STANDARD", "CASH_CREDIT_MEMO"]),
 });
+
+const EMPTY_BILL = { address: "", phone: "", billTerms: "", billStyle: "STANDARD" as BillStyle };
 
 export default function OrganizationSettingsPage() {
   const { me, refetch } = useEntitlements();
   const [name, setName] = useState("");
   const [timezone, setTimezone] = useState("UTC");
+  const [bill, setBill] = useState(EMPTY_BILL);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -53,6 +66,24 @@ export default function OrganizationSettingsPage() {
     queryFn: () => apiFetch<TenantSettingView[]>("/api/v1/settings/kv"),
   });
 
+  const savedBill = useMemo(
+    () => ({
+      address: me?.tenantAddress ?? "",
+      phone: me?.tenantPhone ?? "",
+      billTerms: me?.billTerms ?? "",
+      billStyle: me?.billStyle ?? "STANDARD",
+    }),
+    [me?.tenantAddress, me?.tenantPhone, me?.billTerms, me?.billStyle]
+  );
+
+  useEffect(() => setBill(savedBill), [savedBill]);
+
+  function editBill(change: Partial<typeof EMPTY_BILL>) {
+    setBill((prev) => ({ ...prev, ...change }));
+    setSavedBanner(false);
+    setFieldErrors((p) => ({ ...p, ...Object.fromEntries(Object.keys(change).map((key) => [key, ""])) }));
+  }
+
   useEffect(() => {
     if (me) {
       setName(me.tenantName);
@@ -62,11 +93,16 @@ export default function OrganizationSettingsPage() {
 
   const isDirty =
     Boolean(me) &&
-    (name.trim() !== me!.tenantName || timezone !== me!.timezone);
+    (name.trim() !== me!.tenantName ||
+      timezone !== me!.timezone ||
+      bill.address.trim() !== savedBill.address ||
+      bill.phone.trim() !== savedBill.phone ||
+      bill.billTerms.trim() !== savedBill.billTerms ||
+      bill.billStyle !== savedBill.billStyle);
 
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = validateWithZod(orgSchema, { name, timezone });
+    const parsed = validateWithZod(orgSchema, { name, timezone, ...bill });
     if (!parsed.ok) {
       setFieldErrors(parsed.fieldErrors);
       return;
@@ -174,6 +210,61 @@ export default function OrganizationSettingsPage() {
                 disabled
                 value={me ? getVerticalDisplayName(me.businessVertical) : ""}
                 className="bg-background text-muted-foreground"
+              />
+            </FormField>
+          </div>
+
+          <h3 className="mt-6 text-[14px] font-semibold text-foreground">Bill Details</h3>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Printed on customer bills and on the PDF that you share.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <FormField label="Address" htmlFor="org-address" error={fieldErrors.address}>
+              <Textarea
+                id="org-address"
+                rows={3}
+                maxLength={500}
+                value={bill.address}
+                onChange={(e) => editBill({ address: e.target.value })}
+              />
+            </FormField>
+
+            <div className="space-y-4">
+              <FormField label="Phone Number" htmlFor="org-phone" error={fieldErrors.phone}>
+                <Input
+                  id="org-phone"
+                  type="text"
+                  maxLength={80}
+                  value={bill.phone}
+                  onChange={(e) => editBill({ phone: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Bill Style" htmlFor="org-bill-style" error={fieldErrors.billStyle}>
+                <Select value={bill.billStyle} onValueChange={(val) => editBill({ billStyle: val as BillStyle })}>
+                  <SelectTrigger id="org-bill-style">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="STANDARD">Standard Invoice</SelectItem>
+                    <SelectItem value="CASH_CREDIT_MEMO">Cash/Credit Memo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
+            </div>
+
+            <FormField
+              label="Terms & Conditions"
+              htmlFor="org-bill-terms"
+              hint="Printed at the bottom of the Cash/Credit Memo. Put each term on its own line."
+              className="sm:col-span-2"
+              error={fieldErrors.billTerms}
+            >
+              <Textarea
+                id="org-bill-terms"
+                rows={5}
+                maxLength={2000}
+                value={bill.billTerms}
+                onChange={(e) => editBill({ billTerms: e.target.value })}
               />
             </FormField>
           </div>

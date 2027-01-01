@@ -298,6 +298,9 @@ describe("settings pages", () => {
       fireEvent.change(screen.getByLabelText(/Organization Name/i), {
         target: { value: "Acme Global" },
       });
+      fireEvent.change(screen.getByLabelText("Address"), { target: { value: "1 Main Road\nKandy " } });
+      fireEvent.change(screen.getByLabelText("Phone Number"), { target: { value: "077 1234567" } });
+      fireEvent.change(screen.getByLabelText("Terms & Conditions"), { target: { value: "No returns." } });
 
       expect(screen.getByLabelText(/Base Currency/i)).toBeDisabled();
       expect(screen.getByLabelText(/Business Type/i)).toBeDisabled();
@@ -314,6 +317,10 @@ describe("settings pages", () => {
             body: JSON.stringify({
               name: "Acme Global",
               timezone: "UTC",
+              address: "1 Main Road\nKandy",
+              phone: "077 1234567",
+              billTerms: "No returns.",
+              billStyle: "STANDARD",
             }),
           })
         );

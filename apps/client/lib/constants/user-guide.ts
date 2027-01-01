@@ -560,6 +560,11 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
           "Click your user avatar in the top-right header and choose 'Tenant Settings' or 'Personal information' to open Settings.",
       },
       {
+        title: "Bill Details",
+        description:
+          "Under Organization, enter the address, phone number, and terms and conditions that appear on customer bills. Set Bill Style to 'Cash/Credit Memo' for a compact bill with the salesman, the total in words, and signature lines.",
+      },
+      {
         title: "Users & Roles",
         description:
           "Invite team members under Users & Invitations and control granular module permissions under Roles & Permissions.",

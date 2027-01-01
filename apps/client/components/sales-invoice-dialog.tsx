@@ -11,6 +11,7 @@ import {
 import { formatMoney } from "@ims/ui";
 import { dueLabel, termsLabel } from "@/lib/payment-terms";
 import { customerLabel } from "@/lib/walk-in";
+import { BillShop, CashCreditMemo } from "@/components/cash-credit-memo";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 
@@ -20,6 +21,8 @@ export interface SalesInvoiceDialogProps {
   order: SalesOrderView;
   sellerName: string;
   businessVertical?: string | null;
+  /** Shop details and bill style from the organization settings. */
+  shop?: BillShop | null;
 }
 
 export function SalesInvoiceDialog({
@@ -28,6 +31,7 @@ export function SalesInvoiceDialog({
   order,
   sellerName,
   businessVertical,
+  shop,
 }: SalesInvoiceDialogProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [customer, setCustomer] = useState<CompanyView | null>(null);
@@ -92,11 +96,26 @@ export function SalesInvoiceDialog({
       shareTitle={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber}`}
       shareText={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber} for ${customerLabel(order)} (${order.currency} ${formatMoney(grandTotal)})`}
     >
+      {shop?.billStyle === "CASH_CREDIT_MEMO" ? (
+        <CashCreditMemo
+          order={order}
+          shop={shop}
+          sellerName={sellerName}
+          address={order.guestName ? null : primaryAddress}
+          invoiceNumber={invoiceNumber}
+          invoiceDate={invoiceDate}
+        />
+      ) : (
+        <>
       <div className="doc-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-5">
         <div>
           <div className="doc-org text-xl font-bold text-gray-900">
             {sellerName || "IMS Store"}
           </div>
+          {shop?.tenantAddress && (
+            <div className="text-xs text-gray-600" style={{ whiteSpace: "pre-line" }}>{shop.tenantAddress}</div>
+          )}
+          {shop?.tenantPhone && <div className="text-xs text-gray-600">Tel: {shop.tenantPhone}</div>}
         </div>
         <div className="text-right">
           <div className="doc-title text-xl font-bold tracking-wider text-gray-900">
@@ -277,6 +296,8 @@ export function SalesInvoiceDialog({
         <span>Thank you for your business!</span>
         <span>Status: {getSalesOrderStatusLabel(order.status, businessVertical)}</span>
       </div>
+        </>
+      )}
     </PrintDocumentDialog>
   );
 }

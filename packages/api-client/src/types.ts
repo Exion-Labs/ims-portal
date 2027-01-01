@@ -56,6 +56,8 @@ export interface ResolvedDashboardResponse {
   availableWidgets: CatalogWidgetMeta[];
 }
 
+export type BillStyle = "STANDARD" | "CASH_CREDIT_MEMO";
+
 export interface MeResponse {
   userId: string;
   email: string;
@@ -66,6 +68,11 @@ export interface MeResponse {
   baseCurrency: string;
   timezone: string;
   businessVertical: BusinessVertical;
+  tenantAddress?: string | null;
+  tenantPhone?: string | null;
+  /** Terms and conditions printed on the customer bill. */
+  billTerms?: string | null;
+  billStyle?: BillStyle;
   permissions: string[];
   planCode: string;
   planName: string;
@@ -380,6 +387,8 @@ export interface SalesOrderView {
   /** Date of the latest shipment or service delivery. */
   lastDeliveryDate?: string | null;
   creditApproval?: CreditApprovalView | null;
+  /** The user who created the order. Empty on orders from before this was recorded. */
+  salespersonName?: string | null;
   /** Set only on a walk-in order, which belongs to a shared company record. */
   guestName?: string | null;
   guestPhone?: string | null;
