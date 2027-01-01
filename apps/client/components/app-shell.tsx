@@ -61,7 +61,7 @@ import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { useCurrentRecordTitle } from "@/lib/record-title";
 import { toggleColorMode, useTheme } from "@/lib/theme";
 import { clearListStates, markReturningTo } from "@/lib/list-return-state";
-import { ListLink } from "./back-to-list-link";
+import { ListLink, useReturnTo } from "./back-to-list-link";
 import { CommandPalette } from "./command-palette";
 import { HelpDrawer } from "./help-drawer";
 import { NotificationBell } from "./notification-bell";
@@ -100,6 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [lastWorkspacePath, setLastWorkspacePath] = useState("/");
   const [searchShortcut, setSearchShortcut] = useState("Ctrl K");
   const recordTitle = useCurrentRecordTitle();
+  const returnTo = useReturnTo();
 
   const isSettingsMode = pathname.startsWith("/settings");
 
@@ -481,8 +482,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {currentPage.isRecord ? (
                 <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
                   <ListLink
-                    href={currentPage.href}
-                    aria-label={currentPage.label}
+                    href={returnTo?.href ?? currentPage.href}
+                    aria-label={returnTo?.label ?? currentPage.label}
                     className="-ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground lg:hidden"
                   >
                     <ArrowLeft className="h-[18px] w-[18px]" />

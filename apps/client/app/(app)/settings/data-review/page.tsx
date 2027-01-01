@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { apiFetch, type DataReviewItemView, type StockValuationView } from "@ims/api-client";
 import { Button, DataTable, ErrorState, formatMoney } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { DataReviewDialog } from "@/components/data-review-dialog";
 import { DATA_REVIEW_TYPES } from "@/lib/data-review";
 import { useEntitlements } from "@/lib/entitlements";
@@ -42,12 +43,12 @@ export default function DataReviewPage() {
         header: "Record",
         cell: ({ row }) => (
           <div>
-            <Link
+            <RecordLink
               href={DATA_REVIEW_TYPES[row.original.type].href(row.original.documentId)}
               className="font-mono font-medium text-primary hover:underline"
             >
               {row.original.reference}
-            </Link>
+            </RecordLink>
             <div className="text-[12px] text-muted-foreground">{row.original.description}</div>
           </div>
         ),

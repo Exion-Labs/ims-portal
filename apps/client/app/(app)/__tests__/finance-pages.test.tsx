@@ -14,6 +14,7 @@ import FinanceSettingsPage from "../settings/finance/page";
 const state = vi.hoisted(() => ({ permissions: [] as string[], report: "balance-sheet" }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useParams: () => ({ report: state.report, id: "c1" }),
   useSearchParams: () => new URLSearchParams("from=2027-04-01&to=2027-04-30"),
@@ -128,7 +129,7 @@ describe("finance setup", () => {
     expect(screen.getAllByText("Not entered")).toHaveLength(3);
     expect(screen.queryByText(/Owner's share/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start the Books" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: "PO-1, Supplier" })).toHaveAttribute("href", "/purchasing/po1");
+    expect(screen.getByRole("link", { name: "PO-1, Supplier" })).toHaveAttribute("href", expect.stringMatching(/^\/purchasing\/po1\?returnTo=/));
   });
 
   it("adds the first account on the setup page and keeps the other answers", async () => {
@@ -291,7 +292,7 @@ it("lists what is owed to each supplier with the order behind it", async () => {
   };
   responses["/payables-aging"] = report;
   renderWithQueryClient(<PayablesPage />);
-  expect(await screen.findByRole("link", { name: "PO-1" })).toHaveAttribute("href", "/purchasing/po1");
+  expect(await screen.findByRole("link", { name: "PO-1" })).toHaveAttribute("href", expect.stringMatching(/^\/purchasing\/po1\?returnTo=/));
   expect(screen.getByText("10 days overdue")).toBeInTheDocument();
 });
 

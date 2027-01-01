@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { StatusBadge } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { getStatusTone } from "@/components/order-status-badge";
 import { DashboardAppointmentsWidget } from "@/components/appointments/dashboard-appointments-widget";
 import { useDashboardData } from "../dashboard-data-context";
@@ -73,7 +74,7 @@ export function RecentOrdersPanel({ title }: { title?: string }) {
       ) : (
         <div className="divide-y divide-border">
           {d.recentOrders.map((order) => (
-            <Link
+            <RecordLink
               key={`${order.kind}-${order.id}`}
               href={order.href}
               className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-muted/40"
@@ -96,7 +97,7 @@ export function RecentOrdersPanel({ title }: { title?: string }) {
               <div className="shrink-0 font-mono text-[13px] font-medium tabular-nums text-foreground">
                 {formatOrderAmount(order.amount, order.currency)}
               </div>
-            </Link>
+            </RecordLink>
           ))}
         </div>
       )}
@@ -146,7 +147,7 @@ export function LowStockListPanel({ title }: { title?: string }) {
       ) : (
         <div className="divide-y divide-border">
           {d.lowStockAlerts.items.slice(0, 6).map((item) => (
-            <Link
+            <RecordLink
               key={item.id}
               href={`/parts/${item.id}`}
               className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-muted/40"
@@ -169,7 +170,7 @@ export function LowStockListPanel({ title }: { title?: string }) {
                   showDot={false}
                 />
               </div>
-            </Link>
+            </RecordLink>
           ))}
         </div>
       )}

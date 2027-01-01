@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StockSummaryPopover } from "../stock-summary-popover";
 import { PurchaseOrderBulkReceiveDialog } from "../purchase-order-bulk-receive-dialog";
 
+vi.mock("next/navigation", async () => (await import("@/test-utils/navigation")).navigationMock);
+
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false } },

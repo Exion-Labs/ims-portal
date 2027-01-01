@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   apiFetch,
@@ -35,6 +34,7 @@ import {
   toastApiError,
   validateWithZod,
 } from "@ims/ui";
+import { RecordLink, useRecordHref } from "@/components/record-link";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useMoneyAccount } from "@/components/finance/money-account-field";
@@ -72,6 +72,7 @@ const isMoneySettlement = (type: string) => type === "CUSTOMER_REFUND" || type =
 export default function ReturnOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const recordHref = useRecordHref();
   const rmaId = params.id;
   const { me, hasPermission, hasFeature } = useEntitlements();
 
@@ -225,14 +226,14 @@ export default function ReturnOrderDetailPage() {
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <span>Resolution: <strong>{rma.resolutionType}</strong></span>
               {rma.salesOrderId && (
-                <Link href={`/sales/${rma.salesOrderId}`} className="text-primary hover:underline">
+                <RecordLink href={`/sales/${rma.salesOrderId}`} className="text-primary hover:underline">
                   Orig SO: {rma.salesOrderReference ?? "View"} →
-                </Link>
+                </RecordLink>
               )}
               {rma.replacementSalesOrderId && (
-                <Link href={`/sales/${rma.replacementSalesOrderId}`} className="text-primary hover:underline">
+                <RecordLink href={`/sales/${rma.replacementSalesOrderId}`} className="text-primary hover:underline">
                   Replacement SO: {rma.replacementSalesOrderReference ?? "View"} →
-                </Link>
+                </RecordLink>
               )}
             </div>
           }
@@ -489,10 +490,10 @@ export default function ReturnOrderDetailPage() {
                 header: "Part / Lot",
                 cell: (line) => (
                   <div>
-                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
-                    </Link>
+                    </RecordLink>
                     <div className="font-mono text-xs text-muted-foreground">
                       {line.serialNumber
                         ? `SN: ${line.serialNumber}`
@@ -539,12 +540,12 @@ export default function ReturnOrderDetailPage() {
                     <OrderStatusBadge status={line.outcome} />
                     {line.linkedRtv && (
                       <div>
-                        <Link
+                        <RecordLink
                           href={`/purchasing/returns/${line.linkedRtv.rtvId}`}
                           className="font-mono text-[11px] text-primary hover:underline"
                         >
                           RTV: {line.linkedRtv.rtvReference} ({line.linkedRtv.rtvStatus})
-                        </Link>
+                        </RecordLink>
                       </div>
                     )}
                   </div>
@@ -628,10 +629,10 @@ export default function ReturnOrderDetailPage() {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
-                    </Link>
+                    </RecordLink>
                     <div className="font-mono text-xs text-muted-foreground">
                       {line.serialNumber ? `SN: ${line.serialNumber}` : line.batchCode ? `Lot: ${line.batchCode}` : "Counter Return"}
                     </div>
@@ -936,7 +937,7 @@ export default function ReturnOrderDetailPage() {
               });
               setShowReplacementModal(false);
               if (replacementMode === "create" && updated.replacementSalesOrderId) {
-                router.push(`/sales/${updated.replacementSalesOrderId}`);
+                router.push(recordHref(`/sales/${updated.replacementSalesOrderId}`));
               }
             }, "Replacement order linked");
           }}
@@ -1111,7 +1112,7 @@ export default function ReturnOrderDetailPage() {
                 }),
               });
               setRtvSourceLine(null);
-              router.push(`/purchasing/returns/${created.id}`);
+              router.push(recordHref(`/purchasing/returns/${created.id}`));
             }, "Supplier return (RTV) created");
           }}
         >

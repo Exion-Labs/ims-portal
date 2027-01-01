@@ -12,7 +12,7 @@ import { DashboardDataProvider, useDashboardData } from "@/components/dashboard/
 const me = { baseCurrency: "LKR", businessVertical: "TRADE", fullName: "Maya" };
 let permissions: string[] = [];
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/entitlements", () => ({
   FeatureGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useEntitlements: () => ({

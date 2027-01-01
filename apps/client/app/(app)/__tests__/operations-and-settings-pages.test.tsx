@@ -9,6 +9,7 @@ import UsersSettingsPage from "../settings/users/page";
 import HelpPage from "../help/page";
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));

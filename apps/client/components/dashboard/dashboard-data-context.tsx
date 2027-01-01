@@ -134,7 +134,6 @@ export interface DashboardDataContextValue {
   orderVolume30Days: { days: OrderVolumeDay[]; totalOrders: number; yMax: number; yStep: number };
   recentSoSpark: number[];
   recentPoSpark: number[];
-  combinedOrderSpark: number[];
   recentOrders: RecentOrderItem[];
 }
 
@@ -350,7 +349,7 @@ export function DashboardDataProvider({
     return { days, totalOrders, yMax, yStep };
   }, [salesOrders, purchaseOrders]);
 
-  const { recentSoSpark, recentPoSpark, combinedOrderSpark } = useMemo(() => {
+  const { recentSoSpark, recentPoSpark } = useMemo(() => {
     const bucket = (arr: number[]) => {
       const out: number[] = [];
       for (let i = 0; i < arr.length; i += 3) {
@@ -361,7 +360,6 @@ export function DashboardDataProvider({
     return {
       recentSoSpark: bucket(orderVolume30Days.days.map((d) => d.so)),
       recentPoSpark: bucket(orderVolume30Days.days.map((d) => d.po)),
-      combinedOrderSpark: bucket(orderVolume30Days.days.map((d) => d.so + d.po)),
     };
   }, [orderVolume30Days.days]);
 
@@ -440,7 +438,6 @@ export function DashboardDataProvider({
     orderVolume30Days,
     recentSoSpark,
     recentPoSpark,
-    combinedOrderSpark,
     recentOrders,
   };
 

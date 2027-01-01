@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
@@ -30,6 +29,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
@@ -211,10 +211,10 @@ export default function BuildOrderDetailPage() {
           subtitle={
             <>
               Assembly:{" "}
-              <Link href={`/parts/${build.partId}`} className="font-medium text-primary hover:underline">
+              <RecordLink href={`/parts/${build.partId}`} className="font-medium text-primary hover:underline">
                 {build.partIpn ? `${build.partIpn} · ` : ""}
                 {build.partName}
-              </Link>
+              </RecordLink>
             </>
           }
           actions={
@@ -334,10 +334,10 @@ export default function BuildOrderDetailPage() {
                 header: "Component",
                 cell: (line) => (
                   <div className="space-y-1">
-                    <Link href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
                       {line.subPartIpn ? `${line.subPartIpn} · ` : ""}
                       {line.subPartName}
-                    </Link>
+                    </RecordLink>
                     {line.allocations.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 text-xs">
                         {line.allocations.map((a) => (
@@ -401,10 +401,10 @@ export default function BuildOrderDetailPage() {
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <Link href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.subPartId}`} className="font-medium text-primary hover:underline">
                       {line.subPartIpn ? `${line.subPartIpn} · ` : ""}
                       {line.subPartName}
-                    </Link>
+                    </RecordLink>
                     {line.reference && (
                       <div className="font-mono text-xs text-muted-foreground">Ref: {line.reference}</div>
                     )}

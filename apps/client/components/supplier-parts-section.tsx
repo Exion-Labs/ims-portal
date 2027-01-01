@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useState } from "react";
-import Link from "next/link";
+import { RecordLink } from "./record-link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   apiFetch,
@@ -427,12 +427,12 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             key: "supplier",
             header: "Supplier",
             cell: (sp: SupplierPartView) => (
-              <Link
+              <RecordLink
                 href={`/companies/${sp.supplierId}`}
                 className="font-medium text-primary hover:underline"
               >
                 {sp.supplierName}
-              </Link>
+              </RecordLink>
             ),
           },
           {
@@ -452,12 +452,12 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             header: "Internal Part",
             cell: (sp: SupplierPartView) => (
               <div>
-                <Link
+                <RecordLink
                   href={`/parts/${sp.partId}`}
                   className="font-mono text-primary hover:underline"
                 >
                   {sp.partIpn}
-                </Link>
+                </RecordLink>
                 <span className="ml-2 text-[12px] text-muted-foreground">{sp.partName}</span>
               </div>
             ),
@@ -580,20 +580,20 @@ export function SupplierPartsSection(props: SupplierPartsSectionProps) {
             </div>
             <div>
               {props.mode === "by-part" ? (
-                <Link
+                <RecordLink
                   href={`/companies/${sp.supplierId}`}
                   className="font-medium text-primary hover:underline"
                 >
                   {sp.supplierName}
-                </Link>
+                </RecordLink>
               ) : (
                 <>
-                  <Link
+                  <RecordLink
                     href={`/parts/${sp.partId}`}
                     className="font-mono text-primary hover:underline"
                   >
                     {sp.partIpn}
-                  </Link>
+                  </RecordLink>
                   <span className="ml-2 text-[12px] text-muted-foreground">{sp.partName}</span>
                 </>
               )}

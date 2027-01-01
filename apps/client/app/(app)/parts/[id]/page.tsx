@@ -56,11 +56,14 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { PartCostHint, PartPricing } from "@/components/part-pricing";
+import { RecordLink, useRecordHref } from "@/components/record-link";
 import { replaceUrlParams } from "@/lib/use-list-url-state";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
+import { PART_COST_FIGURES_KEY } from "@/lib/part-cost-figures";
 import { canEnterAddedUnitCost } from "@/lib/stock-cost";
 import { StockSourceField } from "@/components/stock-source-field";
 import { AddedUnitCostField } from "@/components/added-unit-cost-field";
@@ -142,6 +145,7 @@ function nextAvailableVariantSku(baseIpn: string, variants: PartView[]): string 
 export default function PartDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const recordHref = useRecordHref();
   const queryClient = useQueryClient();
   const partId = params.id;
   const { me, hasPermission, hasFeature } = useEntitlements();
@@ -330,6 +334,7 @@ export default function PartDetailPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
+    void queryClient.invalidateQueries({ queryKey: [PART_COST_FIGURES_KEY, partId] });
     try {
       const [p, cats, summary] = await Promise.all([
         apiFetch<PartView>(`/api/v1/parts/${partId}`),
@@ -353,7 +358,7 @@ export default function PartDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [partId, requestedTab, loadTabData]);
+  }, [partId, requestedTab, loadTabData, queryClient]);
 
   useEffect(() => {
     loadAll();
@@ -378,11 +383,6 @@ export default function PartDetailPage() {
     () => readMetaString(part?.metadata, "barcode", part?.ipn ?? ""),
     [part]
   );
-
-  const grossMarginPct = useMemo(() => {
-    if (sellingPrice === null || sellingPrice <= 0 || costPrice === null) return null;
-    return ((sellingPrice - costPrice) / sellingPrice) * 100;
-  }, [costPrice, sellingPrice]);
 
   const isLowStock = useMemo(() => {
     if (!part || !stockSummary) return false;
@@ -684,7 +684,7 @@ export default function PartDetailPage() {
       setShowVariantModal(false);
       await queryClient.invalidateQueries({ queryKey: ["sku-availability"] });
       toast.success("Variant created", { description: created.ipn });
-      router.push(`/parts/${created.id}`);
+      router.push(recordHref(`/parts/${created.id}`));
     } catch (err) {
       setVariantError(err instanceof Error ? err.message : "Failed to create variant");
       toastApiError(err, "Failed to create variant");
@@ -858,13 +858,13 @@ export default function PartDetailPage() {
               </span>
             )}
             {parentPart && (
-              <Link
+              <RecordLink
                 href={`/parts/${parentPart.id}`}
                 className="inline-flex items-center gap-1 rounded border border-[var(--border-brand)] bg-[var(--brand-tint)] px-2 py-0.5 text-[12px] font-medium text-[var(--brand-primary)] hover:underline"
               >
                 <Layers className="h-3 w-3" />
                 <span>Variant of {parentPart.ipn}</span>
-              </Link>
+              </RecordLink>
             )}
           </>
         }
@@ -1017,40 +1017,15 @@ export default function PartDetailPage() {
               )}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Cost Price
-                </div>
-                <div className="mt-1 font-mono text-[16px] font-semibold text-foreground">
-                  {costPrice !== null ? `${currency} ${costPrice.toFixed(2)}` : "Not set"}
-                </div>
-              </div>
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Selling Price
-                </div>
-                <div className="mt-1 font-mono text-[16px] font-semibold text-primary">
-                  {sellingPrice !== null ? `${currency} ${sellingPrice.toFixed(2)}` : "Not set"}
-                </div>
-              </div>
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Gross Margin
-                </div>
-                <div className="mt-1 font-mono text-[15px] font-semibold text-[var(--status-success-fg)]">
-                  {grossMarginPct !== null ? `${grossMarginPct.toFixed(1)}%` : "—"}
-                </div>
-              </div>
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Tax Rate
-                </div>
-                <div className="mt-1 font-mono text-[15px] font-semibold text-foreground">
-                  {taxRate !== null ? `${taxRate}%` : "—"}
-                </div>
-              </div>
-            </div>
+            <PartPricing
+              partId={partId}
+              unit={part.unit}
+              isService={isService}
+              currency={currency}
+              costPrice={costPrice}
+              sellingPrice={sellingPrice}
+              taxRate={taxRate}
+            />
           </Card>
 
           {/* Barcode & Label */}
@@ -1742,13 +1717,13 @@ export default function PartDetailPage() {
                   key: "item",
                   header: "Included Item",
                   cell: (b) => (
-                    <Link
+                    <RecordLink
                       href={`/parts/${b.subPartId}`}
                       className="font-medium text-primary hover:underline"
                     >
                       {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
                       {b.subPartName}
-                    </Link>
+                    </RecordLink>
                   ),
                 },
                 {
@@ -1787,13 +1762,13 @@ export default function PartDetailPage() {
               ]}
               renderMobileCard={(b) => (
                 <div className="flex items-center justify-between gap-2">
-                  <Link
+                  <RecordLink
                     href={`/parts/${b.subPartId}`}
                     className="font-medium text-primary hover:underline"
                   >
                     {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
                     {b.subPartName}
-                  </Link>
+                  </RecordLink>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[12px]">
                       {b.quantity} {b.subPartUnit ?? ""}
@@ -1828,12 +1803,12 @@ export default function PartDetailPage() {
               <div className="divide-y divide-border">
                 {whereUsed.map((wu) => (
                   <div key={wu.id} className="flex items-center justify-between py-2 text-[13px]">
-                    <Link
+                    <RecordLink
                       href={`/parts/${wu.partId}`}
                       className="font-medium text-primary hover:underline"
                     >
                       Kit {wu.partId}
-                    </Link>
+                    </RecordLink>
                     <span className="font-mono text-muted-foreground">Qty: {wu.quantity}</span>
                   </div>
                 ))}
@@ -1850,19 +1825,19 @@ export default function PartDetailPage() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--border-brand)] bg-[var(--brand-tint)] px-3.5 py-2.5 text-[13px]">
               <div>
                 <span className="text-muted-foreground">This item is a variant of </span>
-                <Link
+                <RecordLink
                   href={`/parts/${parentPart.id}`}
                   className="font-mono font-semibold text-primary hover:underline"
                 >
                   {parentPart.ipn} — {parentPart.name}
-                </Link>
+                </RecordLink>
               </div>
-              <Link
+              <RecordLink
                 href={`/parts/${parentPart.id}`}
                 className="text-[12px] font-medium text-primary hover:underline"
               >
                 View Parent →
-              </Link>
+              </RecordLink>
             </div>
           )}
           <div className="flex items-center justify-between">
@@ -1902,12 +1877,12 @@ export default function PartDetailPage() {
                   key: "ipn",
                   header: "SKU / Code",
                   cell: (v) => (
-                    <Link
+                    <RecordLink
                       href={`/parts/${v.id}`}
                       className="font-mono text-[13px] font-medium text-primary hover:underline"
                     >
                       {v.ipn}
-                    </Link>
+                    </RecordLink>
                   ),
                 },
                 {
@@ -1931,12 +1906,12 @@ export default function PartDetailPage() {
               renderMobileCard={(v) => (
                 <div className="flex items-center justify-between">
                   <div>
-                    <Link
+                    <RecordLink
                       href={`/parts/${v.id}`}
                       className="font-mono text-[13px] font-medium text-primary hover:underline"
                     >
                       {v.ipn}
-                    </Link>
+                    </RecordLink>
                     <div className="text-[12px] text-foreground">{v.name}</div>
                   </div>
                   <StatusBadge
@@ -2346,6 +2321,7 @@ export default function PartDetailPage() {
             />
           </FormField>
         </div>
+        <PartCostHint partId={partId} isService={isService} />
 
         <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-border bg-background p-3 text-[12px]">
           {[
