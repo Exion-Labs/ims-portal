@@ -55,12 +55,13 @@ const mockedFetch = vi.mocked(apiFetch);
 beforeEach(() => {
   mockedFetch.mockReset();
   mockedFetch.mockImplementation((url: string) => {
-    if (url.includes("/quick-summary")) {
+    if (url.includes("/cost-figures")) {
       return Promise.resolve({
-        recentPurchases: [
-          { poStatus: "PENDING", poReference: "PO-9", internalUnitCost: 99, currency: "USD", orderDate: "2026-12-02" },
-          { poStatus: "COMPLETE", poReference: "PO-7", internalUnitCost: 12.5, currency: "USD", orderDate: "2026-12-01" },
-        ],
+        currency: "USD",
+        averageCost: 20,
+        unitsWithCost: 1,
+        unitsWithoutCost: 0,
+        lastPurchase: { unitCost: 12.5, receivedOn: "2026-12-01", purchaseOrderId: "po-7", poReference: "PO-7" },
       } as never);
     }
     if (url.includes("/stock-locations")) return Promise.resolve([] as never);

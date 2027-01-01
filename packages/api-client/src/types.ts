@@ -814,6 +814,24 @@ export interface MissingCostPartView {
   priceCurrency: string;
 }
 
+/** What a part cost according to its stock and purchases, in the base currency. */
+export interface PartCostFiguresView {
+  currency: string;
+  /** Null when no unit in stock has a known cost. */
+  averageCost: number | null;
+  unitsWithCost: number;
+  /** Units in stock that are missing from the average. */
+  unitsWithoutCost: number;
+  /** Null when nothing was received on a purchase order. */
+  lastPurchase: {
+    unitCost: number;
+    receivedOn: string;
+    /** Null, like the reference, when the user may not see orders. */
+    purchaseOrderId: string | null;
+    poReference: string | null;
+  } | null;
+}
+
 export interface EnterMissingCostsResult {
   saved: number;
   /** Stock items that changed after the list was loaded, for example because they now have a cost. */

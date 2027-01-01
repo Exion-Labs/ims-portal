@@ -77,7 +77,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       },
     ],
     tips: [
-      "Click any SKU / Item Code or Item Name to open the item detail page for pricing, suppliers, and stock history.",
+      "Click any SKU / Item Code or Item Name to open the item detail page for pricing, suppliers, and stock history. Users who may see costs also see the average cost in stock and the last purchase cost beside the Cost Price. The Cost Price changes only when you edit it. The gross margin uses the average cost, or the Cost Price when no stock has a cost.",
     ],
   },
   {

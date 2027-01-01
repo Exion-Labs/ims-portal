@@ -56,12 +56,14 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { PartCostHint, PartPricing } from "@/components/part-pricing";
 import { RecordLink, useRecordHref } from "@/components/record-link";
 import { replaceUrlParams } from "@/lib/use-list-url-state";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useEditMode } from "@/lib/edit-mode";
+import { PART_COST_FIGURES_KEY } from "@/lib/part-cost-figures";
 import { canEnterAddedUnitCost } from "@/lib/stock-cost";
 import { StockSourceField } from "@/components/stock-source-field";
 import { AddedUnitCostField } from "@/components/added-unit-cost-field";
@@ -332,6 +334,7 @@ export default function PartDetailPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
+    void queryClient.invalidateQueries({ queryKey: [PART_COST_FIGURES_KEY, partId] });
     try {
       const [p, cats, summary] = await Promise.all([
         apiFetch<PartView>(`/api/v1/parts/${partId}`),
@@ -355,7 +358,7 @@ export default function PartDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [partId, requestedTab, loadTabData]);
+  }, [partId, requestedTab, loadTabData, queryClient]);
 
   useEffect(() => {
     loadAll();
@@ -380,11 +383,6 @@ export default function PartDetailPage() {
     () => readMetaString(part?.metadata, "barcode", part?.ipn ?? ""),
     [part]
   );
-
-  const grossMarginPct = useMemo(() => {
-    if (sellingPrice === null || sellingPrice <= 0 || costPrice === null) return null;
-    return ((sellingPrice - costPrice) / sellingPrice) * 100;
-  }, [costPrice, sellingPrice]);
 
   const isLowStock = useMemo(() => {
     if (!part || !stockSummary) return false;
@@ -1019,40 +1017,15 @@ export default function PartDetailPage() {
               )}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Cost Price
-                </div>
-                <div className="mt-1 font-mono text-[16px] font-semibold text-foreground">
-                  {costPrice !== null ? `${currency} ${costPrice.toFixed(2)}` : "Not set"}
-                </div>
-              </div>
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Selling Price
-                </div>
-                <div className="mt-1 font-mono text-[16px] font-semibold text-primary">
-                  {sellingPrice !== null ? `${currency} ${sellingPrice.toFixed(2)}` : "Not set"}
-                </div>
-              </div>
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Gross Margin
-                </div>
-                <div className="mt-1 font-mono text-[15px] font-semibold text-[var(--status-success-fg)]">
-                  {grossMarginPct !== null ? `${grossMarginPct.toFixed(1)}%` : "—"}
-                </div>
-              </div>
-              <div className="rounded-[8px] border border-border bg-background p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Tax Rate
-                </div>
-                <div className="mt-1 font-mono text-[15px] font-semibold text-foreground">
-                  {taxRate !== null ? `${taxRate}%` : "—"}
-                </div>
-              </div>
-            </div>
+            <PartPricing
+              partId={partId}
+              unit={part.unit}
+              isService={isService}
+              currency={currency}
+              costPrice={costPrice}
+              sellingPrice={sellingPrice}
+              taxRate={taxRate}
+            />
           </Card>
 
           {/* Barcode & Label */}
@@ -2348,6 +2321,7 @@ export default function PartDetailPage() {
             />
           </FormField>
         </div>
+        <PartCostHint partId={partId} isService={isService} />
 
         <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-border bg-background p-3 text-[12px]">
           {[
