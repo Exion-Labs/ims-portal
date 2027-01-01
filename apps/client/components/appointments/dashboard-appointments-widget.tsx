@@ -11,6 +11,7 @@ import {
   PageResponse,
 } from "@ims/api-client";
 import { Button, ConfirmDialog, Switch, toast, toastApiError } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { useEntitlements } from "@/lib/entitlements";
 import {
   Calendar,
@@ -808,12 +809,12 @@ export function DashboardAppointmentsWidget() {
               {activeApt.status === "COMPLETED" || activeApt.status === "CANCELLED" ? (
                 <div className="flex shrink-0 items-center gap-2">
                   {activeApt.billed && activeApt.salesOrderId && (
-                    <Link
+                    <RecordLink
                       href={`/sales/${activeApt.salesOrderId}`}
                       className="font-mono text-[12px] font-medium text-primary hover:underline"
                     >
                       Bill {activeApt.salesOrderReference}
-                    </Link>
+                    </RecordLink>
                   )}
                   {canReopen && !activeApt.billed && (
                     <button

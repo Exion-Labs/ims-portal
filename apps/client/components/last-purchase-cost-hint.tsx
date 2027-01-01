@@ -1,17 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type PartQuickSummaryView } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
+import { usePartCostFigures } from "@/lib/part-cost-figures";
 
-/** Shows the last purchase cost for reference. It never fills in the cost field. */
+/** Shows the cost of the last received purchase for reference. It never fills in the cost field. */
 export function LastPurchaseCostHint({ partId }: { partId: string }) {
-  const { data } = useQuery({
-    queryKey: ["last-purchase-cost", partId],
-    queryFn: () => apiFetch<PartQuickSummaryView>(`/api/v1/parts/${partId}/quick-summary`),
-    enabled: Boolean(partId),
-  });
-  const last = data?.recentPurchases.find((p) => p.poStatus !== "PENDING");
+  const { data } = usePartCostFigures(partId);
+  const last = data?.lastPurchase;
 
   return (
     <p className="text-[11px] text-muted-foreground">
@@ -19,8 +14,9 @@ export function LastPurchaseCostHint({ partId }: { partId: string }) {
       {last && (
         <>
           {" "}
-          Last purchase: {last.currency} {formatMoney(last.internalUnitCost)} per unit ({last.poReference},{" "}
-          {last.orderDate}).
+          Last purchase: {data.currency} {formatMoney(last.unitCost)} per unit (
+          {last.poReference && `${last.poReference}, `}
+          {last.receivedOn}).
         </>
       )}
     </p>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, type AgingReport } from "@ims/api-client";
 import { Button, Card, EmptyState, ErrorState, formatMoney, PageSkeleton, StatusBadge } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { FinanceGate, FinancePageHeader } from "@/components/finance/finance-gate";
 import { useEntitlements } from "@/lib/entitlements";
 import { documentHref, formatDate } from "@/lib/finance";
@@ -62,9 +63,9 @@ function Payables() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-[14px] font-semibold">
                 {r.partnerId ? (
-                  <Link href={`/companies/${r.partnerId}`} className="text-primary hover:underline">
+                  <RecordLink href={`/companies/${r.partnerId}`} className="text-primary hover:underline">
                     {r.partnerName ?? "Supplier"}
-                  </Link>
+                  </RecordLink>
                 ) : (
                   <Link href="/finance/expenses" className="text-primary hover:underline">
                     Expenses
@@ -89,9 +90,9 @@ function Payables() {
                     <li key={d.documentId ?? i} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                       <span className="flex items-center gap-2">
                         {href ? (
-                          <Link href={href} className="font-mono text-primary hover:underline">
+                          <RecordLink href={href} className="font-mono text-primary hover:underline">
                             {name}
-                          </Link>
+                          </RecordLink>
                         ) : (
                           name
                         )}

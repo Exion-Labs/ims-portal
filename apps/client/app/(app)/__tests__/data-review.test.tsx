@@ -6,6 +6,8 @@ import { apiFetch, type DataReviewItemView } from "@ims/api-client";
 import { renderWithQueryClient } from "@/test-utils/render";
 import DataReviewPage from "../settings/data-review/page";
 
+vi.mock("next/navigation", async () => (await import("@/test-utils/navigation")).navigationMock);
+
 vi.mock("@/lib/entitlements", () => ({
   useEntitlements: () => ({ hasFeature: () => true, hasPermission: () => true }),
 }));
@@ -58,7 +60,7 @@ describe("data review", () => {
   it("shows the calculated average but leaves the price to the user", async () => {
     renderWithQueryClient(<DataReviewPage />);
     expect(await screen.findByText(/2 stock lots have no cost/)).toHaveAttribute("href", "/stock?cost=missing");
-    expect(screen.getByRole("link", { name: "SO-0001" })).toHaveAttribute("href", "/sales/so-1");
+    expect(screen.getByRole("link", { name: "SO-0001" })).toHaveAttribute("href", expect.stringMatching(/^\/sales\/so-1(\?returnTo=|$)/));
     const buttons = screen.getAllByRole("button", { name: "Review" });
     expect(buttons).toHaveLength(1);
 

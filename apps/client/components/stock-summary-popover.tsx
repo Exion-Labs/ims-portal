@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { RecordLink } from "./record-link";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, PartQuickSummaryView } from "@ims/api-client";
 import {
@@ -164,13 +164,13 @@ export function StockSummaryPopover({
                   <div className="truncate text-[11px] text-muted-foreground">{data.categoryPathString}</div>
                 )}
               </div>
-              <Link
+              <RecordLink
                 href={`/parts/${data.partId}`}
                 className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-medium text-primary hover:bg-accent"
               >
                 <span>Open</span>
                 <ExternalLink className="h-3 w-3" />
-              </Link>
+              </RecordLink>
             </div>
           </div>
 
@@ -478,12 +478,12 @@ export function StockSummaryPopover({
                     <div key={`${h.purchaseOrderId}-${h.supplierSku}`} className="flex items-center justify-between gap-2 py-1.5 text-[11px]">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <Link
+                          <RecordLink
                             href={`/purchasing/${h.purchaseOrderId}`}
                             className="font-mono font-semibold text-primary hover:underline"
                           >
                             {h.poReference}
-                          </Link>
+                          </RecordLink>
                           <span className="text-muted-foreground">{h.orderDate}</span>
                           {h.sameSupplier && (
                             <span className="rounded bg-primary/10 px-1 py-0.5 text-[10px] font-medium text-primary">

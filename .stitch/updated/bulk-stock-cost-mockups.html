@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-theme="forklift">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMS Enter Missing Costs mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* Token values are copied from packages/ui/src/themes.css (forklift, light and dark). */
+:root{color-scheme:light;--background:#F4F5F6;--foreground:#15181B;--card:#FFF;--primary:#FFCB05;--primary-foreground:#15181B;--muted:#ECEEF0;--muted-foreground:#464D54;--accent:#FFF1B8;--link:#0B5C94;--border:#DDE0E3;--border-strong:#C3C8CD;--input:#7C848C;--ring:#0B5C94;--brand-tint:#E1F0FA;--ok-bg:#DCFCE7;--ok:#166534;--warn-bg:#FEF3C7;--warn:#92400E;--bad-bg:#FEE2E2;--bad:#991B1B;--sb:#1E2226;--sb-fg:#FFF;--sb-muted:#C2C8CE;--sb-hover:#2B3036;--sb-border:#343A40;--sb-ring:#FFCB05}
+.dark{color-scheme:dark;--background:#121416;--foreground:#F3F4F5;--card:#1B1E21;--muted:#2C3136;--muted-foreground:#B4BBC2;--accent:#3D3410;--link:#7CC0F0;--border:#353B41;--border-strong:#4A525A;--input:#727C86;--ring:#FFCB05;--brand-tint:#0C2F45;--ok-bg:#052E16;--ok:#4ADE80;--warn-bg:#451A03;--warn:#FBBF24;--bad-bg:#450A0A;--bad:#F87171;--sb:#0C0E0F;--sb-muted:#B4BBC2;--sb-hover:#1B1E21;--sb-border:#2A2F34}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font:400 13px/20px Overpass,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.mono{font-family:"Overpass Mono",ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mock{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 14px;background:var(--brand-tint);border-bottom:1px solid var(--border);min-height:44px}
+.mock label{display:flex;gap:6px;align-items:center}
+.mock select{height:30px;border:1px solid var(--input);border-radius:6px;background:var(--card);padding:0 6px;max-width:100%}
+.app{display:flex;height:calc(100vh - 44px)}
+.side{width:240px;flex:none;background:var(--sb);color:var(--sb-fg);display:flex;flex-direction:column;--ring:var(--sb-ring)}
+.brand{display:flex;gap:10px;align-items:center;height:56px;padding:0 14px}
+.logo{width:30px;height:30px;border-radius:7px;background:#FFCB05;color:#15181B;display:grid;place-items:center;font-weight:600;font-size:12px}
+.brand b{display:block;font-size:14px;line-height:18px;font-weight:600}.brand small{color:var(--sb-muted);font-size:12px;line-height:16px;display:block}
+.search{margin:2px 10px 8px;height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--sb-border);border-radius:8px;background:var(--sb-hover);color:var(--sb-muted)}
+.navs{flex:1;overflow:auto;padding:4px 10px 12px;scrollbar-width:thin;scrollbar-color:var(--sb-border) transparent}
+.grp{margin-top:14px}.grp>span{display:block;padding:0 10px 4px;font-size:12px;line-height:16px;font-weight:500;color:var(--sb-muted)}
+.nl{display:flex;width:100%;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--sb-fg);font-weight:500;text-align:left}
+.nl:hover{background:var(--sb-hover)}.nl.on{background:#FFCB05;color:#15181B;font-weight:600}
+.nl i{margin-left:auto;font-style:normal;font-size:11px;padding:0 6px;border:1px solid currentColor;border-radius:9px;line-height:16px}
+.foot{border-top:1px solid var(--sb-border);padding:8px 10px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--border)}
+.top h1{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .crumb{color:var(--muted-foreground);border:0;background:none;padding:0}.top .crumb:hover{color:var(--link);text-decoration:underline}
+.sp{flex:1}
+.page{flex:1;overflow:auto;padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.btn{height:36px;padding:0 13px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);font-weight:500;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.btn:hover{background:var(--muted)}.btn.p{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);font-weight:600}.btn.s{height:30px;padding:0 10px}
+.fld{height:36px;border:1px solid var(--input);border-radius:8px;background:var(--card);padding:0 10px;max-width:100%}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;height:34px;padding:0 12px;font-weight:500;color:var(--muted-foreground)}.seg button[aria-pressed=true]{background:var(--accent);color:var(--foreground);font-weight:600}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--border);margin-bottom:14px;overflow:auto}
+.tabs button{border:0;background:none;padding:8px 0;white-space:nowrap;color:var(--muted-foreground);font-weight:500;border-bottom:2px solid transparent}.tabs button[aria-selected=true]{color:var(--link);border-color:var(--link);font-weight:600}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.scroll{overflow-x:auto}
+.stats{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.stats div{flex:1 1 150px;padding:12px 16px;border-right:1px solid var(--border)}.stats div:last-child{border-right:0}
+.stats span{display:block;font-size:12px;line-height:16px;color:var(--muted-foreground)}.stats b{font-size:16px;line-height:24px;font-weight:600}
+table{width:100%;border-collapse:collapse}
+th{background:var(--muted);text-align:left;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:8px 16px;white-space:nowrap}
+td{padding:9px 16px;border-top:1px solid var(--border)}
+.n{text-align:right;white-space:nowrap}
+tr.sec td{font-weight:600;padding-top:15px}tr.sub td{font-weight:600;background:var(--background)}tr.tot td{font-weight:700;background:var(--muted);font-size:14px}
+tr.ln td:first-child{padding-left:32px}
+.neg{color:var(--bad)}.pos{color:var(--ok)}.mut{color:var(--muted-foreground)}
+.bd{display:inline-block;border-radius:9px;padding:0 8px;font-size:12px;line-height:18px;font-weight:500;white-space:nowrap}.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}.neu{background:var(--muted);color:var(--muted-foreground)}
+.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;align-items:start}
+.hub h2{margin:0;padding:13px 16px 9px;font-size:15px;font-weight:600}
+.rp{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--border);background:none;padding:10px 16px}
+.rp:hover{background:var(--background)}.rp b{font-weight:600;color:var(--link)}.rp span{display:block;color:var(--muted-foreground)}.rp .bd{float:right;margin-left:8px;display:inline-block}
+.rp[disabled]{cursor:default}.rp[disabled] b{color:var(--foreground)}
+.note{margin:12px 0 0;color:var(--muted-foreground);max-width:78ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.acc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-bottom:16px}.acc .card{padding:13px 16px}.acc b{display:block;font-size:20px;line-height:28px;font-weight:600}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);padding:0;width:min(500px,94vw)}dialog::backdrop{background:#0008}
+dialog h2{margin:0;padding:16px 20px;font-size:16px;font-weight:600;border-bottom:1px solid var(--border)}
+.form{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:13px}.form label{display:grid;gap:4px;font-weight:500}.form .w{grid-column:1/-1}.form .fld{width:100%}
+.acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border)}
+.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;gap:12px;padding:13px 16px;border-top:1px solid var(--border)}.steps li:first-child{border:0}
+.num{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--muted);font-weight:600;font-size:12px}.num.d{background:var(--ok-bg);color:var(--ok)}.num.c{background:var(--primary);color:#15181B}
+.steps p{margin:2px 0 0;color:var(--muted-foreground)}
+.bot,.sheet{display:none}
+@media(max-width:1023px){
+ .side{display:none}.app{height:auto;min-height:calc(100vh - 44px)}.page{padding:12px 12px 90px;overflow:visible}.top{padding:0 12px}
+ .bot{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--border);z-index:3}
+ .bot button{height:60px;border:0;background:none;display:grid;place-items:center;align-content:center;gap:3px;font-size:12px;color:var(--muted-foreground)}.bot .on{color:var(--link);font-weight:600}
+ .sheet.open{display:block;position:fixed;inset:auto 0 60px;max-height:75vh;overflow:auto;background:var(--sb);color:var(--sb-fg);border-radius:14px 14px 0 0;padding:12px;z-index:4}.sheet .nl{height:44px}
+ td,th{padding-left:12px;padding-right:12px}
+}
+/* Additions for this mockup. */
+.ban{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;margin-bottom:14px;border-radius:12px;background:var(--warn-bg);color:var(--warn)}
+.ban.okb{background:var(--ok-bg);color:var(--ok)}
+.grow{flex:1 1 220px}.unk{color:var(--warn)}.sm{font-size:12px;line-height:16px}.lead{margin:0 0 14px;max-width:78ch;color:var(--muted-foreground)}
+.btn:disabled{opacity:.5;cursor:default}
+.hit{display:inline-grid;place-items:center;width:32px;height:32px}.hit input{width:16px;height:16px;accent-color:var(--link)}
+.rv .ck{width:44px;padding:0 0 0 10px}.rv .cost{width:130px;text-align:right}.rv tr.off .pt>div:not(.why),.rv tr.off td[id]{color:var(--muted-foreground)}
+.why{color:var(--warn);max-width:46ch}.empty{text-align:center;padding:36px;color:var(--muted-foreground)}
+.pager{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--border)}
+.save{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 20px;background:var(--card);border-top:1px solid var(--border-strong)}.big{font-size:16px}
+.body{padding:16px 20px;display:grid;gap:14px}.body label{display:grid;gap:4px;font-weight:500}.body p{margin:0}
+dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0}dt{color:var(--muted-foreground)}dd{margin:0;text-align:right;font-weight:600}
+@media(max-width:1023px){.page{padding-bottom:20px}.save{position:sticky;bottom:0;padding:10px 12px;z-index:2}}
+@media(max-width:700px){
+ .rv thead{display:none}.rv,.rv tbody{display:block}.rv tr{display:grid;grid-template-columns:44px 1fr;padding:10px 12px 10px 4px;border-top:1px solid var(--border)}
+ .rv td{border:0;padding:3px 0}.rv .ck{grid-row:1;width:auto;padding:0}.rv td[data-l]{grid-column:2;display:flex;justify-content:space-between;align-items:center;text-align:right}.rv td[data-l]::before{content:attr(data-l);font:400 13px/20px Overpass,sans-serif;color:var(--muted-foreground)}
+ .rv .empty{grid-column:1/-1}.rv .cost{height:44px}.hit{width:44px;height:44px}.save .btn{flex:1 1 100%;height:44px;justify-content:center}
+}
+</style>
+</head>
+<body>
+<div class="mock"><b>Mockup, sample data</b>
+ <label>Screen <select id="view"><option value="stock">1. Stock &amp; Locations</option><option value="review">2. Enter Missing Costs</option><option value="confirm">3. Confirm</option><option value="done">4. After saving</option></select></label>
+ <button class="btn s" id="mode">Dark mode</button>
+</div>
+<div class="app">
+ <aside class="side"><div class="brand"><div class="logo">DT</div><div><b>Demo Trading</b><small>LKR</small></div></div>
+  <nav class="navs" aria-label="Workspace Navigation"></nav></aside>
+ <div class="main"><header class="top" id="top"></header><main class="page" id="page"></main><div id="foot"></div></div>
+</div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const f=n=>n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),q=n=>n.toLocaleString("en-US");
+// Sample data: 168 parts that hold 214 stock items without a cost.
+const names=["Brake Pad Set","Oil Filter","Air Filter","Spark Plug","Fan Belt","Wiper Blade","Headlamp Bulb","Radiator Hose","Clutch Plate","Wheel Bearing","Fuel Pump","Door Handle"],kinds=["Small","Medium","Large","Front","Rear","Heavy Duty","Standard"];
+const P=[];
+for(let i=0;i<168;i++){
+ const lots=1+(i%11==0?2:0)+(i%12==5?1:0)+(i%56==3?1:0),cost=Math.round((180+((i*739)%4700))/10)*10,sell=Math.round(cost*(1.25+(i%5)*.08)/10)*10;
+ P.push({id:i,code:"PRT-"+String(1001+i),name:names[i%12]+", "+kinds[i%7],lots,qty:lots*(4+(i*7)%46),sold:i%19==4?2:0,cost,sell,why:"",on:true});
+}
+const need=[7,15,22,31,38,46,53,62,70,79,85,94,101,110,118,127,133,142];
+need.forEach(i=>Object.assign(P[i],{cost:null,on:false,why:"none"}));
+[[2,"high"],[12,"high"],[27,"high"],[58,"zero"],[90,"zero"],[120,"cur"]].forEach(([i,w])=>{const p=P[i];p.why=w;p.on=false;if(w=="high")p.cost=p.sell*10;if(w=="zero")p.cost=0;if(w=="cur"){p.was="USD 12.50";p.cost=null}});
+let extra=214-P.reduce((a,p)=>a+p.lots,0);for(let i=0;extra!=0;i=(i+1)%168){if(extra>0){P[i].lots++;extra--}else if(P[i].lots>1){P[i].lots--;extra++}}
+const WHY={high:p=>`The cost is higher than the selling price (${f(p.sell)}). It may be the price of a full box.`,zero:()=>"The cost price is 0. Select this item only if the goods were free.",cur:p=>`The part is priced in another currency (${p.was}). Enter the cost in LKR.`};
+const group=p=>p.why=="none"?"need":p.why?"check":"ready",valid=p=>p.cost!=null&&p.cost>=0;
+const TABS=[["ready","Ready"],["check","Check First"],["need","No Cost Price"]];
+let view="stock",tab="ready",pg=0,find="",saved=false;const SIZE=25;
+const items=a=>a.reduce((x,p)=>x+p.lots,0),value=a=>a.reduce((x,p)=>x+p.qty*(p.cost||0),0),chosen=()=>P.filter(p=>p.on&&valid(p));
+
+function nav(){$(".navs").innerHTML=[["",["Dashboard"]],["Inventory",["Parts Catalog","Stock & Locations","Stock Transfers"]],["Purchasing",["Purchase Orders","Payables (AP)"]],["Sales",["Sales Orders","Receivables (AR)"]],["Finance",["Reports","Cash & Bank","Expenses"]]]
+ .map(([g,l])=>`<div class="grp">${g?`<span>${g}</span>`:""}${l.map(t=>`<button class="nl ${t=="Stock & Locations"?"on":""}">${t}</button>`).join("")}</div>`).join("")}
+
+function stock(){
+ const left=saved?items(P.filter(p=>!p.done)):214,n=saved?items(P.filter(p=>p.done)):0;
+ $("#top").innerHTML="<h1>Stock &amp; Locations</h1>";$("#foot").innerHTML="";
+ $("#page").innerHTML=`${saved?`<div class="ban okb" role="status"><div><b>The cost was saved for ${n} stock items.</b><br>Total stock value added: LKR ${f(value(P.filter(p=>p.done)))}</div></div>`:""}
+ ${left?`<div class="ban"><div><b>${left} stock items have no cost${saved?" yet":""}.</b><br>The books cannot start until every item in stock has a cost.</div><button class="btn p" data-go="review">Enter Missing Costs</button></div>`:""}
+ <div class="bar"><input class="fld grow" aria-label="Search stock" placeholder="Search batch, serial, or barcode…"><select class="fld" aria-label="Status"><option>All Statuses</option></select><select class="fld" aria-label="Cost filter"><option>All Costs</option><option>Items Without a Cost</option></select><button class="btn">New Stock Item</button></div>
+ <div class="card scroll"><table><thead><tr><th>Part</th><th>Location</th><th class="n">Quantity</th><th>Status</th><th class="n">Unit Cost</th></tr></thead><tbody>${[0,1,7,3,58,4,5,6].map((i,k)=>{const p=P[i];return`<tr><td><a href="#" class="mono">${p.code}</a><div class="mut">${p.name}</div></td><td>Main Store / A-0${k+1}</td><td class="n mono">${p.qty} pcs</td><td><span class="bd ok">OK</span></td><td class="n ${p.done?"mono":""}">${p.done?f(p.cost):'<span class="unk">Unknown</span>'}</td></tr>`}).join("")}</tbody></table></div>`;
+}
+function rows(){const s=find.toLowerCase();return P.filter(p=>!p.done&&group(p)==tab&&(p.code+" "+p.name).toLowerCase().includes(s))}
+function row(p){
+ const note=WHY[p.why]?`<div class="why">${WHY[p.why](p)}</div>`:"";
+ return `<tr class="${p.on?"":"off"}"><td class="ck"><label class="hit"><input type="checkbox" data-on="${p.id}" ${p.on?"checked":""} ${valid(p)?"":"disabled"} aria-label="Select ${p.code}"></label></td>
+ <td class="pt"><a href="#" class="mono">${p.code}</a><div>${p.name}</div>${note}</td>
+ <td class="n" data-l="Quantity"><span><span class="mono">${q(p.qty)} pcs</span><div class="mut sm">${p.lots>1?p.lots+" stock items":""}${p.lots>1&&p.sold?", ":""}${p.sold?"plus "+p.sold+" pcs sold":""}</div></span></td>
+ <td class="n mono mut" data-l="Selling Price">${f(p.sell)}</td>
+ <td class="n" data-l="Cost per Unit (LKR)"><input class="fld mono cost" inputmode="decimal" data-cost="${p.id}" value="${p.cost==null?"":f(p.cost).replace(/,/g,"")}" placeholder="Enter cost" aria-label="Cost per unit of ${p.code}"></td>
+ <td class="n mono" data-l="Total Value" id="v${p.id}">${valid(p)?f(p.qty*p.cost):"Not set"}</td></tr>`;
+}
+function review(){
+ const r=rows(),max=Math.max(0,Math.ceil(r.length/SIZE)-1);pg=Math.min(pg,max);const show=r.slice(pg*SIZE,pg*SIZE+SIZE),able=r.filter(valid);
+ const help={ready:"These costs come from the Cost Price on each part page. Check them, change any that are wrong, and clear the selection of any that you want to leave for later.",check:"These items may have a wrong cost, so they are not selected. Correct the cost or confirm it by selecting the item.",need:"These parts have no Cost Price. Enter what you paid for one unit. The item is selected when you enter a cost."}[tab];
+ $("#top").innerHTML=`<button class="crumb" data-go="stock">Stock &amp; Locations</button><span class="mut">›</span><h1>Enter Missing Costs</h1>`;
+ $("#page").innerHTML=`<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k==tab}" data-tab="${k}">${l} (${P.filter(p=>!p.done&&group(p)==k).length})</button>`).join("")}</div>
+ <p class="lead">${help}</p>
+ <div class="bar"><input class="fld grow" id="find" aria-label="Search parts" placeholder="Search part code or name…" value="${find}"></div>
+ <div class="card scroll"><table class="rv"><thead><tr><th class="ck"><label class="hit"><input type="checkbox" id="all" aria-label="Select all items on this tab" ${able.length&&able.every(p=>p.on)?"checked":""} ${able.length?"":"disabled"}></label></th><th>Part</th><th class="n">Quantity</th><th class="n">Selling Price</th><th class="n">Cost per Unit (LKR)</th><th class="n">Total Value</th></tr></thead>
+ <tbody>${show.map(row).join("")||'<tr><td colspan="6" class="empty">No items on this tab.</td></tr>'}</tbody></table>
+ <div class="pager"><span class="mut">${r.length?`${pg*SIZE+1} to ${Math.min(r.length,pg*SIZE+SIZE)} of ${r.length} parts`:"0 parts"}</span><span class="sp"></span><button class="btn s" data-pg="-1" ${pg?"":"disabled"}>Previous</button><button class="btn s" data-pg="1" ${pg<max?"":"disabled"}>Next</button></div></div>`;
+ foot();
+}
+function foot(){const c=chosen(),rest=P.filter(p=>!p.done).length-c.length;
+ $("#foot").innerHTML=`<div class="save"><div><b>${c.length} parts selected</b> <span class="mut">(${items(c)} stock items)</span><div class="mut">${rest?rest+" parts will stay without a cost":"Every part has a cost"}</div></div><span class="sp"></span><div class="n"><span class="mut">Total stock value</span><br><b class="mono big">LKR ${f(value(c))}</b></div><button class="btn p" data-go="confirm" ${c.length?"":"disabled"}>Save Costs</button></div>`}
+function confirm(){const c=chosen(),rest=P.filter(p=>!p.done&&!c.includes(p));
+ $("#dlg").innerHTML=`<h2 id="dlgT">Save the cost of ${items(c)} stock items?</h2><div class="body"><dl><dt>Parts</dt><dd>${c.length}</dd><dt>Stock items</dt><dd>${items(c)}</dd><dt>Total stock value</dt><dd class="mono">LKR ${f(value(c))}</dd><dt>Left without a cost</dt><dd>${items(rest)} stock items</dd></dl>
+ <label>Reason<input class="fld" maxlength="500" value="Starting stock: cost price from the part page"></label>
+ <p class="mut">Only items without a cost are changed. Each change is recorded in the audit log. To correct a cost later, use Correct Cost on the stock item.</p></div>
+ <div class="acts"><button class="btn" data-go="review">Go Back</button><button class="btn p" data-go="done">Save Costs</button></div>`;
+ if(!$("#dlg").open)$("#dlg").showModal()}
+function go(v){
+ if(v=="done"){if(!saved){chosen().forEach(p=>p.done=true);saved=true}}else if(v=="stock"&&saved&&view!="done"&&view!="review"){P.forEach(p=>p.done=false);saved=false}
+ view=v;$("#view").value=v;if(v!="confirm"&&$("#dlg").open)$("#dlg").close();
+ if(v=="review"||v=="confirm")review();else stock();if(v=="confirm")confirm();$("#page").scrollTop=0}
+document.addEventListener("click",e=>{const b=e.target.closest("button,a");if(!b)return;if(b.tagName=="A")e.preventDefault();
+ if(b.dataset.go)go(b.dataset.go);if(b.dataset.tab){tab=b.dataset.tab;pg=0;review()}if(b.dataset.pg){pg+=+b.dataset.pg;review();$("#page").scrollTop=0}
+ if(b.id=="mode"){const d=document.documentElement.classList.toggle("dark");b.textContent=d?"Light mode":"Dark mode"}});
+document.addEventListener("change",e=>{const t=e.target;if(t.id=="view")go(t.value);if(t.id=="all"){rows().filter(valid).forEach(p=>p.on=t.checked);review()}if(t.dataset.on){P[t.dataset.on].on=t.checked;t.closest("tr").classList.toggle("off",!t.checked);foot()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.id=="find"){find=t.value;pg=0;review();const i=$("#find");i.focus();i.setSelectionRange(find.length,find.length)}
+ if(t.dataset.cost){const p=P[t.dataset.cost],n=t.value.trim()===""?null:Number(t.value);p.cost=n!=null&&n>=0?n:null;p.on=valid(p);const tr=t.closest("tr"),c=$("[data-on]",tr);c.disabled=!valid(p);c.checked=p.on;tr.classList.toggle("off",!p.on);$("#v"+p.id).textContent=valid(p)?f(p.qty*p.cost):"Not set";foot()}});
+$("#dlg").addEventListener("cancel",e=>{e.preventDefault();go("review")});
+nav();const h=location.hash.slice(1).split(",");if(h.includes("dark"))$("#mode").click();TABS.forEach(([k])=>{if(h.includes(k))tab=k});go(["stock","review","confirm","done"].find(v=>h.includes(v))||"stock");
+</script>
+</body>
+</html>

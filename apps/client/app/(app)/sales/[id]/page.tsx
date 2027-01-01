@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
@@ -49,6 +48,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
@@ -456,10 +456,10 @@ export default function SalesOrderDetailPage() {
                 header: "Part",
                 cell: (line) => (
                   <div className="flex items-center gap-1">
-                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
-                    </Link>
+                    </RecordLink>
                     {line.itemType === "SERVICE" ? (
                       <StatusBadge label="Service" tone="warning" showDot={false} />
                     ) : (
@@ -490,7 +490,7 @@ export default function SalesOrderDetailPage() {
               },
               {
                 key: "unitPrice",
-                header: "Unit Price",
+                header: "Selling Price",
                 align: "right",
                 cell: (line) => (
                   <div className="font-mono">
@@ -598,10 +598,10 @@ export default function SalesOrderDetailPage() {
             renderMobileCard={(line) => (
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                  <RecordLink href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
                     {line.partIpn ? `${line.partIpn} · ` : ""}
                     {line.partName}
-                  </Link>
+                  </RecordLink>
                   <span className="shrink-0 font-mono text-xs font-semibold">
                     {line.salePrice != null
                       ? `${formatMoney(line.lineTotal)} ${so.currency}`
@@ -797,10 +797,10 @@ export default function SalesOrderDetailPage() {
                         {packedItems.map((item) => (
                           <div key={item.allocId} className="flex items-center justify-between gap-2 px-3 py-1.5">
                             <div className="min-w-0 truncate">
-                              <Link href={`/parts/${item.partId}`} className="font-medium text-primary hover:underline">
+                              <RecordLink href={`/parts/${item.partId}`} className="font-medium text-primary hover:underline">
                                 {item.partIpn ? `${item.partIpn} · ` : ""}
                                 {item.partName}
-                              </Link>
+                              </RecordLink>
                               {(item.serialNumber || item.batchCode) && (
                                 <span className="ml-2 font-mono text-muted-foreground">
                                   {item.serialNumber ? `SN: ${item.serialNumber}` : `Lot: ${item.batchCode}`}
@@ -1008,7 +1008,7 @@ export default function SalesOrderDetailPage() {
                     onChange={(e) => setEditLineQty(e.target.value)}
                   />
                 </FormField>
-                <FormField label={`Unit Price (${so.currency})`}>
+                <FormField label={`Selling Price (${so.currency})`}>
                   <Input
                     type="number"
                     step="any"
@@ -1337,7 +1337,7 @@ export default function SalesOrderDetailPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Unit Price</Label>
+                  <Label>Selling Price</Label>
                   <Input
                     type="number"
                     step="any"

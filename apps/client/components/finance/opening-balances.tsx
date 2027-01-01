@@ -23,6 +23,7 @@ import { ChevronRight } from "lucide-react";
 import { AccountDialog } from "./account-dialog";
 import { FinanceForm, parseAmount } from "./finance-form";
 import { FINANCE_SETUP_KEY } from "./finance-gate";
+import { RecordLink } from "@/components/record-link";
 import { useEntitlements } from "@/lib/entitlements";
 import { documentHref, formatDate } from "@/lib/finance";
 
@@ -252,9 +253,9 @@ function Review({ setup, currency }: { setup: FinanceSetupView; currency: string
                   return (
                     <li key={n} className="flex justify-between gap-3 py-0.5">
                       {href ? (
-                        <Link href={href} className="text-primary hover:underline">
+                        <RecordLink href={href} className="text-primary hover:underline">
                           {label}
-                        </Link>
+                        </RecordLink>
                       ) : (
                         <span>{label}</span>
                       )}
