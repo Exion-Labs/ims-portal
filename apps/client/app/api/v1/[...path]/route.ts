@@ -133,7 +133,7 @@ async function proxyToBackend(
   if (contentDisposition) {
     responseHeaders.set("Content-Disposition", contentDisposition);
   }
-  for (const name of ["etag", "location", "idempotent-replayed"]) {
+  for (const name of ["etag", "location", "idempotent-replayed", "retry-after"]) {
     const val = upstream.headers.get(name);
     if (val) {
       responseHeaders.set(name, val);

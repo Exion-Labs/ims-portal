@@ -32,16 +32,18 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { useRecordTitle } from "@/lib/record-title";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { supplierLabel } from "@/lib/walk-in";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { RtvDebitNoteDialog } from "@/components/rtv-debit-note-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { fetchStockItemOptions, resolveStockItemOption } from "@/lib/async-pickers";
 import {
-  ArrowLeft,
   CheckCircle2,
   CreditCard,
   PackageCheck,
@@ -156,21 +158,15 @@ export default function PurchaseReturnDetailPage() {
     <FeatureGate feature="PURCHASING" fallback="not-in-plan">
       <div className="space-y-6">
         <DetailPageHeader
-          backLink={
-            <Link
-              href="/purchasing?tab=returns"
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Supplier Returns (RTV)
-            </Link>
-          }
+          backLink={<BackToListLink href="/purchasing/returns">Back to Supplier Returns (RTV)</BackToListLink>}
           icon={<RotateCcw className="h-5 w-5 text-primary" />}
           code={rtv.reference}
-          title={rtv.supplierName}
+          title={supplierLabel(rtv)}
           badges={
             <div className="flex items-center gap-2">
               <OrderStatusBadge status={rtv.status} />
               <OrderStatusBadge status={rtv.settlementStatus} showDot={false} />
+              <WalkInBadge order={rtv} />
             </div>
           }
           subtitle={
@@ -265,6 +261,7 @@ export default function PurchaseReturnDetailPage() {
           </div>
 
           <ResponsiveSubTable
+            showRowNumbers
             data={rtv.lines}
             getRowKey={(line) => line.id}
             emptyTitle="No return lines yet."
@@ -433,9 +430,9 @@ export default function PurchaseReturnDetailPage() {
                 type="button"
                 size="sm"
                 onClick={() => {
-                  setSettleType(rtv.resolutionType === "CREDIT_NOTE" ? "SUPPLIER_CREDIT_NOTE" : "SUPPLIER_REFUND");
+                  setSettleType(rtv.resolutionType === "CREDIT_NOTE" && !rtv.guestName ? "SUPPLIER_CREDIT_NOTE" : "SUPPLIER_REFUND");
                   setSettleAmount(remainingDebit.toFixed(2));
-                  setSettleMethod(rtv.resolutionType === "CREDIT_NOTE" ? "CREDIT_NOTE" : "BANK_TRANSFER");
+                  setSettleMethod(rtv.resolutionType === "CREDIT_NOTE" && !rtv.guestName ? "CREDIT_NOTE" : "BANK_TRANSFER");
                   setSettleRef("");
                   setSettleNotes("");
                   settleAccount.reset();
@@ -849,7 +846,7 @@ export default function PurchaseReturnDetailPage() {
                   </SelectItem>
                 )}
                 <SelectItem value="SUPPLIER_REFUND">Supplier Refund (Cash / Bank)</SelectItem>
-                <SelectItem value="SUPPLIER_CREDIT_NOTE">Supplier Credit Note</SelectItem>
+                {!rtv.guestName && <SelectItem value="SUPPLIER_CREDIT_NOTE">Supplier Credit Note</SelectItem>}
               </SelectContent>
             </Select>
           </FormField>

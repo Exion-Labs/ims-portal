@@ -45,6 +45,8 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
+import { termsLabel } from "@/lib/payment-terms";
 import { useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { RefundCreditDialog } from "@/components/finance/refund-credit-dialog";
@@ -52,7 +54,7 @@ import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-pa
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
 import { ReceiveCustomerPaymentDialog } from "@/components/receive-customer-payment-dialog";
 import { SupplierPartsSection } from "@/components/supplier-parts-section";
-import { ArrowLeft, CreditCard, FileText, Pencil, Trash2 } from "lucide-react";
+import { CreditCard, FileText, Pencil, Trash2 } from "lucide-react";
 
 export default function CompanyDetailPage() {
   const params = useParams<{ id: string }>();
@@ -397,18 +399,13 @@ export default function CompanyDetailPage() {
     return <ErrorState message={error ?? "Company not found"} onRetry={loadAll} />;
   }
 
+  // The shared walk-in record holds the orders of unrelated people, so it has no profile to maintain.
+  const canEdit = hasPermission("COMPANY:UPDATE") && !company.walkIn;
+
   return (
     <div className="space-y-6">
       <DetailPageHeader
-        backLink={
-          <Link
-            href="/companies"
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Companies</span>
-          </Link>
-        }
+        backLink={<BackToListLink href="/companies">Back to Companies</BackToListLink>}
         code={company.code ?? undefined}
         title={company.name}
         badges={
@@ -417,6 +414,7 @@ export default function CompanyDetailPage() {
             {company.manufacturer && <StatusBadge label="Manufacturer" tone="violet" />}
             {company.customer && <StatusBadge label="Customer" tone="success" />}
             {company.internalCompany && <StatusBadge label="Internal" tone="neutral" />}
+            {company.walkIn && <StatusBadge label="System" tone="neutral" />}
             {!company.active && <StatusBadge label="Inactive" tone="neutral" />}
             <span className="rounded border border-border bg-card px-2 py-0.5 font-mono text-[12px]">
               {company.defaultCurrency}
@@ -425,7 +423,7 @@ export default function CompanyDetailPage() {
         }
         subtitle={company.description}
         actions={
-          hasPermission("COMPANY:UPDATE") ? (
+          canEdit ? (
             <Button
               type="button"
               variant="outline"
@@ -465,7 +463,7 @@ export default function CompanyDetailPage() {
       <div className="space-y-6">
         <Card>
           <h2 className="text-[15px] font-semibold text-foreground">Contacts ({contacts.length})</h2>
-          {hasPermission("COMPANY:UPDATE") && (
+          {canEdit && (
             <form onSubmit={handleAddContact} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
               <Input
                 type="text"
@@ -512,7 +510,7 @@ export default function CompanyDetailPage() {
                     {ct.phone ? ` · ${ct.phone}` : ""}
                   </div>
                 </div>
-                {hasPermission("COMPANY:UPDATE") && (
+                {canEdit && (
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
                       type="button"
@@ -543,7 +541,7 @@ export default function CompanyDetailPage() {
 
         <Card>
           <h2 className="text-[15px] font-semibold text-foreground">Addresses ({addresses.length})</h2>
-          {hasPermission("COMPANY:UPDATE") && (
+          {canEdit && (
             <form onSubmit={handleAddAddress} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
               <Input
                 type="text"
@@ -587,7 +585,7 @@ export default function CompanyDetailPage() {
                       .join(", ")}
                   </div>
                 </div>
-                {hasPermission("COMPANY:UPDATE") && (
+                {canEdit && (
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
                       type="button"
@@ -624,7 +622,7 @@ export default function CompanyDetailPage() {
             <div>
               <h2 className="text-base font-semibold">Financial &amp; Credit Account</h2>
               <p className="text-xs text-muted-foreground">
-                Default Terms: <strong>{company.defaultPaymentTerms ?? "Due on Receipt"}</strong>
+                Default Terms: <strong>{termsLabel(company.defaultPaymentTerms)}</strong>
                 {company.creditLimit != null && (
                   <> · Credit Limit: <strong className="font-mono">{company.defaultCurrency} {Number(company.creditLimit).toFixed(2)}</strong></>
                 )}
@@ -633,7 +631,7 @@ export default function CompanyDetailPage() {
                 )}
               </p>
             </div>
-            {company.customer && hasFeature("SALES") && (
+            {company.customer && !company.walkIn && hasFeature("SALES") && (
               <div className="flex flex-wrap gap-2">
                 {hasPermission("ORDER:UPDATE") && (
                   <Button type="button" size="sm" onClick={() => setShowReceivePayment(true)}>
@@ -792,8 +790,8 @@ export default function CompanyDetailPage() {
           pageSize={20}
           totalCount={supplierPartsPage?.totalElements}
           onPageChange={setSpPageIndex}
-          canCreate={hasPermission("COMPANY:CREATE")}
-          canUpdate={hasPermission("COMPANY:UPDATE")}
+          canCreate={hasPermission("COMPANY:CREATE") && !company.walkIn}
+          canUpdate={canEdit}
           onChanged={loadSupplierParts}
         />
       )}
@@ -841,14 +839,14 @@ export default function CompanyDetailPage() {
               }
             >
               <SelectTrigger>
-                <SelectValue placeholder="Due on Receipt" />
+                <SelectValue placeholder="Pay now" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__">None (Due on Receipt)</SelectItem>
-                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
-                <SelectItem value="NET_15">Net 15</SelectItem>
-                <SelectItem value="NET_30">Net 30</SelectItem>
-                <SelectItem value="NET_60">Net 60</SelectItem>
+                <SelectItem value="__none__">None (Pay now)</SelectItem>
+                <SelectItem value="DUE_ON_RECEIPT">Pay now</SelectItem>
+                <SelectItem value="NET_15">On credit, 15 days</SelectItem>
+                <SelectItem value="NET_30">On credit, 30 days</SelectItem>
+                <SelectItem value="NET_60">On credit, 60 days</SelectItem>
               </SelectContent>
             </Select>
           </FormField>

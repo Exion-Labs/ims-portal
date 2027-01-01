@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import { ReturnOrderView } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
+import { customerLabel } from "@/lib/walk-in";
 
 export interface ReturnCreditNoteDialogProps {
   readonly open: boolean;
@@ -30,13 +31,13 @@ export function ReturnCreditNoteDialog({
       pdfUrl={`/api/v1/return-orders/${rma.id}/document.pdf`}
       pdfFilename={`${rma.reference}.pdf`}
       shareTitle={`Return Credit Note ${rma.reference}`}
-      shareText={`Return Credit Note ${rma.reference} for ${rma.customerName} (${rma.currency} ${formatMoney(rma.returnCreditTotal)})`}
+      shareText={`Return Credit Note ${rma.reference} for ${customerLabel(rma)} (${rma.currency} ${formatMoney(rma.returnCreditTotal)})`}
     >
       <div className="doc-header flex justify-between items-start border-b-2 border-zinc-900 pb-4 mb-5">
         <div>
           <div className="doc-org text-xl font-bold">{sellerName}</div>
           <div className="text-xs text-zinc-600 mt-1">
-            Customer: <strong>{rma.customerName}</strong>
+            Customer: <strong>{customerLabel(rma)}</strong>
           </div>
           {rma.salesOrderReference && (
             <div className="text-xs text-zinc-600">Original Order: {rma.salesOrderReference}</div>
@@ -69,6 +70,7 @@ export function ReturnCreditNoteDialog({
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr className="border-b border-zinc-300 text-xs uppercase text-zinc-500">
+            <th className="py-2 pr-2 text-left">#</th>
             <th className="py-2 text-left">Item</th>
             <th className="py-2 text-left">Outcome</th>
             <th className="py-2 text-right">Qty</th>
@@ -77,8 +79,9 @@ export function ReturnCreditNoteDialog({
           </tr>
         </thead>
         <tbody>
-          {rma.lines.map((line) => (
+          {rma.lines.map((line, idx) => (
             <tr key={line.id} className="border-b border-zinc-100">
+              <td className="py-2 pr-2 text-zinc-500">{idx + 1}</td>
               <td className="py-2">
                 <div className="font-medium">
                   {line.partIpn ? `${line.partIpn} · ` : ""}

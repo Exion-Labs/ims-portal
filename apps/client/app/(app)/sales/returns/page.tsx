@@ -3,11 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   PageResponse,
   ReturnOrderView,
+  SalesOrderView,
 } from "@ims/api-client";
 import {
   AsyncCombobox,
@@ -35,12 +36,15 @@ import {
   resolveCompanyOption,
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { customerLabel } from "@/lib/walk-in";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Plus } from "lucide-react";
 
-export default function CustomerReturnsPage() {
+function CustomerReturnsPageContent() {
   const router = useRouter();
   const { me, hasPermission } = useEntitlements();
 
@@ -48,11 +52,36 @@ export default function CustomerReturnsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/sales/returns",
+    sortable: [
+      "reference",
+      "customerName",
+      "description",
+      "status",
+      "resolutionType",
+      "returnCreditTotal",
+      "targetDate",
+    ],
+    filters: {
+      status: oneOf(["PENDING", "IN_PROGRESS", "COMPLETE", "CANCELLED"]),
+    },
+    ready: !loading && rmaPage !== null,
+  });
+  const statusFilter = filters.status;
+  const startRequest = useLatestRequest();
 
   const fetchCustomers = useMemo(() => fetchCompanyOptions({ customer: true }), []);
 
@@ -67,6 +96,8 @@ export default function CustomerReturnsPage() {
     targetDate: "",
     notes: "",
   });
+  // True after a walk-in order is selected. Its customer is the shared record, which the customer list leaves out.
+  const [walkInOrder, setWalkInOrder] = useState(false);
   const [rmaError, setRmaError] = useState<string | null>(null);
   const [creatingRma, setCreatingRma] = useState(false);
 
@@ -83,14 +114,20 @@ export default function CustomerReturnsPage() {
       ...prev,
       currency: me?.baseCurrency ?? "LKR",
     }));
+    if (walkInOrder) {
+      setWalkInOrder(false);
+      setRmaForm((prev) => ({ ...prev, customerId: "", salesOrderId: "" }));
+    }
     setShowCreateRma(true);
   }
   const fetchCustomerSalesOrders = useMemo(
-    () => fetchSalesOrderOptions(rmaForm.customerId || undefined),
-    [rmaForm.customerId]
+    // Without a selected customer the search covers every order, so a walk-in order can be found by guest name.
+    () => fetchSalesOrderOptions(walkInOrder ? undefined : rmaForm.customerId || undefined),
+    [rmaForm.customerId, walkInOrder]
   );
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -104,13 +141,15 @@ export default function CustomerReturnsPage() {
       const returns = await apiFetch<PageResponse<ReturnOrderView>>(
         `/api/v1/return-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(returns.totalElements)) return;
       setRmaPage(returns);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load return orders");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -120,7 +159,7 @@ export default function CustomerReturnsPage() {
     e.preventDefault();
     const today = todayIsoDate();
     const schema = z.object({
-      customerId: z.string().min(1, "Customer is required"),
+      customerId: z.string().min(1, "Select a customer or the original sales order"),
       salesOrderId: z.string().transform((v) => v || null),
       resolutionType: z.enum(["REFUND", "EXCHANGE", "MIXED", "STORE_CREDIT"]),
       currency: z.string().trim().transform((v) => v || "LKR"),
@@ -172,7 +211,12 @@ export default function CustomerReturnsPage() {
       {
         accessorKey: "customerName",
         header: "Customer",
-        cell: ({ row }) => <span className="font-medium">{row.original.customerName}</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
+            {customerLabel(row.original)}
+            <WalkInBadge order={row.original} />
+          </span>
+        ),
       },
       {
         accessorKey: "description",
@@ -234,18 +278,14 @@ export default function CustomerReturnsPage() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search RMA reference or customer…"
           hideActionsOnMobile
           filters={
             <Select
               value={statusFilter || "__all__"}
               onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
+                setFilters({ status: val === "__all__" ? "" : val });
               }}
             >
               <SelectTrigger className="w-full sm:w-[150px]">
@@ -274,6 +314,7 @@ export default function CustomerReturnsPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             columns={rmaColumns}
             data={rmaItems}
@@ -290,17 +331,11 @@ export default function CustomerReturnsPage() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={rmaPage?.totalElements ?? rmaItems.length}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(rma) => (
               <Link href={`/sales/returns/${rma.id}`} className="block space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
@@ -308,7 +343,7 @@ export default function CustomerReturnsPage() {
                     <span className="font-mono text-[12px] font-semibold text-primary">
                       {rma.reference}
                     </span>
-                    <div className="truncate text-[14px] font-semibold">{rma.customerName}</div>
+                    <div className="truncate text-[14px] font-semibold">{customerLabel(rma)}</div>
                   </div>
                   <OrderStatusBadge status={rma.status} />
                 </div>
@@ -333,23 +368,38 @@ export default function CustomerReturnsPage() {
           <FormField label="Customer" required>
             <AsyncCombobox
               title="Select Customer"
-              value={rmaForm.customerId}
+              value={walkInOrder ? "" : rmaForm.customerId}
               fetchOptions={fetchCustomers}
               resolveSelected={resolveCompanyOption}
-              onValueChange={(val) =>
-                setRmaForm({ ...rmaForm, customerId: val, salesOrderId: "" })
-              }
-              placeholder="Select customer…"
+              onValueChange={(val) => {
+                setWalkInOrder(false);
+                setRmaForm({ ...rmaForm, customerId: val, salesOrderId: "" });
+              }}
+              placeholder={walkInOrder ? "Walk-in guest of the selected order" : "Select customer…"}
               searchPlaceholder="Search customers…"
             />
           </FormField>
-          <FormField label="Original Sales Order (Optional)">
+          <FormField
+            label={walkInOrder ? "Original Sales Order" : "Original Sales Order (Optional)"}
+            hint="For a walk-in guest, search by order number or guest name."
+          >
             <AsyncCombobox
               title="Select Sales Order"
               value={rmaForm.salesOrderId}
               fetchOptions={fetchCustomerSalesOrders}
-              onValueChange={(val) => setRmaForm({ ...rmaForm, salesOrderId: val })}
-              placeholder="Optional sales order…"
+              onValueChange={(val, opt) => {
+                const order = opt?.meta as SalesOrderView | undefined;
+                const guest = Boolean(order?.guestName);
+                setWalkInOrder(guest);
+                setRmaForm((prev) => ({
+                  ...prev,
+                  salesOrderId: val,
+                  customerId: order?.customerId ?? (walkInOrder ? "" : prev.customerId),
+                  resolutionType:
+                    guest && prev.resolutionType === "STORE_CREDIT" ? "REFUND" : prev.resolutionType,
+                }));
+              }}
+              placeholder="Select sales order…"
               searchPlaceholder="Search sales orders…"
             />
           </FormField>
@@ -370,7 +420,7 @@ export default function CustomerReturnsPage() {
                 <SelectItem value="REFUND">Money Refund</SelectItem>
                 <SelectItem value="EXCHANGE">Stock Replacement (Exchange)</SelectItem>
                 <SelectItem value="MIXED">Mixed (Exchange + Refund/Top-Up)</SelectItem>
-                <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
+                {!walkInOrder && <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>}
               </SelectContent>
             </Select>
           </FormField>
@@ -390,5 +440,13 @@ export default function CustomerReturnsPage() {
         </FormModal>
       </div>
     </FeatureGate>
+  );
+}
+
+export default function CustomerReturnsPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading returns...</div>}>
+      <CustomerReturnsPageContent />
+    </React.Suspense>
   );
 }

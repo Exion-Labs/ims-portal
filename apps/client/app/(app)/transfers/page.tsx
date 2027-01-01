@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   PageResponse,
@@ -42,24 +42,42 @@ import {
   resolveLocationOption,
   resolveStockItemOption,
 } from "@/lib/async-pickers";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { MoreVertical, Plus, RefreshCw } from "lucide-react";
 
-export default function StockTransfersPage() {
+function StockTransfersPageContent() {
   const { me, isLoading: entitlementsLoading, hasFeature, hasPermission } = useEntitlements();
   const transfersEnabled = hasFeature("TRANSFERS");
 
   const [transfersPage, setTransfersPage] = useState<PageResponse<TransferOrderView> | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/transfers",
+    sortable: ["reference", "status"],
+    filters: {
+      status: oneOf(["PENDING", "IN_PROGRESS", "COMPLETE", "CANCELLED"]),
+    },
+    ready: !loading && transfersPage !== null,
+  });
+  const statusFilter = filters.status;
+  const startRequest = useLatestRequest();
   const [actionError, setActionError] = useState<string | null>(null);
   const [acting, setActing] = useState(false);
   const [trfFieldErrors, setTrfFieldErrors] = useState<Record<string, string>>({});
@@ -88,6 +106,7 @@ export default function StockTransfersPage() {
     if (entitlementsLoading || !transfersEnabled) {
       return;
     }
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -104,13 +123,15 @@ export default function StockTransfersPage() {
       const res = await apiFetch<PageResponse<TransferOrderView>>(
         `/api/v1/transfer-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(res.totalElements)) return;
       setTransfersPage(res);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load transfer orders");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [entitlementsLoading, transfersEnabled, pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [entitlementsLoading, transfersEnabled, pageIndex, pageSize, sorting, searchQuery, statusFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -305,17 +326,13 @@ export default function StockTransfersPage() {
           </DropdownMenu>
         }
         searchQuery={searchQuery}
-        onSearchChange={(val) => {
-          setSearchQuery(val);
-          setPageIndex(0);
-        }}
+        onSearchChange={setSearchQuery}
         searchPlaceholder="Search transfer reference or description…"
         filters={
           <Select
             value={statusFilter || "__all__"}
             onValueChange={(val) => {
-              setStatusFilter(val === "__all__" ? "" : val);
-              setPageIndex(0);
+              setFilters({ status: val === "__all__" ? "" : val });
             }}
           >
             <SelectTrigger className="h-9 w-[160px] text-[12px]">
@@ -350,6 +367,7 @@ export default function StockTransfersPage() {
         <ErrorState message={error} onRetry={loadData} />
       ) : (
         <DataTable
+          showRowNumbers
           fillHeight
           isLoading={loading || entitlementsLoading}
           columns={transferColumns}
@@ -366,17 +384,11 @@ export default function StockTransfersPage() {
           }
           pageIndex={pageIndex}
           pageSize={pageSize}
-          onPageSizeChange={(next) => {
-            setPageSize(next);
-            setPageIndex(0);
-          }}
+          onPageSizeChange={setPageSize}
           totalCount={transfersPage?.totalElements}
           onPageChange={setPageIndex}
           sorting={sorting}
-          onSortingChange={(next) => {
-            setSorting(next);
-            setPageIndex(0);
-          }}
+          onSortingChange={setSorting}
           renderMobileCard={(trf) => (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -526,5 +538,13 @@ export default function StockTransfersPage() {
         </FormField>
       </FormModal>
     </div>
+  );
+}
+
+export default function StockTransfersPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading transfers...</div>}>
+      <StockTransfersPageContent />
+    </React.Suspense>
   );
 }

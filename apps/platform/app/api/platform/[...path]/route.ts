@@ -24,11 +24,24 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
   if (ct) headers["Content-Type"] = ct;
 
   const body = req.method !== "GET" && req.method !== "HEAD" ? await req.text() : undefined;
-  const res = await fetch(`${BACKEND_URL}${targetPath}`, {
-    method: req.method,
-    headers,
-    body,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BACKEND_URL}${targetPath}`, {
+      method: req.method,
+      headers,
+      body,
+    });
+  } catch {
+    return NextResponse.json(
+      { code: "BAD_GATEWAY", message: "The backend is unavailable. It may be restarting." },
+      { status: 502 }
+    );
+  }
+
+  // A 204 response must not have a body, not even an empty string.
+  if (res.status === 204) {
+    return new NextResponse(null, { status: 204 });
+  }
 
   const text = await res.text();
   return new NextResponse(text, {

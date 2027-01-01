@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   LocationView,
@@ -64,6 +64,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { idFilter, oneOf, replaceUrlParams, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
 import { EditModeHint } from "@/components/edit-mode-hint";
@@ -106,9 +107,12 @@ type OperationModal =
 function StockAndLocationsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialLocId = searchParams.get("locationId");
-  const initialAddStock = searchParams.get("addStock") === "true";
-  const initialPartId = searchParams.get("partId") ?? "";
+  // Links from an item open the Add Stock dialog once. The effect below removes these parameters.
+  const [initialAddStock] = useState(() => searchParams.get("addStock") === "true");
+  const [initialPartId] = useState(() => searchParams.get("partId") ?? "");
+  useEffect(() => {
+    if (initialAddStock) replaceUrlParams({ addStock: null, partId: null });
+  }, [initialAddStock]);
   const { me, hasPermission, hasFeature, refetch } = useEntitlements();
   const { editMode } = useEditMode();
   const canEditCost = hasPermission("STOCK:COST");
@@ -125,15 +129,35 @@ function StockAndLocationsPageContent() {
   );
 
   // Filters
-  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocId);
-  const [includeSublocations, setIncludeSublocations] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [costMissingOnly, setCostMissingOnly] = useState(searchParams.get("cost") === "missing");
   const [costChange, setCostChange] = useState<StockCostChange | null>(null);
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/stock",
+    sortable: ["partIpn", "locationPathString", "status", "quantity"],
+    filters: {
+      locationId: idFilter,
+      sublocations: oneOf(["yes", "no"], "yes"),
+      status: oneOf(["OK", "ATTENTION", "QUARANTINED", "IN_TRANSIT", "DAMAGED", "RETURNED", "REJECTED", "LOST", "DESTROYED"]),
+      cost: oneOf(["missing"]),
+    },
+    ready: !loading && stockPage !== null,
+  });
+  const selectedLocationId = filters.locationId || null;
+  const includeSublocations = filters.sublocations === "yes";
+  const statusFilter = filters.status;
+  const costMissingOnly = filters.cost === "missing";
+  const startRequest = useLatestRequest();
   const [selectedItems, setSelectedItems] = useState<StockItemView[]>([]);
   const [selectionResetKey, setSelectionResetKey] = useState(0);
   const [showImporter, setShowImporter] = useState(false);
@@ -218,6 +242,7 @@ function StockAndLocationsPageContent() {
   }, []);
 
   const loadStock = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -239,13 +264,15 @@ function StockAndLocationsPageContent() {
       const res = await apiFetch<PageResponse<StockItemView>>(
         `/api/v1/stock-items?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(res.totalElements)) return;
       setStockPage(res);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load stock items");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, selectedLocationId, includeSublocations, statusFilter, costMissingOnly, searchQuery]);
+  }, [pageIndex, pageSize, sorting, selectedLocationId, includeSublocations, statusFilter, costMissingOnly, searchQuery, clampPage, startRequest]);
 
   useEffect(() => {
     loadMetadata();
@@ -437,7 +464,7 @@ function StockAndLocationsPageContent() {
       await apiFetch<void>(`/api/v1/stock-locations/${loc.id}?mode=REPARENT`, {
         method: "DELETE",
       });
-      if (selectedLocationId === loc.id) setSelectedLocationId(null);
+      if (selectedLocationId === loc.id) setFilters({ locationId: "" });
       toast.success("Location deleted", { description: loc.name });
       await Promise.all([loadMetadata(), loadStock()]);
       refetch();
@@ -1080,14 +1107,12 @@ function StockAndLocationsPageContent() {
             nodes={locationTreeNodes}
             selectedId={selectedLocationId}
             onSelect={(id) => {
-              setSelectedLocationId(id);
-              setPageIndex(0);
+              setFilters({ locationId: id ?? "" });
             }}
             includeSubtree={includeSublocations}
             includeSubtreeLabel="Include sub-locations"
             onToggleIncludeSubtree={(checked) => {
-              setIncludeSublocations(checked);
-              setPageIndex(0);
+              setFilters({ sublocations: checked ? "yes" : "no" });
             }}
             canCreate={hasPermission("STOCK:CREATE")}
             canEdit={editMode}
@@ -1174,18 +1199,14 @@ function StockAndLocationsPageContent() {
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-9 lg:h-full lg:min-h-0">
           <ListToolbar
             searchQuery={searchQuery}
-            onSearchChange={(val) => {
-              setSearchQuery(val);
-              setPageIndex(0);
-            }}
+            onSearchChange={setSearchQuery}
             searchPlaceholder="Search batch, serial, or barcode…"
             filters={
               <>
                 <Select
                   value={statusFilter || "__all__"}
                   onValueChange={(val) => {
-                    setStatusFilter(val === "__all__" ? "" : val);
-                    setPageIndex(0);
+                    setFilters({ status: val === "__all__" ? "" : val });
                   }}
                 >
                   <SelectTrigger className="w-full sm:w-[160px]">
@@ -1208,8 +1229,7 @@ function StockAndLocationsPageContent() {
                   <Select
                     value={costMissingOnly ? "missing" : "all"}
                     onValueChange={(val) => {
-                      setCostMissingOnly(val === "missing");
-                      setPageIndex(0);
+                      setFilters({ cost: val === "missing" ? "missing" : "" });
                     }}
                   >
                     <SelectTrigger className="w-full sm:w-[170px]" aria-label="Cost filter">
@@ -1239,6 +1259,7 @@ function StockAndLocationsPageContent() {
             <ErrorState message={error} onRetry={loadStock} />
           ) : (
             <DataTable
+              showRowNumbers
               fillHeight
               columns={columns}
               data={stockPage?.content ?? []}
@@ -1258,17 +1279,11 @@ function StockAndLocationsPageContent() {
               selectionResetKey={selectionResetKey}
               pageIndex={pageIndex}
               pageSize={pageSize}
-              onPageSizeChange={(next) => {
-                setPageSize(next);
-                setPageIndex(0);
-              }}
+              onPageSizeChange={setPageSize}
               totalCount={stockPage?.totalElements}
               onPageChange={setPageIndex}
               sorting={sorting}
-              onSortingChange={(next) => {
-                setSorting(next);
-                setPageIndex(0);
-              }}
+              onSortingChange={setSorting}
               renderMobileCard={(item) => {
                 const st = item.status;
                 const tone =

@@ -157,7 +157,12 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create a Purchase Order",
         description:
-          "Click '+ New Purchase Order', select the Supplier, optional Default Receiving Bin, Target Delivery Date, and any Order Discount, then submit.",
+          "Click '+ New Purchase Order', select the Supplier, choose 'Pay now' or 'On credit', and enter the optional Default Receiving Bin, Target Delivery Date, and any Order Discount, then submit.",
+      },
+      {
+        title: "Buy from a Walk-in Seller",
+        description:
+          "Select 'New / Walk-in' and enter the name of the seller. Add items from the catalog and enter a unit price for each item. Record the full payment before you receive the items. This option is available when your plan includes walk-in orders.",
       },
       {
         title: "Add Line Items & Issue Order",
@@ -167,7 +172,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Receive Stock into Warehouse",
         description:
-          "Click 'Receive' on any open PO line, confirm the quantity of packs and destination bin, and optionally enter a batch code. Stock is added automatically.",
+          "Click 'Receive' on any open PO line, confirm the quantity of packs, destination bin, and the date on which the goods arrived, and optionally enter a batch code. Stock is added automatically, and credit days count from the latest receiving date.",
       },
       {
         title: "Record Supplier Payments",
@@ -212,12 +217,22 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create a Sales Order",
         description:
-          "Click '+ New Sales Order', choose the Customer, Payment Terms, optional Due Date, and any Order Discount.",
+          "Click '+ New Sales Order', choose the Customer, and select 'Pay now' or 'On credit' with 15, 30, or 60 days or a chosen date. Credit days count from the latest delivery. 'Pay now' leaves the order unpaid until you record the payment.",
+      },
+      {
+        title: "Sell to a Walk-in Customer",
+        description:
+          "Select 'New / Walk-in' and enter the name and, optionally, the phone number of the guest. Record the full payment before you complete a shipment or mark services as delivered. You can also save the guest as a customer, and the order then follows the usual payment terms. This option is available when your plan includes walk-in orders.",
       },
       {
         title: "Add Lines & Allocate Stock",
         description:
           "On the Sales Order detail page, add salable items and allocate available warehouse stock to each line.",
+      },
+      {
+        title: "Issue the Order Within the Credit Limit",
+        description:
+          "Click 'Issue Order'. If the unpaid balance would take the customer above the credit limit, record a payment or have a user with the ORDER:CREDIT_APPROVE permission approve the order with a reason. The limit is checked again when the order total increases, when a shipment is completed, and when services are delivered.",
       },
       {
         title: "Ship & Print Invoice",
@@ -264,7 +279,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
       {
         title: "Create an RMA",
         description:
-          "Click '+ New Return (RMA)' to create the return header (Customer, optional Original Sales Order, Resolution Type, and Currency), then select '+ Add Return Line' on the detail page to choose items and quantities (or use 'Walk-In / Counter' when there is no original Sales Order).",
+          "Click '+ New Return (RMA)' to create the return header (Customer, optional Original Sales Order, Resolution Type, and Currency), then select '+ Add Return Line' on the detail page to choose items and quantities (or use 'Walk-In / Counter' when there is no original Sales Order). For a walk-in guest, select the original Sales Order by its number or the name of the guest.",
       },
       {
         title: "Receive & Issue Credit Note",

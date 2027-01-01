@@ -1,6 +1,9 @@
 export * from "./types";
 export * from "./finance";
 
+/** Dispatched on the window when the backend rejects a request because of maintenance. */
+export const MAINTENANCE_EVENT = "ims:maintenance";
+
 type RefreshOutcome = "ok" | "unauthorized" | "error";
 
 let refreshPromise: Promise<RefreshOutcome> | null = null;
@@ -99,19 +102,23 @@ export class ApiError extends Error {
   code: string;
   feature?: string;
   fields?: Record<string, string>;
+  /** Figures that explain a rejection; the shape depends on the code. */
+  details?: unknown;
 
   constructor(
     status: number,
     code: string,
     message: string,
     feature?: string,
-    fields?: Record<string, string>
+    fields?: Record<string, string>,
+    details?: unknown
   ) {
     super(message);
     this.status = status;
     this.code = code;
     this.feature = feature;
     this.fields = fields;
+    this.details = details;
   }
 }
 
@@ -172,18 +179,23 @@ export async function apiFetch<T>(path: string, init?: ApiFetchOptions): Promise
       message?: string;
       feature?: string;
       fields?: Record<string, string>;
+      details?: unknown;
     } = {};
     try {
       payload = await response.json();
     } catch {
       // ignore non-json error body
     }
+    if (payload.code === "MAINTENANCE_MODE" && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(MAINTENANCE_EVENT));
+    }
     throw new ApiError(
       response.status,
       payload.code ?? `HTTP_${response.status}`,
       payload.message ?? response.statusText,
       payload.feature,
-      payload.fields
+      payload.fields,
+      payload.details
     );
   }
 

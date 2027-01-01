@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
+  CreditLimitDetails,
   CustomerFinancialSummaryView,
   OrderDiscountType,
   PaymentTerms,
@@ -48,6 +49,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
 import { useOrderAction } from "@/lib/use-order-action";
@@ -59,13 +61,19 @@ import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { CreditLimitDialog, creditLimitDetails } from "@/components/credit-limit-dialog";
+import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { formatDate } from "@/lib/finance";
+import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { customerLabel } from "@/lib/walk-in";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 import { movesMoney } from "@/lib/finance";
 import { fetchPartOptions, PartOptionMeta, resolvePartOption } from "@/lib/async-pickers";
-import { ArrowLeft, CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
+import { CheckCircle2, CreditCard, Package, Pencil, Percent, Plus, Printer, Send, Trash2, Truck, Wallet, XCircle } from "lucide-react";
 
 function isLineUntouched(line: { allocated: number; shipped: number }) {
   return Number(line.allocated) === 0 && Number(line.shipped) === 0;
@@ -143,7 +151,8 @@ export default function SalesOrderDetailPage() {
     try {
       const order = await apiFetch<SalesOrderView>(`/api/v1/sales-orders/${soId}`);
       setSo(order);
-      if (order.customerId) {
+      // The summary of the shared walk-in record would mix unrelated guests.
+      if (order.customerId && !order.guestName) {
         apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${order.customerId}`)
           .then(setCustomerSummary)
           .catch(() => setCustomerSummary(null));
@@ -155,7 +164,14 @@ export default function SalesOrderDetailPage() {
     }
   }, [soId]);
 
-  const { busy, actionError, runAction } = useOrderAction(loadData, "Action failed");
+  // An action stopped by the credit limit, kept so that it can continue after an approval.
+  const [creditBlock, setCreditBlock] = useState<{ details: CreditLimitDetails; retry: () => Promise<void> } | null>(null);
+
+  const { busy, setBusy, actionError, runAction } = useOrderAction(loadData, "Action failed", (err, retry) => {
+    const details = creditLimitDetails(err);
+    if (details) setCreditBlock({ details, retry });
+    return details !== null;
+  });
 
   useEffect(() => {
     loadData();
@@ -169,10 +185,24 @@ export default function SalesOrderDetailPage() {
     setAllocQty(String(rem));
   }
 
+  function openRecordPayment(amount: number) {
+    setPayAmount(amount.toFixed(2));
+    setPayMethod(so?.guestName ? "CASH" : "BANK_TRANSFER");
+    setPayRef("");
+    setPayNotes("");
+    payAccount.reset();
+    setShowRecordPayment(true);
+  }
+
   if (loading) return <PageSkeleton variant="detail" />;
   if (error || !so) return <ErrorState message={error ?? "Sales order not found"} onRetry={loadData} />;
 
   const canUpdate = hasPermission("ORDER:UPDATE");
+  const isWalkIn = Boolean(so.guestName);
+  const paymentRequired = isWalkIn && Number(so.balanceDue ?? 0) > 0;
+  const paymentRequiredTitle = paymentRequired ? "Record the full payment first" : undefined;
+  const availableCredit = customerSummary?.creditPosition?.availableCredit;
+  const overLimit = availableCredit != null && Number(availableCredit) < 0;
   const isOpen = so.status === "PENDING" || so.status === "IN_PROGRESS";
   const canEditOrderDiscount = canUpdate && isOpen && so.lines.every((l) => Number(l.shipped) === 0);
   const orderTotal = Number(so.totalAmount ?? 0);
@@ -192,14 +222,10 @@ export default function SalesOrderDetailPage() {
     <FeatureGate feature="SALES" fallback="not-in-plan">
       <div className="space-y-6">
         <DetailPageHeader
-          backLink={
-            <Link href="/sales" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-primary">
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Sales Orders
-            </Link>
-          }
+          backLink={<BackToListLink href="/sales">Back to Sales Orders</BackToListLink>}
           icon={<Package className="h-5 w-5 text-primary" />}
           code={so.reference}
-          title={so.customerName}
+          title={customerLabel(so)}
           badges={
             <div className="flex flex-wrap items-center gap-2">
               <OrderStatusBadge
@@ -211,10 +237,16 @@ export default function SalesOrderDetailPage() {
                 overdue={so.overdue}
                 daysOverdue={so.daysOverdue}
               />
+              <WalkInBadge order={so} />
             </div>
           }
           subtitle={
-            so.customerReference ? `Customer PO Ref: ${so.customerReference}` : undefined
+            [
+              so.guestPhone && `Phone: ${so.guestPhone}`,
+              so.customerReference && `Customer PO Ref: ${so.customerReference}`,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
           }
           actions={
             <div className="flex flex-wrap gap-2 print:hidden">
@@ -243,7 +275,8 @@ export default function SalesOrderDetailPage() {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={busy}
+                      disabled={busy || paymentRequired}
+                      title={paymentRequiredTitle}
                       onClick={() =>
                         void runAction(
                           () => apiFetch(`/api/v1/sales-orders/${soId}/deliver-services`, { method: "POST" }),
@@ -303,7 +336,16 @@ export default function SalesOrderDetailPage() {
           </Alert>
         )}
 
-        {customerSummary && (customerSummary.creditHold || customerSummary.creditLimitExceeded || customerSummary.overdueOrderCount > 0) && (
+        {paymentRequired && isOpen && (
+          <Alert>
+            <AlertDescription className="text-xs">
+              <strong>Walk-in order:</strong> Record the full payment before you complete a shipment or mark services as
+              delivered. The remaining balance is {so.currency} {formatMoney(so.balanceDue ?? 0)}.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {customerSummary && (customerSummary.creditHold || overLimit || customerSummary.overdueOrderCount > 0) && (
           <Alert variant={customerSummary.creditHold ? "destructive" : "default"}>
             <AlertDescription className="text-xs">
               {customerSummary.creditHold ? (
@@ -313,12 +355,14 @@ export default function SalesOrderDetailPage() {
                 </>
               ) : (
                 <>
-                  <strong>Credit Exposure Notice:</strong> Net exposure is {customerSummary.defaultCurrency}{" "}
-                  {Number(customerSummary.netExposureInCustomerCurrency).toFixed(2)}
-                  {customerSummary.creditLimit != null &&
-                    ` / Limit ${customerSummary.defaultCurrency} ${Number(customerSummary.creditLimit).toFixed(2)}`}
-                  {customerSummary.overdueOrderCount > 0 &&
-                    ` · ${customerSummary.overdueOrderCount} overdue invoice(s)`}
+                  <strong>Credit Notice:</strong>{" "}
+                  {[
+                    overLimit &&
+                      `The customer is ${customerSummary.defaultCurrency} ${formatMoney(-Number(availableCredit))} above the credit limit of ${formatMoney(customerSummary.creditLimit ?? 0)}`,
+                    customerSummary.overdueOrderCount > 0 && `${customerSummary.overdueOrderCount} overdue invoice(s)`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </>
               )}
             </AlertDescription>
@@ -385,7 +429,8 @@ export default function SalesOrderDetailPage() {
             },
             {
               label: "Payment Terms",
-              value: `${so.paymentTerms ?? "DUE_ON_RECEIPT"}${so.dueDate ? ` · Due ${so.dueDate}` : ""}`,
+              value: termsLabel(so.paymentTerms),
+              hint: dueLabel(so) ? `Due ${dueLabel(so)}` : undefined,
             },
           ]}
         />
@@ -401,6 +446,7 @@ export default function SalesOrderDetailPage() {
           </div>
 
           <ResponsiveSubTable
+            showRowNumbers
             data={so.lines}
             getRowKey={(line) => line.id}
             emptyTitle="No line items yet."
@@ -721,8 +767,12 @@ export default function SalesOrderDetailPage() {
                             type="button"
                             variant="success"
                             size="xs"
-                            disabled={busy || packedItems.length === 0}
-                            title={packedItems.length === 0 ? "Allocate at least one item to this shipment first" : undefined}
+                            disabled={busy || packedItems.length === 0 || paymentRequired}
+                            title={
+                              packedItems.length === 0
+                                ? "Allocate at least one item to this shipment first"
+                                : paymentRequiredTitle
+                            }
                             onClick={() => {
                               setCompleteForm({
                                 trackingNumber: shp.trackingNumber ?? "",
@@ -812,9 +862,10 @@ export default function SalesOrderDetailPage() {
             <div>
               <h2 className="text-base font-semibold">Payments &amp; Credits</h2>
               <p className="text-xs text-muted-foreground">
-                Terms: <strong>{so.paymentTerms ?? "DUE_ON_RECEIPT"}</strong>
-                {so.dueDate ? ` · Due ${so.dueDate}` : ""}
-                {canUpdate && so.status !== "CANCELLED" && (
+                <strong>{termsLabel(so.paymentTerms)}</strong>
+                {dueLabel(so) && ` · Due ${dueLabel(so)}`}
+                {so.lastDeliveryDate && ` · Latest delivery ${formatDate(so.lastDeliveryDate)}`}
+                {canUpdate && so.status !== "CANCELLED" && !isWalkIn && (
                   <button
                     type="button"
                     className="ml-2 text-primary underline"
@@ -828,6 +879,13 @@ export default function SalesOrderDetailPage() {
                   </button>
                 )}
               </p>
+              {so.creditApproval && (
+                <p className="text-xs text-muted-foreground">
+                  Credit above the limit approved up to {formatMoney(so.creditApproval.amount)} {so.currency}
+                  {so.creditApproval.approvedByName ? ` by ${so.creditApproval.approvedByName}` : ""}:{" "}
+                  {so.creditApproval.reason}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canIssueCreditNote && partlyFulfilled && so.status !== "CANCELLED" && (
@@ -840,12 +898,7 @@ export default function SalesOrderDetailPage() {
                   type="button"
                   size="sm"
                   onClick={() => {
-                    setPayAmount(Number(so.balanceDue ?? 0).toFixed(2));
-                    setPayMethod("BANK_TRANSFER");
-                    setPayRef("");
-                    setPayNotes("");
-                    payAccount.reset();
-                    setShowRecordPayment(true);
+                    openRecordPayment(Number(so.balanceDue ?? 0));
                   }}
                 >
                   <CreditCard className="h-3.5 w-3.5" /> Record Payment
@@ -1510,9 +1563,13 @@ export default function SalesOrderDetailPage() {
                 <SelectItem value="CASH">Cash</SelectItem>
                 <SelectItem value="CARD">Card</SelectItem>
                 <SelectItem value="CHECK">Check</SelectItem>
-                <SelectItem value="AUTO_CREDIT">Auto Customer Credit (FIFO)</SelectItem>
-                <SelectItem value="STORE_CREDIT">RMA Store Credit</SelectItem>
-                <SelectItem value="CUSTOMER_ADVANCE">Customer Advance (RCPT)</SelectItem>
+                {!isWalkIn && (
+                  <>
+                    <SelectItem value="AUTO_CREDIT">Auto Customer Credit (FIFO)</SelectItem>
+                    <SelectItem value="STORE_CREDIT">RMA Store Credit</SelectItem>
+                    <SelectItem value="CUSTOMER_ADVANCE">Customer Advance (RCPT)</SelectItem>
+                  </>
+                )}
                 <SelectItem value="OTHER">Other</SelectItem>
               </SelectContent>
             </Select>
@@ -1532,6 +1589,7 @@ export default function SalesOrderDetailPage() {
           title="Update Payment Terms"
           busy={busy}
           submitLabel="Save Terms"
+          submitDisabled={termsValue === "CUSTOM" && !termsDueDate}
           onSubmit={(e) => {
             e.preventDefault();
             setShowTermsModal(false);
@@ -1541,31 +1599,55 @@ export default function SalesOrderDetailPage() {
                   method: "PATCH",
                   body: JSON.stringify({
                     paymentTerms: termsValue,
-                    dueDate: termsDueDate || null,
+                    dueDate: dueDateForTerms(termsValue, termsDueDate),
                   }),
                 }),
               "Payment terms updated"
             );
           }}
         >
-          <FormField label="Payment Terms" required>
-            <Select value={termsValue} onValueChange={(v) => setTermsValue(v as PaymentTerms)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
-                <SelectItem value="NET_15">Net 15</SelectItem>
-                <SelectItem value="NET_30">Net 30</SelectItem>
-                <SelectItem value="NET_60">Net 60</SelectItem>
-                <SelectItem value="CUSTOM">Custom Due Date</SelectItem>
-              </SelectContent>
-            </Select>
-          </FormField>
-          <FormField label="Due Date">
-            <Input type="date" value={termsDueDate} onChange={(e) => setTermsDueDate(e.target.value)} />
-          </FormField>
+          <PaymentTermsFields
+            side="sale"
+            terms={termsValue}
+            dueDate={termsDueDate}
+            lastDeliveryDate={so.lastDeliveryDate}
+            customer={customerSummary}
+            onTermsChange={setTermsValue}
+            onDueDateChange={setTermsDueDate}
+          />
         </FormModal>
+
+        <CreditLimitDialog
+          details={creditBlock?.details ?? null}
+          customerName={customerLabel(so)}
+          canApprove={hasPermission("ORDER:CREDIT_APPROVE")}
+          busy={busy}
+          onClose={() => setCreditBlock(null)}
+          onPayment={() => {
+            const shortfall = Number(creditBlock?.details.exceededBy ?? 0);
+            setCreditBlock(null);
+            setCompleteShipmentTarget(null);
+            setShowAddLine(false);
+            setEditLine(null);
+            setShowOrderDiscountModal(false);
+            openRecordPayment(Math.min(shortfall, Number(so.balanceDue ?? 0)));
+          }}
+          onApprove={(reason) => {
+            if (!creditBlock) return;
+            const { details, retry } = creditBlock;
+            setCreditBlock(null);
+            setBusy(true);
+            apiFetch(`/api/v1/sales-orders/${soId}/credit-approval`, {
+              method: "POST",
+              body: JSON.stringify({ reason, amount: details.approvalAmount }),
+            })
+              .then(retry)
+              .catch((err) => {
+                setBusy(false);
+                toastApiError(err, "Failed to approve the credit");
+              });
+          }}
+        />
       </div>
     </FeatureGate>
   );

@@ -26,6 +26,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { dueLabel } from "@/lib/payment-terms";
 import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 
@@ -386,7 +387,7 @@ export function ReceiveCustomerPaymentDialog({
                             )}
                           </td>
                           <td className="p-2 text-muted-foreground">
-                            {so.dueDate ?? so.orderDate ?? "—"}
+                            {dueLabel(so) ?? so.orderDate ?? "—"}
                           </td>
                           <td className="p-2 text-right font-mono">
                             {so.currency} {Number(so.balanceDue).toFixed(2)}

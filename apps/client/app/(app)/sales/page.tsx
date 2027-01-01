@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   CustomerFinancialSummaryView,
@@ -41,10 +41,15 @@ import {
   resolveCompanyOption,
 } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
 import { PaymentFilterSelect } from "@/components/payment-filter-select";
+import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { WalkInBadge, WalkInPartyFields } from "@/components/walk-in-party";
+import { customerLabel, guestFields, NO_WALK_IN } from "@/lib/walk-in";
+import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
 import {
   isValidOrderDiscountPercent,
   ORDER_DISCOUNT_PERCENT_REFINE_PARAMS,
@@ -76,12 +81,38 @@ function SalesOrdersPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/sales",
+    sortable: [
+      "reference",
+      "customerName",
+      "description",
+      "status",
+      "paymentStatus",
+      "totalAmount",
+      "dueDate",
+    ],
+    filters: {
+      status: oneOf(["PENDING", "IN_PROGRESS", "SHIPPED", "CANCELLED"]),
+      payment: oneOf(["UNPAID", "PARTIALLY_PAID", "PAID", "OVERDUE"]),
+    },
+    ready: !loading && soPage !== null,
+  });
+  const statusFilter = filters.status;
+  const paymentFilter = filters.payment;
+  const startRequest = useLatestRequest();
 
   const [selectedCustomerSummary, setSelectedCustomerSummary] = useState<CustomerFinancialSummaryView | null>(null);
 
@@ -101,13 +132,26 @@ function SalesOrdersPageContent() {
     paymentTerms: "DUE_ON_RECEIPT" as PaymentTerms,
     dueDate: "",
   });
+  const [party, setParty] = useState(NO_WALK_IN);
+  // Saving the guest as a customer makes this an ordinary order.
+  const isWalkInOrder = party.walkIn && !party.saveAsCompany;
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [navigatingToOrder, setNavigatingToOrder] = useState(false);
 
+  // Customer whose terms are already set, by default or by hand. A later reload must not replace them.
+  const termsSetForCustomer = useRef<string | null>(null);
+
+  function selectCustomer(customerId: string) {
+    if (customerId === form.customerId) return;
+    termsSetForCustomer.current = null;
+    setForm((prev) => ({ ...prev, customerId, paymentTerms: "DUE_ON_RECEIPT", dueDate: "" }));
+  }
+
   function openCreateModal() {
     setFormError(null);
     setCurrencyOverridden(false);
+    setParty(NO_WALK_IN);
     setForm((prev) => ({
       ...prev,
       currency: me?.baseCurrency ?? "LKR",
@@ -125,9 +169,11 @@ function SalesOrdersPageContent() {
       .then((summary) => {
         if (!active) return;
         setSelectedCustomerSummary(summary);
+        const applyDefaultTerms = termsSetForCustomer.current !== form.customerId;
+        termsSetForCustomer.current = form.customerId;
         setForm((prev) => ({
           ...prev,
-          ...(summary.defaultPaymentTerms
+          ...(applyDefaultTerms && summary.defaultPaymentTerms
             ? { paymentTerms: summary.defaultPaymentTerms as PaymentTerms }
             : {}),
           ...(!currencyOverridden
@@ -144,6 +190,7 @@ function SalesOrdersPageContent() {
   }, [showCreate, form.customerId, currencyOverridden, me?.baseCurrency]);
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -158,13 +205,15 @@ function SalesOrdersPageContent() {
       const orders = await apiFetch<PageResponse<SalesOrderView>>(
         `/api/v1/sales-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(orders.totalElements)) return;
       setSoPage(orders);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load sales orders");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, paymentFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -174,7 +223,7 @@ function SalesOrdersPageContent() {
     e.preventDefault();
     const today = todayIsoDate();
     const schema = z.object({
-      customerId: z.string().min(1, "Customer is required"),
+      customerId: party.walkIn ? z.string().transform(() => null) : z.string().min(1, "Customer is required"),
       customerReference: z.string().trim().max(128).transform((v) => v || null),
       description: z.string().trim().max(500).transform((v) => v || null),
       currency: z.string().trim().transform((v) => v || "LKR"),
@@ -186,7 +235,12 @@ function SalesOrdersPageContent() {
       paymentTerms: z.enum(["DUE_ON_RECEIPT", "NET_15", "NET_30", "NET_60", "CUSTOM"]),
       dueDate: z.string().transform((v) => v || null),
       ...orderDiscountFieldsSchema,
-    }).refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS);
+    })
+      .refine(isValidOrderDiscountPercent, ORDER_DISCOUNT_PERCENT_REFINE_PARAMS)
+      .refine((v) => v.paymentTerms !== "CUSTOM" || v.dueDate, {
+        message: "Choose the date on which payment is due",
+        path: ["dueDate"],
+      });
     const parsed = validateWithZod(schema, form);
     if (!parsed.ok) {
       setFormError(parsed.firstError);
@@ -198,7 +252,12 @@ function SalesOrdersPageContent() {
     try {
       const created = await apiFetch<SalesOrderView>("/api/v1/sales-orders", {
         method: "POST",
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          dueDate: dueDateForTerms(parsed.data.paymentTerms, parsed.data.dueDate),
+          ...(isWalkInOrder ? { paymentTerms: null, dueDate: null } : {}),
+          ...(party.walkIn ? { ...guestFields(party), saveAsCustomer: party.saveAsCompany } : {}),
+        }),
       });
       setShowCreate(false);
       setNavigatingToOrder(true);
@@ -228,7 +287,10 @@ function SalesOrdersPageContent() {
         header: "Customer",
         cell: ({ row }) => (
           <div>
-            <div className="font-medium">{row.original.customerName}</div>
+            <div className="flex flex-wrap items-center gap-1.5 font-medium">
+              {customerLabel(row.original)}
+              <WalkInBadge order={row.original} />
+            </div>
             {row.original.customerReference && (
               <div className="text-xs text-muted-foreground font-mono">Ref: {row.original.customerReference}</div>
             )}
@@ -286,9 +348,9 @@ function SalesOrdersPageContent() {
         cell: ({ row }) => (
           <div className="text-xs">
             <div className={row.original.overdue ? "text-[var(--status-danger-fg)] font-medium" : "text-muted-foreground"}>
-              {row.original.dueDate ?? "—"}
+              {dueLabel(row.original) ?? "—"}
             </div>
-            <div className="text-[10px] text-muted-foreground">{row.original.paymentTerms}</div>
+            <div className="text-[10px] text-muted-foreground">{termsLabel(row.original.paymentTerms)}</div>
           </div>
         ),
       },
@@ -310,19 +372,15 @@ function SalesOrdersPageContent() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
-          searchPlaceholder="Search SO reference or customer PO..."
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search SO reference, customer PO, or walk-in name..."
           hideActionsOnMobile
           filters={
             <div className="flex flex-wrap gap-2">
               <Select
                 value={statusFilter || "__all__"}
                 onValueChange={(val) => {
-                  setStatusFilter(val === "__all__" ? "" : val);
-                  setPageIndex(0);
+                  setFilters({ status: val === "__all__" ? "" : val });
                 }}
               >
                 <SelectTrigger className="w-full sm:w-[150px]">
@@ -339,8 +397,7 @@ function SalesOrdersPageContent() {
               <PaymentFilterSelect
                 value={paymentFilter}
                 onChange={(val) => {
-                  setPaymentFilter(val);
-                  setPageIndex(0);
+                  setFilters({ payment: val });
                 }}
               />
             </div>
@@ -359,6 +416,7 @@ function SalesOrdersPageContent() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             headerStats={[
               { label: "Total", value: soPage?.totalElements ?? 0 },
@@ -380,17 +438,11 @@ function SalesOrdersPageContent() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={soPage?.totalElements ?? items.length}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(so) => (
               <Link href={`/sales/${so.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -398,7 +450,10 @@ function SalesOrdersPageContent() {
                     <span className="font-mono text-[12px] font-semibold text-primary">
                       {so.reference}
                     </span>
-                    <div className="truncate text-[14px] font-semibold">{so.customerName}</div>
+                    <div className="flex items-center gap-1.5 text-[14px] font-semibold">
+                      <span className="truncate">{customerLabel(so)}</span>
+                      <WalkInBadge order={so} />
+                    </div>
                   </div>
                   <OrderStatusBadge
                     status={so.status}
@@ -425,68 +480,71 @@ function SalesOrdersPageContent() {
           title="Create Sales Order"
           error={formError}
           busy={creatingOrder}
-          submitDisabled={!form.customerId || Boolean(selectedCustomerSummary?.creditHold)}
+          submitDisabled={
+            party.walkIn
+              ? !party.guestName.trim()
+              : !form.customerId || Boolean(selectedCustomerSummary?.creditHold)
+          }
           submitLabel={creatingOrder ? "Creating…" : "Create Order"}
           onSubmit={handleCreate}
         >
-          <FormField label="Customer" required>
-            <AsyncCombobox
-              title="Select Customer"
-              value={form.customerId}
-              fetchOptions={fetchCustomers}
-              resolveSelected={resolveCompanyOption}
-              onValueChange={(val) => setForm({ ...form, customerId: val })}
-              placeholder="Select customer…"
-              searchPlaceholder="Search customers…"
-            />
-          </FormField>
-          {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.creditLimitExceeded || selectedCustomerSummary.overdueOrderCount > 0) && (
-            <Alert variant={selectedCustomerSummary.creditHold ? "destructive" : "default"}>
-              <AlertDescription className="text-xs">
-                {selectedCustomerSummary.creditHold ? (
-                  <>
-                    <strong>Credit Hold Active:</strong> New orders are blocked for this customer.
-                    {selectedCustomerSummary.creditHoldReason ? ` (${selectedCustomerSummary.creditHoldReason})` : ""}
-                  </>
-                ) : (
-                  <>
-                    <strong>Credit Warning:</strong> Open AR is {selectedCustomerSummary.defaultCurrency}{" "}
-                    {Number(selectedCustomerSummary.openReceivableInCustomerCurrency).toFixed(2)}
-                    {selectedCustomerSummary.creditLimit != null &&
-                      ` (Credit Limit: ${selectedCustomerSummary.defaultCurrency} ${Number(selectedCustomerSummary.creditLimit).toFixed(2)})`}
-                    {selectedCustomerSummary.overdueOrderCount > 0 &&
-                      ` · ${selectedCustomerSummary.overdueOrderCount} overdue invoice(s)`}
-                  </>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Payment Terms">
-              <Select
-                value={form.paymentTerms}
-                onValueChange={(val) => setForm({ ...form, paymentTerms: val as PaymentTerms })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="DUE_ON_RECEIPT">Due on Receipt</SelectItem>
-                  <SelectItem value="NET_15">Net 15</SelectItem>
-                  <SelectItem value="NET_30">Net 30</SelectItem>
-                  <SelectItem value="NET_60">Net 60</SelectItem>
-                  <SelectItem value="CUSTOM">Custom Due Date</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Due Date">
-              <Input
-                type="date"
-                value={form.dueDate}
-                onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+          <WalkInPartyFields
+            party="customer"
+            value={party}
+            onChange={(next) => {
+              // The terms and notices of a selected customer do not apply to a guest.
+              if (next.walkIn !== party.walkIn) selectCustomer("");
+              setParty(next);
+            }}
+          >
+            <FormField label="Customer" required>
+              <AsyncCombobox
+                title="Select Customer"
+                value={form.customerId}
+                fetchOptions={fetchCustomers}
+                resolveSelected={resolveCompanyOption}
+                onValueChange={selectCustomer}
+                placeholder="Select customer…"
+                searchPlaceholder="Search customers…"
               />
             </FormField>
-          </div>
+            {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.overdueOrderCount > 0) && (
+              <Alert variant={selectedCustomerSummary.creditHold ? "destructive" : "default"}>
+                <AlertDescription className="text-xs">
+                  {selectedCustomerSummary.creditHold ? (
+                    <>
+                      <strong>Credit Hold Active:</strong> New orders are blocked for this customer.
+                      {selectedCustomerSummary.creditHoldReason ? ` (${selectedCustomerSummary.creditHoldReason})` : ""}
+                    </>
+                  ) : (
+                    <>
+                      <strong>Overdue Payments:</strong> This customer has{" "}
+                      {selectedCustomerSummary.overdueOrderCount} overdue invoice(s) worth{" "}
+                      {selectedCustomerSummary.defaultCurrency}{" "}
+                      {formatMoney(selectedCustomerSummary.overdueReceivableInCustomerCurrency)}.
+                    </>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+          </WalkInPartyFields>
+          {isWalkInOrder ? (
+            <p className="text-xs text-muted-foreground">
+              A walk-in guest pays in full before the goods or services are handed over.
+            </p>
+          ) : (
+            <PaymentTermsFields
+              side="sale"
+              customer={selectedCustomerSummary}
+              terms={form.paymentTerms}
+              dueDate={form.dueDate}
+              onTermsChange={(paymentTerms) => {
+                termsSetForCustomer.current = form.customerId;
+                setForm((prev) => ({ ...prev, paymentTerms }));
+              }}
+              onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
+            />
+          )}
           <FormField label="Customer PO Ref">
             <Input
               value={form.customerReference}

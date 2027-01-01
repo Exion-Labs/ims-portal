@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import { PurchaseReturnOrderView } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
+import { supplierLabel } from "@/lib/walk-in";
 
 export interface RtvDebitNoteDialogProps {
   readonly open: boolean;
@@ -30,13 +31,13 @@ export function RtvDebitNoteDialog({
       pdfUrl={`/api/v1/purchase-return-orders/${rtv.id}/document.pdf`}
       pdfFilename={`${rtv.reference}.pdf`}
       shareTitle={`Supplier Debit Note ${rtv.reference}`}
-      shareText={`Supplier Debit Note ${rtv.reference} for ${rtv.supplierName} (${rtv.currency} ${formatMoney(rtv.totalReturnValue)})`}
+      shareText={`Supplier Debit Note ${rtv.reference} for ${supplierLabel(rtv)} (${rtv.currency} ${formatMoney(rtv.totalReturnValue)})`}
     >
       <div className="doc-header flex justify-between items-start border-b-2 border-zinc-900 pb-4 mb-5">
         <div>
           <div className="doc-org text-xl font-bold">{buyerName}</div>
           <div className="text-xs text-zinc-600 mt-1">
-            Supplier: <strong>{rtv.supplierName}</strong>
+            Supplier: <strong>{supplierLabel(rtv)}</strong>
           </div>
           {rtv.purchaseOrderReference && (
             <div className="text-xs text-zinc-600">Original PO: {rtv.purchaseOrderReference}</div>
@@ -65,6 +66,7 @@ export function RtvDebitNoteDialog({
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr className="border-b border-zinc-300 text-xs uppercase text-zinc-500">
+            <th className="py-2 pr-2 text-left">#</th>
             <th className="py-2 text-left">Item</th>
             <th className="py-2 text-left">Serial / Lot</th>
             <th className="py-2 text-right">Qty</th>
@@ -74,8 +76,9 @@ export function RtvDebitNoteDialog({
           </tr>
         </thead>
         <tbody>
-          {rtv.lines.map((line) => (
+          {rtv.lines.map((line, idx) => (
             <tr key={line.id} className="border-b border-zinc-100">
+              <td className="py-2 pr-2 text-zinc-500">{idx + 1}</td>
               <td className="py-2">
                 <div className="font-medium">
                   {line.partIpn ? `${line.partIpn} · ` : ""}

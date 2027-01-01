@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppQueryProvider } from "@/lib/entitlements";
+import { MaintenanceProvider } from "@/lib/maintenance";
 import { ThemedToaster } from "@/components/themed-toaster";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/constants/themes";
 import { themeFontVariables } from "@/lib/theme-fonts";
@@ -37,7 +38,7 @@ export default function RootLayout({
       </head>
       <body>
         <AppQueryProvider>
-          {children}
+          <MaintenanceProvider>{children}</MaintenanceProvider>
           <ThemedToaster />
         </AppQueryProvider>
       </body>

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
   PageResponse,
@@ -32,12 +32,15 @@ import {
 } from "@ims/ui";
 import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
+import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { supplierLabel } from "@/lib/walk-in";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
-export default function SupplierReturnsPage() {
+function SupplierReturnsPageContent() {
   const router = useRouter();
   const { me, hasPermission } = useEntitlements();
 
@@ -45,11 +48,28 @@ export default function SupplierReturnsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const {
+    searchQuery,
+    pageIndex,
+    pageSize,
+    sorting,
+    filters,
+    setSearchQuery,
+    setPageIndex,
+    setPageSize,
+    setSorting,
+    setFilters,
+    clampPage,
+  } = useListUrlState({
+    path: "/purchasing/returns",
+    sortable: ["reference", "supplierName", "resolutionType", "status", "totalReturnValue", "targetDate"],
+    filters: {
+      status: oneOf(["PENDING", "IN_PROGRESS", "COMPLETE", "CANCELLED"]),
+    },
+    ready: !loading && rtvPage !== null,
+  });
+  const statusFilter = filters.status;
+  const startRequest = useLatestRequest();
 
   const [showCreateRtv, setShowCreateRtv] = useState(false);
   const [rtvForm, setRtvForm] = useState({
@@ -80,6 +100,7 @@ export default function SupplierReturnsPage() {
   }
 
   const loadData = useCallback(async () => {
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -93,13 +114,15 @@ export default function SupplierReturnsPage() {
       const returns = await apiFetch<PageResponse<PurchaseReturnOrderView>>(
         `/api/v1/purchase-return-orders?${params.toString()}`
       );
+      if (!isCurrent() || clampPage(returns.totalElements)) return;
       setRtvPage(returns);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "Failed to load supplier returns");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter]);
+  }, [pageIndex, pageSize, sorting, searchQuery, statusFilter, clampPage, startRequest]);
 
   useEffect(() => {
     loadData();
@@ -122,7 +145,12 @@ export default function SupplierReturnsPage() {
       {
         accessorKey: "supplierName",
         header: "Supplier",
-        cell: ({ row }) => <span className="font-medium">{row.original.supplierName}</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
+            {supplierLabel(row.original)}
+            <WalkInBadge order={row.original} />
+          </span>
+        ),
       },
       {
         accessorKey: "resolutionType",
@@ -167,10 +195,7 @@ export default function SupplierReturnsPage() {
       <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
         <ListToolbar
           searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setPageIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           searchPlaceholder="Search RTV reference or supplier…"
           hideActionsOnMobile
           mobileTopAction={
@@ -193,9 +218,7 @@ export default function SupplierReturnsPage() {
                 {(searchQuery || statusFilter) && (
                   <DropdownMenuItem
                     onSelect={() => {
-                      setSearchQuery("");
-                      setStatusFilter("");
-                      setPageIndex(0);
+                      setFilters({ q: "", status: "" });
                     }}
                   >
                     <RotateCcw className="h-4 w-4 text-muted-foreground" />
@@ -209,8 +232,7 @@ export default function SupplierReturnsPage() {
             <Select
               value={statusFilter || "__all__"}
               onValueChange={(val) => {
-                setStatusFilter(val === "__all__" ? "" : val);
-                setPageIndex(0);
+                setFilters({ status: val === "__all__" ? "" : val });
               }}
             >
               <SelectTrigger className="w-full sm:w-[150px]">
@@ -239,6 +261,7 @@ export default function SupplierReturnsPage() {
           <ErrorState message={error} onRetry={loadData} />
         ) : (
           <DataTable
+            showRowNumbers
             fillHeight
             columns={rtvColumns}
             data={rtvPage?.content ?? []}
@@ -255,17 +278,11 @@ export default function SupplierReturnsPage() {
             }
             pageIndex={pageIndex}
             pageSize={pageSize}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPageIndex(0);
-            }}
+            onPageSizeChange={setPageSize}
             totalCount={rtvPage?.totalElements}
             onPageChange={setPageIndex}
             sorting={sorting}
-            onSortingChange={(next) => {
-              setSorting(next);
-              setPageIndex(0);
-            }}
+            onSortingChange={setSorting}
             renderMobileCard={(rtv) => (
               <Link href={`/purchasing/returns/${rtv.id}`} className="block space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -274,7 +291,7 @@ export default function SupplierReturnsPage() {
                       {rtv.reference}
                     </span>
                     <div className="truncate text-[14px] font-semibold text-foreground">
-                      {rtv.supplierName}
+                      {supplierLabel(rtv)}
                     </div>
                   </div>
                   <OrderStatusBadge status={rtv.status} />
@@ -379,5 +396,13 @@ export default function SupplierReturnsPage() {
         </FormModal>
       </div>
     </FeatureGate>
+  );
+}
+
+export default function SupplierReturnsPage() {
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading supplier returns...</div>}>
+      <SupplierReturnsPageContent />
+    </React.Suspense>
   );
 }

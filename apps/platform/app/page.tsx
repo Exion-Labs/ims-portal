@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { TenantFeaturesSheet } from "@/components/tenant-features-sheet";
+import { MaintenanceTab, useMaintenanceOverview } from "@/components/maintenance-tab";
 import {
   Alert,
   AlertDescription,
@@ -129,7 +130,8 @@ export default function PlatformConsolePage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginFieldErrors, setLoginFieldErrors] = useState<Record<string, string>>({});
 
-  const [tab, setTab] = useState<"tenants" | "plans" | "outbox" | "audit">("tenants");
+  const [tab, setTab] = useState<"tenants" | "plans" | "outbox" | "audit" | "maintenance">("tenants");
+  const maintenance = useMaintenanceOverview(authed);
   const [tenantsPage, setTenantsPage] = useState<PageResponse<TenantSummary> | null>(null);
   const [tenantQuery, setTenantQuery] = useState("");
   const debouncedTenantQuery = useDebouncedValue(tenantQuery, 250);
@@ -607,17 +609,32 @@ export default function PlatformConsolePage() {
 
   return (
     <div className="min-h-dvh bg-background p-3 text-foreground sm:p-6">
+      {maintenance.overview?.current?.status === "ACTIVE" && (
+        <div role="status" className="sticky top-0 z-20 mb-4 flex flex-wrap items-center justify-center gap-3 rounded-md bg-[var(--status-danger-bg)] px-4 py-2 text-sm font-medium text-[var(--status-danger-fg)]">
+          Maintenance is active. All customers are locked out.
+          {tab !== "maintenance" && (
+            <Button type="button" variant="link" size="xs" onClick={() => setTab("maintenance")}>
+              Open maintenance
+            </Button>
+          )}
+        </div>
+      )}
+      {maintenance.unreachable && (
+        <Alert className="mb-4">
+          <AlertDescription>The backend cannot be reached. It may be restarting.</AlertDescription>
+        </Alert>
+      )}
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
             <h1 className="text-2xl font-bold">IMS Platform Control Plane</h1>
             <p className="text-xs text-muted-foreground">
-              Tenants, Plan Entitlements, Support Impersonation &amp; Outbox
+              Tenants, Plan Entitlements, Support Impersonation, Outbox &amp; Maintenance
             </p>
           </div>
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
             <TabsList>
-              {(["tenants", "plans", "outbox", "audit"] as const).map((t) => (
+              {(["tenants", "plans", "outbox", "audit", "maintenance"] as const).map((t) => (
                 <TabsTrigger key={t} value={t} className="text-xs uppercase">
                   {t}
                 </TabsTrigger>
@@ -633,6 +650,10 @@ export default function PlatformConsolePage() {
               Dismiss
             </Button>
           </Alert>
+        )}
+
+        {tab === "maintenance" && (
+          <MaintenanceTab overview={maintenance.overview} onChange={maintenance.setOverview} />
         )}
 
         {tab === "tenants" && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast, toastApiError } from "@ims/ui";
 
 /**
@@ -8,17 +8,22 @@ import { toast, toastApiError } from "@ims/ui";
  */
 export function useOrderAction(
   onSuccess: () => Promise<void>,
-  fallbackError = "Action failed"
+  fallbackError = "Action failed",
+  /** Returns true when it handles the error itself. `retry` repeats the same action. */
+  onError?: (err: unknown, retry: () => Promise<void>) => boolean
 ) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
   const runAction = useCallback(
-    async (
+    async function run(
       fn: () => Promise<unknown>,
       successTitle?: string,
       tone: "success" | "info" = "success"
-    ) => {
+    ): Promise<void> {
       setActionError(null);
       setBusy(true);
       try {
@@ -29,6 +34,7 @@ export function useOrderAction(
         }
         await onSuccess();
       } catch (err) {
+        if (onErrorRef.current?.(err, () => run(fn, successTitle, tone))) return;
         setActionError(err instanceof Error ? err.message : fallbackError);
         toastApiError(err, fallbackError);
       } finally {
