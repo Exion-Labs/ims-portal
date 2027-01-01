@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ColumnDef } from "@tanstack/react-table";
 import {
@@ -31,6 +30,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { dateFilter, oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { ListToolbar } from "@/components/list-toolbar";
@@ -318,12 +318,12 @@ function AppointmentsPageContent() {
         enableSorting: false,
         cell: ({ row }) =>
           row.original.customerId ? (
-            <Link
+            <RecordLink
               href={`/companies/${row.original.customerId}`}
               className="font-medium text-foreground hover:text-primary hover:underline"
             >
               {row.original.customerName ?? "Customer"}
-            </Link>
+            </RecordLink>
           ) : (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 font-medium text-foreground">
@@ -403,12 +403,12 @@ function AppointmentsPageContent() {
             <div className="space-y-0.5">
               <StatusBadge label={badge.label} tone={badge.tone} />
               {row.original.billed && row.original.salesOrderId && (
-                <Link
+                <RecordLink
                   href={`/sales/${row.original.salesOrderId}`}
                   className="block font-mono text-xs text-primary hover:underline"
                 >
                   {row.original.salesOrderReference}
-                </Link>
+                </RecordLink>
               )}
             </div>
           );

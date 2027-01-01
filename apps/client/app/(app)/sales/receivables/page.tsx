@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { ColumnDef } from "@tanstack/react-table";
 import {
   apiFetch,
@@ -15,6 +14,7 @@ import {
   formatMoney,
   StatusBadge,
 } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { CustomerStatementDialog } from "@/components/customer-statement-dialog";
@@ -82,12 +82,12 @@ function ReceivablesPageContent() {
         header: "Customer",
         cell: ({ row }) => (
           <div>
-            <Link
+            <RecordLink
               href={`/companies/${row.original.customerId}`}
               className="font-medium text-primary hover:underline"
             >
               {row.original.customerName}
-            </Link>
+            </RecordLink>
             <div className="mt-0.5 flex items-center gap-1.5">
               {row.original.creditHold && (
                 <StatusBadge label="CREDIT HOLD" tone="danger" showDot={false} />

@@ -21,7 +21,9 @@ const mockApiFetch = vi.mocked(apiFetch);
 
 const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/lib/entitlements", () => ({

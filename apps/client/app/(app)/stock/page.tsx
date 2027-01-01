@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import {
@@ -64,6 +63,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { RecordLink, useRecordHref } from "@/components/record-link";
 import { idFilter, oneOf, replaceUrlParams, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useEditMode } from "@/lib/edit-mode";
@@ -106,6 +106,7 @@ type OperationModal =
 
 function StockAndLocationsPageContent() {
   const router = useRouter();
+  const recordHref = useRecordHref();
   const searchParams = useSearchParams();
   // Links from an item open the Add Stock dialog once. The effect below removes these parameters.
   const [initialAddStock] = useState(() => searchParams.get("addStock") === "true");
@@ -766,12 +767,12 @@ function StockAndLocationsPageContent() {
         header: "Part",
         cell: ({ row }) => (
           <div>
-            <Link
+            <RecordLink
               href={`/parts/${row.original.partId}`}
               className="font-mono text-[13px] font-medium text-[var(--brand-primary)] hover:underline"
             >
               {row.original.partIpn}
-            </Link>
+            </RecordLink>
             <TruncatedText
               text={row.original.partName}
               label="Item Name"
@@ -1296,12 +1297,12 @@ function StockAndLocationsPageContent() {
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <Link
+                        <RecordLink
                           href={`/parts/${item.partId}`}
                           className="font-mono text-[12px] font-semibold text-[var(--brand-primary)] hover:underline"
                         >
                           {item.partIpn}
-                        </Link>
+                        </RecordLink>
                         <div className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
                           {item.partName}
                         </div>
@@ -2073,7 +2074,7 @@ function StockAndLocationsPageContent() {
                 size="sm"
                 onClick={() => {
                   setShowScanner(false);
-                  router.push(scanResult.href);
+                  router.push(recordHref(scanResult.href));
                 }}
                 className="mt-3"
               >

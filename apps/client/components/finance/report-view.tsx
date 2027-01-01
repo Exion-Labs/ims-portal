@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Alert, AlertDescription, cn, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { formatCell, type ReportTable } from "@/lib/report-table";
 
 const isAmount = (type?: string) => type !== undefined && type !== "text";
@@ -72,9 +73,9 @@ export const ReportView = React.forwardRef<HTMLDivElement, { table: ReportTable;
                       )}
                     >
                       {c === 0 && row.href ? (
-                        <Link href={row.href} className="text-primary hover:underline">
+                        <RecordLink href={row.href} className="text-primary hover:underline">
                           {content}
-                        </Link>
+                        </RecordLink>
                       ) : (
                         content
                       )}

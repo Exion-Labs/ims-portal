@@ -56,6 +56,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { RecordLink, useRecordHref } from "@/components/record-link";
 import { replaceUrlParams } from "@/lib/use-list-url-state";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { useEntitlements } from "@/lib/entitlements";
@@ -142,6 +143,7 @@ function nextAvailableVariantSku(baseIpn: string, variants: PartView[]): string 
 export default function PartDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const recordHref = useRecordHref();
   const queryClient = useQueryClient();
   const partId = params.id;
   const { me, hasPermission, hasFeature } = useEntitlements();
@@ -684,7 +686,7 @@ export default function PartDetailPage() {
       setShowVariantModal(false);
       await queryClient.invalidateQueries({ queryKey: ["sku-availability"] });
       toast.success("Variant created", { description: created.ipn });
-      router.push(`/parts/${created.id}`);
+      router.push(recordHref(`/parts/${created.id}`));
     } catch (err) {
       setVariantError(err instanceof Error ? err.message : "Failed to create variant");
       toastApiError(err, "Failed to create variant");
@@ -858,13 +860,13 @@ export default function PartDetailPage() {
               </span>
             )}
             {parentPart && (
-              <Link
+              <RecordLink
                 href={`/parts/${parentPart.id}`}
                 className="inline-flex items-center gap-1 rounded border border-[var(--border-brand)] bg-[var(--brand-tint)] px-2 py-0.5 text-[12px] font-medium text-[var(--brand-primary)] hover:underline"
               >
                 <Layers className="h-3 w-3" />
                 <span>Variant of {parentPart.ipn}</span>
-              </Link>
+              </RecordLink>
             )}
           </>
         }
@@ -1742,13 +1744,13 @@ export default function PartDetailPage() {
                   key: "item",
                   header: "Included Item",
                   cell: (b) => (
-                    <Link
+                    <RecordLink
                       href={`/parts/${b.subPartId}`}
                       className="font-medium text-primary hover:underline"
                     >
                       {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
                       {b.subPartName}
-                    </Link>
+                    </RecordLink>
                   ),
                 },
                 {
@@ -1787,13 +1789,13 @@ export default function PartDetailPage() {
               ]}
               renderMobileCard={(b) => (
                 <div className="flex items-center justify-between gap-2">
-                  <Link
+                  <RecordLink
                     href={`/parts/${b.subPartId}`}
                     className="font-medium text-primary hover:underline"
                   >
                     {b.subPartIpn ? `${b.subPartIpn} · ` : ""}
                     {b.subPartName}
-                  </Link>
+                  </RecordLink>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[12px]">
                       {b.quantity} {b.subPartUnit ?? ""}
@@ -1828,12 +1830,12 @@ export default function PartDetailPage() {
               <div className="divide-y divide-border">
                 {whereUsed.map((wu) => (
                   <div key={wu.id} className="flex items-center justify-between py-2 text-[13px]">
-                    <Link
+                    <RecordLink
                       href={`/parts/${wu.partId}`}
                       className="font-medium text-primary hover:underline"
                     >
                       Kit {wu.partId}
-                    </Link>
+                    </RecordLink>
                     <span className="font-mono text-muted-foreground">Qty: {wu.quantity}</span>
                   </div>
                 ))}
@@ -1850,19 +1852,19 @@ export default function PartDetailPage() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--border-brand)] bg-[var(--brand-tint)] px-3.5 py-2.5 text-[13px]">
               <div>
                 <span className="text-muted-foreground">This item is a variant of </span>
-                <Link
+                <RecordLink
                   href={`/parts/${parentPart.id}`}
                   className="font-mono font-semibold text-primary hover:underline"
                 >
                   {parentPart.ipn} — {parentPart.name}
-                </Link>
+                </RecordLink>
               </div>
-              <Link
+              <RecordLink
                 href={`/parts/${parentPart.id}`}
                 className="text-[12px] font-medium text-primary hover:underline"
               >
                 View Parent →
-              </Link>
+              </RecordLink>
             </div>
           )}
           <div className="flex items-center justify-between">
@@ -1902,12 +1904,12 @@ export default function PartDetailPage() {
                   key: "ipn",
                   header: "SKU / Code",
                   cell: (v) => (
-                    <Link
+                    <RecordLink
                       href={`/parts/${v.id}`}
                       className="font-mono text-[13px] font-medium text-primary hover:underline"
                     >
                       {v.ipn}
-                    </Link>
+                    </RecordLink>
                   ),
                 },
                 {
@@ -1931,12 +1933,12 @@ export default function PartDetailPage() {
               renderMobileCard={(v) => (
                 <div className="flex items-center justify-between">
                   <div>
-                    <Link
+                    <RecordLink
                       href={`/parts/${v.id}`}
                       className="font-mono text-[13px] font-medium text-primary hover:underline"
                     >
                       {v.ipn}
-                    </Link>
+                    </RecordLink>
                     <div className="text-[12px] text-foreground">{v.name}</div>
                   </div>
                   <StatusBadge

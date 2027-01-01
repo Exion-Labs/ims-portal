@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   apiFetch,
@@ -32,6 +31,7 @@ import {
   toast,
   toastApiError,
 } from "@ims/ui";
+import { RecordLink } from "@/components/record-link";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useMoneyAccount } from "@/components/finance/money-account-field";
@@ -173,9 +173,9 @@ export default function PurchaseReturnDetailPage() {
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <span>Resolution: <strong>{rtv.resolutionType}</strong></span>
               {rtv.purchaseOrderId && (
-                <Link href={`/purchasing/${rtv.purchaseOrderId}`} className="text-primary hover:underline">
+                <RecordLink href={`/purchasing/${rtv.purchaseOrderId}`} className="text-primary hover:underline">
                   PO: {rtv.purchaseOrderReference ?? "View"} →
-                </Link>
+                </RecordLink>
               )}
               {rtv.trackingNumber && <span className="font-mono">Tracking: {rtv.trackingNumber}</span>}
             </div>
@@ -271,10 +271,10 @@ export default function PurchaseReturnDetailPage() {
                 header: "Part / Lot",
                 cell: (line) => (
                   <div>
-                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
-                    </Link>
+                    </RecordLink>
                     <div className="font-mono text-xs text-muted-foreground">
                       {line.serialNumber ? `SN: ${line.serialNumber}` : line.batchCode ? `Lot: ${line.batchCode}` : "Standard lot"}
                       {line.reason ? ` · ${line.reason}` : ""}
@@ -380,10 +380,10 @@ export default function PurchaseReturnDetailPage() {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <Link href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
+                    <RecordLink href={`/parts/${line.partId}`} className="font-medium text-primary hover:underline">
                       {line.partIpn ? `${line.partIpn} · ` : ""}
                       {line.partName}
-                    </Link>
+                    </RecordLink>
                     <div className="font-mono text-xs text-muted-foreground">
                       Qty: {line.quantity} · Repl: {line.replacementReceivedQty}/{line.expectedReplacementQty}
                     </div>

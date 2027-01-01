@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   apiFetch,
@@ -50,6 +49,7 @@ import {
   validateWithZod,
   z,
 } from "@ims/ui";
+import { RecordLink, useRecordHref } from "@/components/record-link";
 import { BackToListLink } from "@/components/back-to-list-link";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
 import { useRecordTitle } from "@/lib/record-title";
@@ -98,6 +98,7 @@ function formatDecimalPriceInput(price: number): string {
 export default function PurchaseOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const recordHref = useRecordHref();
   const poId = params.id;
   const { me, hasPermission } = useEntitlements();
 
@@ -499,12 +500,12 @@ export default function PurchaseOrderDetailPage() {
         return (
           <div className="flex items-start gap-1">
             <div className="min-w-0">
-              <Link
+              <RecordLink
                 href={`/parts/${l.partId}`}
                 className="font-mono text-primary hover:underline"
               >
                 {l.partIpn}
-              </Link>
+              </RecordLink>
               <div className="text-[12px] text-muted-foreground">{l.partName}</div>
             </div>
             <StockSummaryPopover
@@ -694,7 +695,7 @@ export default function PurchaseOrderDetailPage() {
                           }),
                         });
                         toast.success("Supplier return created", { description: created.reference });
-                        router.push(`/purchasing/returns/${created.id}`);
+                        router.push(recordHref(`/purchasing/returns/${created.id}`));
                       } catch (err) {
                         toastApiError(err, "Failed to create supplier return");
                       }
@@ -958,9 +959,9 @@ export default function PurchaseOrderDetailPage() {
                     <div className="min-w-0">
                       <span className="font-mono font-semibold text-foreground">{l.supplierSku}</span>
                       <div className="flex items-center gap-1 truncate text-[12px] text-muted-foreground">
-                        <Link href={`/parts/${l.partId}`} className="font-mono text-primary hover:underline">
+                        <RecordLink href={`/parts/${l.partId}`} className="font-mono text-primary hover:underline">
                           {l.partIpn}
-                        </Link>
+                        </RecordLink>
                         <span>· {l.partName}</span>
                         <StockSummaryPopover
                           partId={l.partId}

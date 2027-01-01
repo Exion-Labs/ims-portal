@@ -7,6 +7,8 @@ import DashboardPage from "../page";
 import AuditLogPage from "../settings/audit-log/page";
 import { AuditEntryDetailDrawer } from "@/components/audit-entry-detail-drawer";
 
+vi.mock("next/navigation", async () => (await import("@/test-utils/navigation")).navigationMock);
+
 vi.mock("@/lib/entitlements", () => ({
   useEntitlements: () => ({
     me: {

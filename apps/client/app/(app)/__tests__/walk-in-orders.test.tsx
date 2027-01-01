@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => {
   const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
   const search = new URLSearchParams();
   const params = { id: "x1" };
-  return { useRouter: () => router, useSearchParams: () => search, useParams: () => params };
+  return { usePathname: () => "/", useRouter: () => router, useSearchParams: () => search, useParams: () => params };
 });
 vi.mock("@/lib/entitlements", () => ({
   useEntitlements: () => entitlements,

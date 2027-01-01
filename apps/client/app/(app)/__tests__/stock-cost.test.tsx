@@ -11,6 +11,7 @@ import StockPage from "../stock/page";
 const permissions = vi.hoisted(() => ({ current: [] as string[] }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams("addStock=true&partId=part-1"),
 }));
