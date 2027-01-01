@@ -464,6 +464,7 @@ export function AppointmentCheckoutDialog({
           order={invoice}
           sellerName={me?.tenantName ?? "IMS Store"}
           businessVertical={me?.businessVertical}
+          shop={me}
         />
       )}
     </>

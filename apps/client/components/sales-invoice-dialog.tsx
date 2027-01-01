@@ -11,6 +11,7 @@ import {
 import { formatMoney } from "@ims/ui";
 import { dueLabel, termsLabel } from "@/lib/payment-terms";
 import { customerLabel } from "@/lib/walk-in";
+import { BillShop, CashCreditMemo } from "@/components/cash-credit-memo";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 
@@ -20,6 +21,8 @@ export interface SalesInvoiceDialogProps {
   order: SalesOrderView;
   sellerName: string;
   businessVertical?: string | null;
+  /** Shop details and bill style from the organization settings. */
+  shop?: BillShop | null;
 }
 
 export function SalesInvoiceDialog({
@@ -28,6 +31,7 @@ export function SalesInvoiceDialog({
   order,
   sellerName,
   businessVertical,
+  shop,
 }: SalesInvoiceDialogProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [customer, setCustomer] = useState<CompanyView | null>(null);
@@ -62,15 +66,17 @@ export function SalesInvoiceDialog({
   const primaryContact =
     contacts.find((c) => c.primaryContact) ?? contacts[0] ?? null;
 
-  const latestShipped =
-    order.shipments.find((s) => s.shipped && s.invoiceNumber) ??
-    order.shipments.find((s) => s.shipped) ??
-    order.shipments[0] ??
-    null;
+  const isMemo = shop?.billStyle === "CASH_CREDIT_MEMO";
+  const shipped = order.shipments.filter((s) => s.shipped);
+  // The memo lists the whole order, so it uses a shipment's number and date only when that one shipment completed it.
+  const memoShipment = order.status === "SHIPPED" && shipped.length === 1 ? shipped[0]! : null;
+  const latestShipped = isMemo
+    ? memoShipment
+    : (shipped.find((s) => s.invoiceNumber) ?? shipped[0] ?? order.shipments[0] ?? null);
 
   const invoiceNumber = latestShipped?.invoiceNumber || order.reference;
   const invoiceDate =
-    latestShipped?.shipmentDate || order.shipmentDate || order.orderDate || order.createdAt.slice(0, 10);
+    latestShipped?.shipmentDate || (isMemo ? null : order.shipmentDate) || order.orderDate || order.createdAt.slice(0, 10);
   const isFinalInvoice = order.status === "SHIPPED" || Boolean(latestShipped?.invoiceNumber);
 
   const hasLineDiscounts = order.lines.some((l) => Number(l.discountPercent ?? 0) > 0);
@@ -92,11 +98,26 @@ export function SalesInvoiceDialog({
       shareTitle={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber}`}
       shareText={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber} for ${customerLabel(order)} (${order.currency} ${formatMoney(grandTotal)})`}
     >
+      {isMemo ? (
+        <CashCreditMemo
+          order={order}
+          shop={shop}
+          sellerName={sellerName}
+          address={order.guestName ? null : primaryAddress}
+          invoiceNumber={invoiceNumber}
+          invoiceDate={invoiceDate}
+        />
+      ) : (
+        <>
       <div className="doc-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-5">
         <div>
           <div className="doc-org text-xl font-bold text-gray-900">
             {sellerName || "IMS Store"}
           </div>
+          {shop?.tenantAddress && (
+            <div className="text-xs text-gray-600" style={{ whiteSpace: "pre-line" }}>{shop.tenantAddress}</div>
+          )}
+          {shop?.tenantPhone && <div className="text-xs text-gray-600">Tel: {shop.tenantPhone}</div>}
         </div>
         <div className="text-right">
           <div className="doc-title text-xl font-bold tracking-wider text-gray-900">
@@ -277,6 +298,8 @@ export function SalesInvoiceDialog({
         <span>Thank you for your business!</span>
         <span>Status: {getSalesOrderStatusLabel(order.status, businessVertical)}</span>
       </div>
+        </>
+      )}
     </PrintDocumentDialog>
   );
 }
