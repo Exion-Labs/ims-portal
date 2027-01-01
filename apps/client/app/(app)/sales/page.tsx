@@ -47,6 +47,8 @@ import { ListToolbar } from "@/components/list-toolbar";
 import { OrderAmountCell } from "@/components/order-amount-cell";
 import { PaymentFilterSelect } from "@/components/payment-filter-select";
 import { PaymentTermsFields } from "@/components/payment-terms-fields";
+import { WalkInBadge, WalkInPartyFields } from "@/components/walk-in-party";
+import { customerLabel, guestFields, NO_WALK_IN } from "@/lib/walk-in";
 import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
 import {
   isValidOrderDiscountPercent,
@@ -130,6 +132,9 @@ function SalesOrdersPageContent() {
     paymentTerms: "DUE_ON_RECEIPT" as PaymentTerms,
     dueDate: "",
   });
+  const [party, setParty] = useState(NO_WALK_IN);
+  // Saving the guest as a customer makes this an ordinary order.
+  const isWalkInOrder = party.walkIn && !party.saveAsCompany;
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [navigatingToOrder, setNavigatingToOrder] = useState(false);
@@ -146,6 +151,7 @@ function SalesOrdersPageContent() {
   function openCreateModal() {
     setFormError(null);
     setCurrencyOverridden(false);
+    setParty(NO_WALK_IN);
     setForm((prev) => ({
       ...prev,
       currency: me?.baseCurrency ?? "LKR",
@@ -217,7 +223,7 @@ function SalesOrdersPageContent() {
     e.preventDefault();
     const today = todayIsoDate();
     const schema = z.object({
-      customerId: z.string().min(1, "Customer is required"),
+      customerId: party.walkIn ? z.string().transform(() => null) : z.string().min(1, "Customer is required"),
       customerReference: z.string().trim().max(128).transform((v) => v || null),
       description: z.string().trim().max(500).transform((v) => v || null),
       currency: z.string().trim().transform((v) => v || "LKR"),
@@ -249,6 +255,8 @@ function SalesOrdersPageContent() {
         body: JSON.stringify({
           ...parsed.data,
           dueDate: dueDateForTerms(parsed.data.paymentTerms, parsed.data.dueDate),
+          ...(isWalkInOrder ? { paymentTerms: null, dueDate: null } : {}),
+          ...(party.walkIn ? { ...guestFields(party), saveAsCustomer: party.saveAsCompany } : {}),
         }),
       });
       setShowCreate(false);
@@ -279,7 +287,10 @@ function SalesOrdersPageContent() {
         header: "Customer",
         cell: ({ row }) => (
           <div>
-            <div className="font-medium">{row.original.customerName}</div>
+            <div className="flex flex-wrap items-center gap-1.5 font-medium">
+              {customerLabel(row.original)}
+              <WalkInBadge order={row.original} />
+            </div>
             {row.original.customerReference && (
               <div className="text-xs text-muted-foreground font-mono">Ref: {row.original.customerReference}</div>
             )}
@@ -362,7 +373,7 @@ function SalesOrdersPageContent() {
         <ListToolbar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder="Search SO reference or customer PO..."
+          searchPlaceholder="Search SO reference, customer PO, or walk-in name..."
           hideActionsOnMobile
           filters={
             <div className="flex flex-wrap gap-2">
@@ -439,7 +450,10 @@ function SalesOrdersPageContent() {
                     <span className="font-mono text-[12px] font-semibold text-primary">
                       {so.reference}
                     </span>
-                    <div className="truncate text-[14px] font-semibold">{so.customerName}</div>
+                    <div className="flex items-center gap-1.5 text-[14px] font-semibold">
+                      <span className="truncate">{customerLabel(so)}</span>
+                      <WalkInBadge order={so} />
+                    </div>
                   </div>
                   <OrderStatusBadge
                     status={so.status}
@@ -466,51 +480,71 @@ function SalesOrdersPageContent() {
           title="Create Sales Order"
           error={formError}
           busy={creatingOrder}
-          submitDisabled={!form.customerId || Boolean(selectedCustomerSummary?.creditHold)}
+          submitDisabled={
+            party.walkIn
+              ? !party.guestName.trim()
+              : !form.customerId || Boolean(selectedCustomerSummary?.creditHold)
+          }
           submitLabel={creatingOrder ? "Creating…" : "Create Order"}
           onSubmit={handleCreate}
         >
-          <FormField label="Customer" required>
-            <AsyncCombobox
-              title="Select Customer"
-              value={form.customerId}
-              fetchOptions={fetchCustomers}
-              resolveSelected={resolveCompanyOption}
-              onValueChange={selectCustomer}
-              placeholder="Select customer…"
-              searchPlaceholder="Search customers…"
-            />
-          </FormField>
-          {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.overdueOrderCount > 0) && (
-            <Alert variant={selectedCustomerSummary.creditHold ? "destructive" : "default"}>
-              <AlertDescription className="text-xs">
-                {selectedCustomerSummary.creditHold ? (
-                  <>
-                    <strong>Credit Hold Active:</strong> New orders are blocked for this customer.
-                    {selectedCustomerSummary.creditHoldReason ? ` (${selectedCustomerSummary.creditHoldReason})` : ""}
-                  </>
-                ) : (
-                  <>
-                    <strong>Overdue Payments:</strong> This customer has{" "}
-                    {selectedCustomerSummary.overdueOrderCount} overdue invoice(s) worth{" "}
-                    {selectedCustomerSummary.defaultCurrency}{" "}
-                    {formatMoney(selectedCustomerSummary.overdueReceivableInCustomerCurrency)}.
-                  </>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-          <PaymentTermsFields
-            side="sale"
-            customer={selectedCustomerSummary}
-            terms={form.paymentTerms}
-            dueDate={form.dueDate}
-            onTermsChange={(paymentTerms) => {
-              termsSetForCustomer.current = form.customerId;
-              setForm((prev) => ({ ...prev, paymentTerms }));
+          <WalkInPartyFields
+            party="customer"
+            value={party}
+            onChange={(next) => {
+              // The terms and notices of a selected customer do not apply to a guest.
+              if (next.walkIn !== party.walkIn) selectCustomer("");
+              setParty(next);
             }}
-            onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
-          />
+          >
+            <FormField label="Customer" required>
+              <AsyncCombobox
+                title="Select Customer"
+                value={form.customerId}
+                fetchOptions={fetchCustomers}
+                resolveSelected={resolveCompanyOption}
+                onValueChange={selectCustomer}
+                placeholder="Select customer…"
+                searchPlaceholder="Search customers…"
+              />
+            </FormField>
+            {selectedCustomerSummary && (selectedCustomerSummary.creditHold || selectedCustomerSummary.overdueOrderCount > 0) && (
+              <Alert variant={selectedCustomerSummary.creditHold ? "destructive" : "default"}>
+                <AlertDescription className="text-xs">
+                  {selectedCustomerSummary.creditHold ? (
+                    <>
+                      <strong>Credit Hold Active:</strong> New orders are blocked for this customer.
+                      {selectedCustomerSummary.creditHoldReason ? ` (${selectedCustomerSummary.creditHoldReason})` : ""}
+                    </>
+                  ) : (
+                    <>
+                      <strong>Overdue Payments:</strong> This customer has{" "}
+                      {selectedCustomerSummary.overdueOrderCount} overdue invoice(s) worth{" "}
+                      {selectedCustomerSummary.defaultCurrency}{" "}
+                      {formatMoney(selectedCustomerSummary.overdueReceivableInCustomerCurrency)}.
+                    </>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+          </WalkInPartyFields>
+          {isWalkInOrder ? (
+            <p className="text-xs text-muted-foreground">
+              A walk-in guest pays in full before the goods or services are handed over.
+            </p>
+          ) : (
+            <PaymentTermsFields
+              side="sale"
+              customer={selectedCustomerSummary}
+              terms={form.paymentTerms}
+              dueDate={form.dueDate}
+              onTermsChange={(paymentTerms) => {
+                termsSetForCustomer.current = form.customerId;
+                setForm((prev) => ({ ...prev, paymentTerms }));
+              }}
+              onDueDateChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
+            />
+          )}
           <FormField label="Customer PO Ref">
             <Input
               value={form.customerReference}

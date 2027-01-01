@@ -60,6 +60,8 @@ import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-pa
 import { movesMoney } from "@/lib/finance";
 import { buildPaymentHistoryColumns } from "@/components/payment-history-columns";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { supplierLabel } from "@/lib/walk-in";
 import { PurchaseOrderBulkReceiveDialog } from "@/components/purchase-order-bulk-receive-dialog";
 import { PaymentTermsFields } from "@/components/payment-terms-fields";
 import { formatDate, todayIn } from "@/lib/finance";
@@ -67,6 +69,7 @@ import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
 import { PurchaseOrderDocumentDialog } from "@/components/purchase-order-document-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
 import {
+  fetchPartOptions,
   fetchSupplierPartOptions,
   resolveBestBreakPrice,
   SupplierPartOptionMeta,
@@ -162,10 +165,12 @@ export default function PurchaseOrderDetailPage() {
   const payAccount = useMoneyAccount(payMethod);
   const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
 
-  const fetchSupplierParts = useMemo(
-    () => (po?.supplierId ? fetchSupplierPartOptions(po.supplierId) : null),
-    [po?.supplierId]
-  );
+  const isWalkIn = Boolean(po?.guestName);
+  // A walk-in seller has no list of supplier parts, so the user picks a catalog item.
+  const fetchSupplierParts = useMemo(() => {
+    if (isWalkIn) return fetchPartOptions({ purchaseable: true, active: true, itemType: "GOODS" });
+    return po?.supplierId ? fetchSupplierPartOptions(po.supplierId) : null;
+  }, [po?.supplierId, isWalkIn]);
 
   const loadSeqRef = useRef(0);
 
@@ -182,7 +187,8 @@ export default function PurchaseOrderDetailPage() {
       if (seq !== loadSeqRef.current) return;
       setPo(order);
       setLocations(locs);
-      if (order.supplierId) {
+      // The summary of the shared walk-in record would mix unrelated sellers.
+      if (order.supplierId && !order.guestName) {
         apiFetch<SupplierFinancialSummaryView>(`/api/v1/purchase-orders/supplier-summary/${order.supplierId}`)
           .then((summary) => {
             if (seq === loadSeqRef.current) {
@@ -233,7 +239,7 @@ export default function PurchaseOrderDetailPage() {
   async function handleAddLine(e: React.FormEvent) {
     e.preventDefault();
     if (!po || !selectedSpId) {
-      setActionError("Select a supplier SKU first.");
+      setActionError(isWalkIn ? "Select an item first." : "Select a supplier SKU first.");
       return;
     }
     const schema = z.object({
@@ -259,7 +265,7 @@ export default function PurchaseOrderDetailPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            supplierPartId: selectedSpId,
+            ...(isWalkIn ? { partId: selectedSpId } : { supplierPartId: selectedSpId }),
             quantity: parsed.data.quantity,
             unitPrice: parsed.data.unitPrice,
             discountPercent: parsed.data.discountPercent ?? 0,
@@ -463,14 +469,17 @@ export default function PurchaseOrderDetailPage() {
     canEditLines && po.lines.every((l) => Number(l.received) === 0);
   // Goods already received can no longer be cancelled, only closed at that quantity.
   const partlyReceived = po.lines.some((l) => Number(l.received) > 0);
-  const canReceive =
-    hasPermission("ORDER:UPDATE") && (po.status === "PLACED" || po.status === "IN_PROGRESS");
+  const paymentRequired = isWalkIn && Number(po.balanceDue ?? 0) > 0;
+  const awaitingReceipt = po.status === "PLACED" || po.status === "IN_PROGRESS";
+  const canReceive = hasPermission("ORDER:UPDATE") && awaitingReceipt && !paymentRequired;
   const openReceiveLines = po.lines.filter((l) => Number(l.remaining) > 0);
 
   const selectedAutoBreak = selectedSpMeta
     ? resolveBestBreakPrice(selectedSpMeta.supplierPart.priceBreaks, Number(lineQty || 1))
     : null;
-  const linePricePlaceholder = selectedSpMeta
+  const linePricePlaceholder = isWalkIn
+    ? `Unit price (${po.currency})`
+    : selectedSpMeta
     ? selectedAutoBreak
       ? `Auto: ${formatMoney(selectedAutoBreak.unitPrice)} ${po.currency}/pack`
       : `Enter price (0 if free)`
@@ -646,9 +655,14 @@ export default function PurchaseOrderDetailPage() {
         <DetailPageHeader
           backLink={<BackToListLink href="/purchasing">Back to Purchase Orders</BackToListLink>}
           code={po.reference}
-          title={po.supplierName}
-          badges={<OrderStatusBadge status={po.status} />}
-          subtitle={po.description}
+          title={supplierLabel(po)}
+          badges={
+            <div className="flex flex-wrap items-center gap-2">
+              <OrderStatusBadge status={po.status} />
+              <WalkInBadge order={po} />
+            </div>
+          }
+          subtitle={[po.guestPhone && `Phone: ${po.guestPhone}`, po.description].filter(Boolean).join(" · ")}
           actions={
             <>
               <Button
@@ -729,6 +743,15 @@ export default function PurchaseOrderDetailPage() {
         {actionError && (
           <Alert variant="destructive">
             <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
+        )}
+
+        {paymentRequired && po.status !== "COMPLETE" && po.status !== "CANCELLED" && (
+          <Alert>
+            <AlertDescription className="text-xs">
+              <strong>Walk-in purchase:</strong> Record the full payment before you receive the items. The remaining
+              balance is {po.currency} {formatMoney(po.balanceDue ?? 0)}.
+            </AlertDescription>
           </Alert>
         )}
 
@@ -837,16 +860,18 @@ export default function PurchaseOrderDetailPage() {
                 <div className="min-w-0 flex-1">
                   {fetchSupplierParts && (
                     <AsyncCombobox
-                      title="Select Supplier SKU"
+                      title={isWalkIn ? "Select Item" : "Select Supplier SKU"}
                       value={selectedSpId}
                       fetchOptions={fetchSupplierParts}
                       onValueChange={(val, opt) => {
                         setSelectedSpId(val);
-                        const meta = (opt as ComboboxOption<SupplierPartOptionMeta> | undefined)?.meta ?? null;
+                        const meta = isWalkIn
+                          ? null
+                          : ((opt as ComboboxOption<SupplierPartOptionMeta> | undefined)?.meta ?? null);
                         setSelectedSpMeta(meta);
                       }}
-                      placeholder="Select supplier SKU…"
-                      searchPlaceholder="Search supplier SKUs…"
+                      placeholder={isWalkIn ? "Select item…" : "Select supplier SKU…"}
+                      searchPlaceholder={isWalkIn ? "Search items…" : "Search supplier SKUs…"}
                     />
                   )}
                 </div>
@@ -870,7 +895,7 @@ export default function PurchaseOrderDetailPage() {
                 required
                 value={lineQty}
                 onChange={(e) => setLineQty(e.target.value)}
-                placeholder="Packs"
+                placeholder={isWalkIn ? "Qty" : "Packs"}
                 className="w-24 bg-card font-mono"
               />
 
@@ -879,7 +904,7 @@ export default function PurchaseOrderDetailPage() {
                 inputMode="decimal"
                 step="any"
                 min="0"
-                required={selectedSpMeta != null && !selectedAutoBreak}
+                required={isWalkIn || (selectedSpMeta != null && !selectedAutoBreak)}
                 value={linePrice}
                 onChange={(e) => setLinePrice(e.target.value)}
                 placeholder={linePricePlaceholder}
@@ -1321,7 +1346,7 @@ export default function PurchaseOrderDetailPage() {
                 <strong>{termsLabel(po.paymentTerms)}</strong>
                 {dueLabel(po) && ` · Due ${dueLabel(po)}`}
                 {po.lastDeliveryDate && ` · Latest receipt ${formatDate(po.lastDeliveryDate)}`}
-                {hasPermission("ORDER:UPDATE") && po.status !== "CANCELLED" && (
+                {hasPermission("ORDER:UPDATE") && po.status !== "CANCELLED" && !isWalkIn && (
                   <button
                     type="button"
                     className="ml-2 text-primary underline"
@@ -1342,7 +1367,7 @@ export default function PurchaseOrderDetailPage() {
                 size="sm"
                 onClick={() => {
                   setPayAmount(Number(po.balanceDue ?? 0).toFixed(2));
-                  setPayMethod("BANK_TRANSFER");
+                  setPayMethod(isWalkIn ? "CASH" : "BANK_TRANSFER");
                   setPayRef("");
                   setPayNotes("");
                   payAccount.reset();
@@ -1477,7 +1502,7 @@ export default function PurchaseOrderDetailPage() {
                 <SelectItem value="CASH">Cash</SelectItem>
                 <SelectItem value="CHECK">Check</SelectItem>
                 <SelectItem value="CARD">Card</SelectItem>
-                <SelectItem value="SUPPLIER_CREDIT_NOTE">Supplier Credit Note (FIFO)</SelectItem>
+                {!isWalkIn && <SelectItem value="SUPPLIER_CREDIT_NOTE">Supplier Credit Note (FIFO)</SelectItem>}
                 <SelectItem value="OTHER">Other</SelectItem>
               </SelectContent>
             </Select>

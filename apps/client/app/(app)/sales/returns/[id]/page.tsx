@@ -41,6 +41,8 @@ import { useMoneyAccount } from "@/components/finance/money-account-field";
 import { VoidPaymentDialog, type VoidTarget } from "@/components/finance/void-payment-dialog";
 import { LastPurchaseCostHint } from "@/components/last-purchase-cost-hint";
 import { useRecordTitle } from "@/lib/record-title";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { customerLabel } from "@/lib/walk-in";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { ReturnCreditNoteDialog } from "@/components/return-credit-note-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
@@ -211,11 +213,12 @@ export default function ReturnOrderDetailPage() {
           backLink={<BackToListLink href="/sales/returns">Back to Returns (RMA)</BackToListLink>}
           icon={<RotateCcw className="h-5 w-5 text-primary" />}
           code={rma.reference}
-          title={rma.customerName}
+          title={customerLabel(rma)}
           badges={
             <div className="flex items-center gap-2">
               <OrderStatusBadge status={rma.status} />
               <OrderStatusBadge status={rma.settlementStatus} showDot={false} />
+              <WalkInBadge order={rma} />
             </div>
           }
           subtitle={
@@ -1034,7 +1037,7 @@ export default function ReturnOrderDetailPage() {
                     </SelectItem>
                   )}
                   <SelectItem value="CUSTOMER_REFUND">Cash / Bank Refund to Customer</SelectItem>
-                  <SelectItem value="STORE_CREDIT">Issue Store Credit</SelectItem>
+                  {!rma.guestName && <SelectItem value="STORE_CREDIT">Issue Store Credit</SelectItem>}
                 </SelectContent>
               </Select>
             </FormField>
@@ -1061,7 +1064,7 @@ export default function ReturnOrderDetailPage() {
                   <SelectItem value="CARD">Card</SelectItem>
                   <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
                   <SelectItem value="CHECK">Check</SelectItem>
-                  <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
+                  {!rma.guestName && <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>}
                   <SelectItem value="OTHER">Other</SelectItem>
                 </SelectContent>
               </Select>

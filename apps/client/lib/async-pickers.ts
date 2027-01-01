@@ -12,6 +12,7 @@ import {
   SupplierPartView,
   SupplierPriceBreakView,
 } from "@ims/api-client";
+import { customerLabel } from "@/lib/walk-in";
 import { formatMoney, type AsyncComboboxPage, type ComboboxOption } from "@ims/ui";
 
 export type PartPickerContext = "sales" | "purchasing" | "stock";
@@ -197,7 +198,8 @@ export function fetchCompanyOptions(filters?: {
   manufacturer?: boolean;
 }) {
   return async (query: string, page: number): Promise<AsyncComboboxPage> => {
-    const params = new URLSearchParams({ page: String(page), size: "20" });
+    // The shared walk-in records are used by the system and cannot be selected.
+    const params = new URLSearchParams({ page: String(page), size: "20", walkIn: "false" });
     if (query.trim()) params.set("q", query.trim());
     if (filters?.supplier !== undefined) params.set("supplier", String(filters.supplier));
     if (filters?.customer !== undefined) params.set("customer", String(filters.customer));
@@ -346,8 +348,9 @@ export function fetchSalesOrderOptions(customerId?: string) {
     return {
       options: res.content.map((so) => ({
         value: so.id,
-        label: `${so.reference} — ${so.customerName} (${so.status})`,
-        keywords: `${so.reference} ${so.customerName}`,
+        label: `${so.reference} — ${customerLabel(so)} (${so.status})`,
+        keywords: `${so.reference} ${customerLabel(so)} ${so.guestPhone ?? ""}`,
+        meta: so,
       })),
       hasMore: res.number + 1 < res.totalPages,
     };

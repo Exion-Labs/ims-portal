@@ -65,6 +65,8 @@ import { CreditLimitDialog, creditLimitDetails } from "@/components/credit-limit
 import { PaymentTermsFields } from "@/components/payment-terms-fields";
 import { formatDate } from "@/lib/finance";
 import { dueDateForTerms, dueLabel, termsLabel } from "@/lib/payment-terms";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { customerLabel } from "@/lib/walk-in";
 import { SalesInvoiceDialog } from "@/components/sales-invoice-dialog";
 import { StockAllocateDialog } from "@/components/stock-allocate-dialog";
 import { StockSummaryPopover } from "@/components/stock-summary-popover";
@@ -149,7 +151,8 @@ export default function SalesOrderDetailPage() {
     try {
       const order = await apiFetch<SalesOrderView>(`/api/v1/sales-orders/${soId}`);
       setSo(order);
-      if (order.customerId) {
+      // The summary of the shared walk-in record would mix unrelated guests.
+      if (order.customerId && !order.guestName) {
         apiFetch<CustomerFinancialSummaryView>(`/api/v1/sales-orders/customer-summary/${order.customerId}`)
           .then(setCustomerSummary)
           .catch(() => setCustomerSummary(null));
@@ -184,7 +187,7 @@ export default function SalesOrderDetailPage() {
 
   function openRecordPayment(amount: number) {
     setPayAmount(amount.toFixed(2));
-    setPayMethod("BANK_TRANSFER");
+    setPayMethod(so?.guestName ? "CASH" : "BANK_TRANSFER");
     setPayRef("");
     setPayNotes("");
     payAccount.reset();
@@ -195,6 +198,9 @@ export default function SalesOrderDetailPage() {
   if (error || !so) return <ErrorState message={error ?? "Sales order not found"} onRetry={loadData} />;
 
   const canUpdate = hasPermission("ORDER:UPDATE");
+  const isWalkIn = Boolean(so.guestName);
+  const paymentRequired = isWalkIn && Number(so.balanceDue ?? 0) > 0;
+  const paymentRequiredTitle = paymentRequired ? "Record the full payment first" : undefined;
   const availableCredit = customerSummary?.creditPosition?.availableCredit;
   const overLimit = availableCredit != null && Number(availableCredit) < 0;
   const isOpen = so.status === "PENDING" || so.status === "IN_PROGRESS";
@@ -219,7 +225,7 @@ export default function SalesOrderDetailPage() {
           backLink={<BackToListLink href="/sales">Back to Sales Orders</BackToListLink>}
           icon={<Package className="h-5 w-5 text-primary" />}
           code={so.reference}
-          title={so.customerName}
+          title={customerLabel(so)}
           badges={
             <div className="flex flex-wrap items-center gap-2">
               <OrderStatusBadge
@@ -231,10 +237,16 @@ export default function SalesOrderDetailPage() {
                 overdue={so.overdue}
                 daysOverdue={so.daysOverdue}
               />
+              <WalkInBadge order={so} />
             </div>
           }
           subtitle={
-            so.customerReference ? `Customer PO Ref: ${so.customerReference}` : undefined
+            [
+              so.guestPhone && `Phone: ${so.guestPhone}`,
+              so.customerReference && `Customer PO Ref: ${so.customerReference}`,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
           }
           actions={
             <div className="flex flex-wrap gap-2 print:hidden">
@@ -263,7 +275,8 @@ export default function SalesOrderDetailPage() {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={busy}
+                      disabled={busy || paymentRequired}
+                      title={paymentRequiredTitle}
                       onClick={() =>
                         void runAction(
                           () => apiFetch(`/api/v1/sales-orders/${soId}/deliver-services`, { method: "POST" }),
@@ -320,6 +333,15 @@ export default function SalesOrderDetailPage() {
         {actionError && (
           <Alert variant="destructive">
             <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
+        )}
+
+        {paymentRequired && isOpen && (
+          <Alert>
+            <AlertDescription className="text-xs">
+              <strong>Walk-in order:</strong> Record the full payment before you complete a shipment or mark services as
+              delivered. The remaining balance is {so.currency} {formatMoney(so.balanceDue ?? 0)}.
+            </AlertDescription>
           </Alert>
         )}
 
@@ -745,8 +767,12 @@ export default function SalesOrderDetailPage() {
                             type="button"
                             variant="success"
                             size="xs"
-                            disabled={busy || packedItems.length === 0}
-                            title={packedItems.length === 0 ? "Allocate at least one item to this shipment first" : undefined}
+                            disabled={busy || packedItems.length === 0 || paymentRequired}
+                            title={
+                              packedItems.length === 0
+                                ? "Allocate at least one item to this shipment first"
+                                : paymentRequiredTitle
+                            }
                             onClick={() => {
                               setCompleteForm({
                                 trackingNumber: shp.trackingNumber ?? "",
@@ -839,7 +865,7 @@ export default function SalesOrderDetailPage() {
                 <strong>{termsLabel(so.paymentTerms)}</strong>
                 {dueLabel(so) && ` · Due ${dueLabel(so)}`}
                 {so.lastDeliveryDate && ` · Latest delivery ${formatDate(so.lastDeliveryDate)}`}
-                {canUpdate && so.status !== "CANCELLED" && (
+                {canUpdate && so.status !== "CANCELLED" && !isWalkIn && (
                   <button
                     type="button"
                     className="ml-2 text-primary underline"
@@ -1537,9 +1563,13 @@ export default function SalesOrderDetailPage() {
                 <SelectItem value="CASH">Cash</SelectItem>
                 <SelectItem value="CARD">Card</SelectItem>
                 <SelectItem value="CHECK">Check</SelectItem>
-                <SelectItem value="AUTO_CREDIT">Auto Customer Credit (FIFO)</SelectItem>
-                <SelectItem value="STORE_CREDIT">RMA Store Credit</SelectItem>
-                <SelectItem value="CUSTOMER_ADVANCE">Customer Advance (RCPT)</SelectItem>
+                {!isWalkIn && (
+                  <>
+                    <SelectItem value="AUTO_CREDIT">Auto Customer Credit (FIFO)</SelectItem>
+                    <SelectItem value="STORE_CREDIT">RMA Store Credit</SelectItem>
+                    <SelectItem value="CUSTOMER_ADVANCE">Customer Advance (RCPT)</SelectItem>
+                  </>
+                )}
                 <SelectItem value="OTHER">Other</SelectItem>
               </SelectContent>
             </Select>
@@ -1589,7 +1619,7 @@ export default function SalesOrderDetailPage() {
 
         <CreditLimitDialog
           details={creditBlock?.details ?? null}
-          customerName={so.customerName}
+          customerName={customerLabel(so)}
           canApprove={hasPermission("ORDER:CREDIT_APPROVE")}
           busy={busy}
           onClose={() => setCreditBlock(null)}

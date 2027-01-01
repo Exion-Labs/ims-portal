@@ -101,7 +101,7 @@ export function TenantFeaturesSheet({
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         toast.error("Failed to update feature", {
-          description: err.message ?? "Feature dependency conflict",
+          description: err.message ?? "The server did not give a reason. Reload to check the current setting.",
         });
         return;
       }

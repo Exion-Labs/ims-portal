@@ -399,6 +399,9 @@ export default function CompanyDetailPage() {
     return <ErrorState message={error ?? "Company not found"} onRetry={loadAll} />;
   }
 
+  // The shared walk-in record holds the orders of unrelated people, so it has no profile to maintain.
+  const canEdit = hasPermission("COMPANY:UPDATE") && !company.walkIn;
+
   return (
     <div className="space-y-6">
       <DetailPageHeader
@@ -411,6 +414,7 @@ export default function CompanyDetailPage() {
             {company.manufacturer && <StatusBadge label="Manufacturer" tone="violet" />}
             {company.customer && <StatusBadge label="Customer" tone="success" />}
             {company.internalCompany && <StatusBadge label="Internal" tone="neutral" />}
+            {company.walkIn && <StatusBadge label="System" tone="neutral" />}
             {!company.active && <StatusBadge label="Inactive" tone="neutral" />}
             <span className="rounded border border-border bg-card px-2 py-0.5 font-mono text-[12px]">
               {company.defaultCurrency}
@@ -419,7 +423,7 @@ export default function CompanyDetailPage() {
         }
         subtitle={company.description}
         actions={
-          hasPermission("COMPANY:UPDATE") ? (
+          canEdit ? (
             <Button
               type="button"
               variant="outline"
@@ -459,7 +463,7 @@ export default function CompanyDetailPage() {
       <div className="space-y-6">
         <Card>
           <h2 className="text-[15px] font-semibold text-foreground">Contacts ({contacts.length})</h2>
-          {hasPermission("COMPANY:UPDATE") && (
+          {canEdit && (
             <form onSubmit={handleAddContact} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
               <Input
                 type="text"
@@ -506,7 +510,7 @@ export default function CompanyDetailPage() {
                     {ct.phone ? ` · ${ct.phone}` : ""}
                   </div>
                 </div>
-                {hasPermission("COMPANY:UPDATE") && (
+                {canEdit && (
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
                       type="button"
@@ -537,7 +541,7 @@ export default function CompanyDetailPage() {
 
         <Card>
           <h2 className="text-[15px] font-semibold text-foreground">Addresses ({addresses.length})</h2>
-          {hasPermission("COMPANY:UPDATE") && (
+          {canEdit && (
             <form onSubmit={handleAddAddress} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
               <Input
                 type="text"
@@ -581,7 +585,7 @@ export default function CompanyDetailPage() {
                       .join(", ")}
                   </div>
                 </div>
-                {hasPermission("COMPANY:UPDATE") && (
+                {canEdit && (
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
                       type="button"
@@ -627,7 +631,7 @@ export default function CompanyDetailPage() {
                 )}
               </p>
             </div>
-            {company.customer && hasFeature("SALES") && (
+            {company.customer && !company.walkIn && hasFeature("SALES") && (
               <div className="flex flex-wrap gap-2">
                 {hasPermission("ORDER:UPDATE") && (
                   <Button type="button" size="sm" onClick={() => setShowReceivePayment(true)}>
@@ -786,8 +790,8 @@ export default function CompanyDetailPage() {
           pageSize={20}
           totalCount={supplierPartsPage?.totalElements}
           onPageChange={setSpPageIndex}
-          canCreate={hasPermission("COMPANY:CREATE")}
-          canUpdate={hasPermission("COMPANY:UPDATE")}
+          canCreate={hasPermission("COMPANY:CREATE") && !company.walkIn}
+          canUpdate={canEdit}
           onChanged={loadSupplierParts}
         />
       )}

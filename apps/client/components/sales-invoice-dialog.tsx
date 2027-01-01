@@ -10,6 +10,7 @@ import {
 } from "@ims/api-client";
 import { formatMoney } from "@ims/ui";
 import { dueLabel, termsLabel } from "@/lib/payment-terms";
+import { customerLabel } from "@/lib/walk-in";
 import { PrintDocumentDialog } from "@/components/print-document-dialog";
 import { getSalesOrderStatusLabel } from "@/lib/vertical-labels";
 
@@ -89,7 +90,7 @@ export function SalesInvoiceDialog({
       pdfUrl={`/api/v1/sales-orders/${order.id}/document.pdf`}
       pdfFilename={`${invoiceNumber}.pdf`}
       shareTitle={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber}`}
-      shareText={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber} for ${order.customerName} (${order.currency} ${formatMoney(grandTotal)})`}
+      shareText={`${isFinalInvoice ? "Invoice" : "Order Bill"} ${invoiceNumber} for ${customerLabel(order)} (${order.currency} ${formatMoney(grandTotal)})`}
     >
       <div className="doc-header flex items-start justify-between border-b-2 border-gray-900 pb-4 mb-5">
         <div>
@@ -125,7 +126,8 @@ export function SalesInvoiceDialog({
           <div className="doc-box-label text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">
             Bill To
           </div>
-          <div className="font-semibold text-gray-900">{order.customerName}</div>
+          <div className="font-semibold text-gray-900">{customerLabel(order)}</div>
+          {order.guestPhone && <div className="text-xs text-gray-600">{order.guestPhone}</div>}
           {primaryContact && (
             <div className="text-xs text-gray-600">
               Attn: {primaryContact.name}

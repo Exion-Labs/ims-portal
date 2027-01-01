@@ -8,6 +8,7 @@ import {
   apiFetch,
   PageResponse,
   ReturnOrderView,
+  SalesOrderView,
 } from "@ims/api-client";
 import {
   AsyncCombobox,
@@ -37,6 +38,8 @@ import {
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { customerLabel } from "@/lib/walk-in";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Plus } from "lucide-react";
@@ -93,6 +96,8 @@ function CustomerReturnsPageContent() {
     targetDate: "",
     notes: "",
   });
+  // True after a walk-in order is selected. Its customer is the shared record, which the customer list leaves out.
+  const [walkInOrder, setWalkInOrder] = useState(false);
   const [rmaError, setRmaError] = useState<string | null>(null);
   const [creatingRma, setCreatingRma] = useState(false);
 
@@ -109,11 +114,16 @@ function CustomerReturnsPageContent() {
       ...prev,
       currency: me?.baseCurrency ?? "LKR",
     }));
+    if (walkInOrder) {
+      setWalkInOrder(false);
+      setRmaForm((prev) => ({ ...prev, customerId: "", salesOrderId: "" }));
+    }
     setShowCreateRma(true);
   }
   const fetchCustomerSalesOrders = useMemo(
-    () => fetchSalesOrderOptions(rmaForm.customerId || undefined),
-    [rmaForm.customerId]
+    // Without a selected customer the search covers every order, so a walk-in order can be found by guest name.
+    () => fetchSalesOrderOptions(walkInOrder ? undefined : rmaForm.customerId || undefined),
+    [rmaForm.customerId, walkInOrder]
   );
 
   const loadData = useCallback(async () => {
@@ -149,7 +159,7 @@ function CustomerReturnsPageContent() {
     e.preventDefault();
     const today = todayIsoDate();
     const schema = z.object({
-      customerId: z.string().min(1, "Customer is required"),
+      customerId: z.string().min(1, "Select a customer or the original sales order"),
       salesOrderId: z.string().transform((v) => v || null),
       resolutionType: z.enum(["REFUND", "EXCHANGE", "MIXED", "STORE_CREDIT"]),
       currency: z.string().trim().transform((v) => v || "LKR"),
@@ -201,7 +211,12 @@ function CustomerReturnsPageContent() {
       {
         accessorKey: "customerName",
         header: "Customer",
-        cell: ({ row }) => <span className="font-medium">{row.original.customerName}</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
+            {customerLabel(row.original)}
+            <WalkInBadge order={row.original} />
+          </span>
+        ),
       },
       {
         accessorKey: "description",
@@ -328,7 +343,7 @@ function CustomerReturnsPageContent() {
                     <span className="font-mono text-[12px] font-semibold text-primary">
                       {rma.reference}
                     </span>
-                    <div className="truncate text-[14px] font-semibold">{rma.customerName}</div>
+                    <div className="truncate text-[14px] font-semibold">{customerLabel(rma)}</div>
                   </div>
                   <OrderStatusBadge status={rma.status} />
                 </div>
@@ -353,23 +368,38 @@ function CustomerReturnsPageContent() {
           <FormField label="Customer" required>
             <AsyncCombobox
               title="Select Customer"
-              value={rmaForm.customerId}
+              value={walkInOrder ? "" : rmaForm.customerId}
               fetchOptions={fetchCustomers}
               resolveSelected={resolveCompanyOption}
-              onValueChange={(val) =>
-                setRmaForm({ ...rmaForm, customerId: val, salesOrderId: "" })
-              }
-              placeholder="Select customer…"
+              onValueChange={(val) => {
+                setWalkInOrder(false);
+                setRmaForm({ ...rmaForm, customerId: val, salesOrderId: "" });
+              }}
+              placeholder={walkInOrder ? "Walk-in guest of the selected order" : "Select customer…"}
               searchPlaceholder="Search customers…"
             />
           </FormField>
-          <FormField label="Original Sales Order (Optional)">
+          <FormField
+            label={walkInOrder ? "Original Sales Order" : "Original Sales Order (Optional)"}
+            hint="For a walk-in guest, search by order number or guest name."
+          >
             <AsyncCombobox
               title="Select Sales Order"
               value={rmaForm.salesOrderId}
               fetchOptions={fetchCustomerSalesOrders}
-              onValueChange={(val) => setRmaForm({ ...rmaForm, salesOrderId: val })}
-              placeholder="Optional sales order…"
+              onValueChange={(val, opt) => {
+                const order = opt?.meta as SalesOrderView | undefined;
+                const guest = Boolean(order?.guestName);
+                setWalkInOrder(guest);
+                setRmaForm((prev) => ({
+                  ...prev,
+                  salesOrderId: val,
+                  customerId: order?.customerId ?? (walkInOrder ? "" : prev.customerId),
+                  resolutionType:
+                    guest && prev.resolutionType === "STORE_CREDIT" ? "REFUND" : prev.resolutionType,
+                }));
+              }}
+              placeholder="Select sales order…"
               searchPlaceholder="Search sales orders…"
             />
           </FormField>
@@ -390,7 +420,7 @@ function CustomerReturnsPageContent() {
                 <SelectItem value="REFUND">Money Refund</SelectItem>
                 <SelectItem value="EXCHANGE">Stock Replacement (Exchange)</SelectItem>
                 <SelectItem value="MIXED">Mixed (Exchange + Refund/Top-Up)</SelectItem>
-                <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>
+                {!walkInOrder && <SelectItem value="STORE_CREDIT">Store Credit</SelectItem>}
               </SelectContent>
             </Select>
           </FormField>

@@ -38,6 +38,11 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
     );
   }
 
+  // A 204 response must not have a body, not even an empty string.
+  if (res.status === 204) {
+    return new NextResponse(null, { status: 204 });
+  }
+
   const text = await res.text();
   return new NextResponse(text, {
     status: res.status,

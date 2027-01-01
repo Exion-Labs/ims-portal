@@ -34,6 +34,8 @@ import { fetchCompanyOptions, resolveCompanyOption } from "@/lib/async-pickers";
 import { buildOrderListParams } from "@/lib/order-list-params";
 import { oneOf, useLatestRequest, useListUrlState } from "@/lib/use-list-url-state";
 import { FeatureGate, useEntitlements } from "@/lib/entitlements";
+import { WalkInBadge } from "@/components/walk-in-party";
+import { supplierLabel } from "@/lib/walk-in";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { MoreVertical, Plus, RefreshCw, RotateCcw } from "lucide-react";
@@ -143,7 +145,12 @@ function SupplierReturnsPageContent() {
       {
         accessorKey: "supplierName",
         header: "Supplier",
-        cell: ({ row }) => <span className="font-medium">{row.original.supplierName}</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
+            {supplierLabel(row.original)}
+            <WalkInBadge order={row.original} />
+          </span>
+        ),
       },
       {
         accessorKey: "resolutionType",
@@ -284,7 +291,7 @@ function SupplierReturnsPageContent() {
                       {rtv.reference}
                     </span>
                     <div className="truncate text-[14px] font-semibold text-foreground">
-                      {rtv.supplierName}
+                      {supplierLabel(rtv)}
                     </div>
                   </div>
                   <OrderStatusBadge status={rtv.status} />
