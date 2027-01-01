@@ -7,6 +7,7 @@ import { apiFetch } from "@ims/api-client";
 import TransfersPage from "../transfers/page";
 import UsersSettingsPage from "../settings/users/page";
 import HelpPage from "../help/page";
+import { findGuideForPath } from "@/lib/constants";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -118,5 +119,16 @@ describe("operations and settings pages", () => {
     });
     expect(screen.getAllByText("Sales Orders & Shipments").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("Parts Catalog & Categories")).not.toBeInTheDocument();
+  });
+
+  it("explains how to reverse an order without replacing the guide of the order pages", () => {
+    renderWithQueryClient(<HelpPage />);
+    fireEvent.click(screen.getByText("Reverse a Purchase Order"));
+    expect(screen.getByText(/Enter 0 in 'Repl. Qty'/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Reverse a Sales Order"));
+    expect(screen.getByText(/select RESTOCK if the goods can be sold again/)).toBeInTheDocument();
+
+    expect(findGuideForPath("/purchasing/1").id).toBe("purchasing");
+    expect(findGuideForPath("/sales/1").id).toBe("sales");
   });
 });

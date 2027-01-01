@@ -182,6 +182,7 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
     ],
     tips: [
       "Note: Supplier Returns (RTV) under Purchasing lets you return defective or excess received stock back to a supplier.",
+      "To correct an order that was created by mistake, open the full user guide and select 'Reverse a Purchase Order'.",
     ],
   },
   {
@@ -203,6 +204,59 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         description:
           "Confirm return dispatch to deduct stock, then record the supplier debit note or refund settlement.",
       },
+    ],
+  },
+  {
+    id: "reverse-purchase-order",
+    title: "Reverse a Purchase Order",
+    category: "Purchasing",
+    summary:
+      "Correct a purchase order that was created by mistake. The steps depend on whether you have paid for it or received the goods.",
+    // Shares its route with "purchasing", which is listed first and stays the guide for the page.
+    routePrefixes: ["/purchasing"],
+    feature: "PURCHASING",
+    steps: [
+      {
+        title: "Check What Has Happened",
+        description:
+          "Open the order and check the received quantities and the payments. If nothing was received, follow step 2 only. If goods were received, start at step 3.",
+      },
+      {
+        title: "Nothing Received: Void Payments and Cancel",
+        description:
+          "If a payment is recorded, click 'Void' beside it. Then click 'Cancel' at the top of the order. The quantity on order is released. Nothing else is needed.",
+      },
+      {
+        title: "Partly Received: Close the Remaining Quantity",
+        description:
+          "Click 'Close Remaining' so that the supplier is no longer expected to deliver the rest. This does not reverse the goods that you already received. If everything was received, go to step 4.",
+      },
+      {
+        title: "Create the Supplier Return",
+        description:
+          "Click 'Create Return (RTV)' on the order, then 'Add Stock Line' for each received item. Enter 0 in 'Repl. Qty'. If you leave it blank, the return expects replacement goods and no refund is due.",
+      },
+      {
+        title: "Ship the Goods Back",
+        description:
+          "Click 'Ship to Supplier' and confirm. The goods leave your stock and the supplier owes you their value.",
+      },
+      {
+        title: "Settle the Money",
+        description:
+          "If the order is unpaid, click 'Offset Unpaid PO Balance' on the return. If you paid, click 'Record Supplier Settlement' and record the refund or the supplier credit note. If the order is partly paid, offset the unpaid balance first and then record the rest.",
+      },
+      {
+        title: "Check the Result",
+        description:
+          "The return should have no remaining balance and the order should have no balance due, apart from any extra charges. Check the quantity of each item in Stock.",
+      },
+    ],
+    tips: [
+      "Void a payment only if it was recorded by mistake or the money has come back to you. If the supplier will refund a real payment, keep the payment and record the refund on the return.",
+      "Extra charges such as freight are not reversed by a return. They remain payable to the supplier.",
+      "You can return only the goods that you still have. If you sold some of them by mistake, reverse the sales order first.",
+      "The original entries remain in the records, and the reversal is added with its own date. Orders are not deleted.",
     ],
   },
   {
@@ -245,6 +299,9 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
           "Record payments directly on the Sales Order or collect lump-sum payments across multiple orders from Receivables (AR).",
       },
     ],
+    tips: [
+      "To correct an order that was created by mistake, open the full user guide and select 'Reverse a Sales Order'.",
+    ],
   },
   {
     id: "sales-receivables",
@@ -286,6 +343,64 @@ export const USER_GUIDE_SECTIONS: UserGuideSection[] = [
         description:
           "Click 'Receive', select a Receiving Location, and choose an outcome (RESTOCK, QUARANTINED, DAMAGED, or REJECTED). For a counter return with no order, enter the Unit Cost if you know it; otherwise leave it blank. Then record settlements or print the Return Credit Note if needed.",
       },
+    ],
+  },
+  {
+    id: "reverse-sales-order",
+    title: "Reverse a Sales Order",
+    category: "Sales",
+    summary:
+      "Correct a sales order that was created by mistake. The steps depend on whether it was paid, shipped, or delivered.",
+    // Shares its route with "sales", which is listed first and stays the guide for the page.
+    routePrefixes: ["/sales"],
+    feature: "SALES",
+    steps: [
+      {
+        title: "Check What Has Happened",
+        description:
+          "Open the order and check the shipped quantities, the delivered services, and the payments. If nothing was shipped or delivered, go to step 3. If only goods were shipped, go to step 4.",
+      },
+      {
+        title: "Services Delivered: Undo the Delivery",
+        description:
+          "An administrator clicks 'Undo Service Delivery' and enters a reason. If no goods were shipped, continue with step 3. Otherwise, go to step 4.",
+      },
+      {
+        title: "Nothing Shipped or Delivered: Void Payments and Cancel",
+        description:
+          "If a payment is recorded, click 'Void' beside it. Then click 'Cancel' at the top of the order. The allocated stock becomes available again. Nothing else is needed.",
+      },
+      {
+        title: "Goods Shipped: Close the Remaining Quantity",
+        description:
+          "If part of the order is still open, click 'Close Remaining'. This releases the stock that was not shipped. It does not reverse the goods that were shipped.",
+      },
+      {
+        title: "Create the Customer Return",
+        description:
+          "Open Sales → Customer Returns (RMA) and click '+ New Return (RMA)'. Select the customer, the original sales order, and 'Money Refund'. Then use 'Add Return Line' for each shipped item.",
+      },
+      {
+        title: "Receive the Goods",
+        description:
+          "Click 'Receive' on each line and select RESTOCK if the goods can be sold again. QUARANTINED is selected at first and keeps the goods out of available stock. REJECTED gives the customer no credit, so the sale is not reversed.",
+      },
+      {
+        title: "Settle the Money",
+        description:
+          "If the order is unpaid, click 'Offset Unpaid Invoice' on the return. If the customer paid, click 'Record Refund / Store Credit'. If the order is partly paid, offset the unpaid balance first and then refund the rest.",
+      },
+      {
+        title: "Check the Result",
+        description:
+          "The return should have no remaining balance and the order should have no balance due. Check the quantity of each item in Stock.",
+      },
+    ],
+    tips: [
+      "Void a payment only if it was recorded by mistake or the money was already given back. If you will refund a real payment, keep the payment and record the refund on the return.",
+      "A restocking fee stays with you as income. Do not charge one when the order was your mistake.",
+      "Store credit is not available to walk-in guests. Refund them in cash, by card, or by bank transfer.",
+      "The original sale remains in the records, and the return is added with its own date. Orders are not deleted.",
     ],
   },
   {
